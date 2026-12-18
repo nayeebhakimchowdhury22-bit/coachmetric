@@ -44,7 +44,10 @@ export async function startCheckout(workspaceId: string): Promise<Result> {
     if (!session.url) return { ok: false, error: 'We could not start checkout. Please try again.' }
     return { ok: true, url: session.url }
   } catch (err) {
-    console.error('checkout start failed', { type: (err as { type?: string })?.type ?? 'unknown' })
+    const se = err as { type?: string; code?: string; param?: string; statusCode?: number }
+    // Stripe's code and param name the problem (for example resource_missing on line_items[0][price])
+    // without carrying any card, key or customer details.
+    console.error('checkout start failed', { type: se?.type ?? 'unknown', code: se?.code, param: se?.param, status: se?.statusCode })
     return { ok: false, error: 'We could not start checkout. Please try again.' }
   }
 }
@@ -63,7 +66,8 @@ export async function openBillingPortal(workspaceId: string): Promise<Result> {
     })
     return { ok: true, url: portal.url }
   } catch (err) {
-    console.error('portal start failed', { type: (err as { type?: string })?.type ?? 'unknown' })
+    const se = err as { type?: string; code?: string; param?: string; statusCode?: number }
+    console.error('portal start failed', { type: se?.type ?? 'unknown', code: se?.code, param: se?.param, status: se?.statusCode })
     return { ok: false, error: 'We could not open billing just now. Please try again.' }
   }
 }
