@@ -2,6 +2,7 @@ import { loadMyClient } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
 import { acknowledgeFeedback } from '@/app/actions/client'
 import { CheckinForm } from './CheckinForm'
+import { ActionTicks } from '@/components/ActionTicks'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +18,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     supabase.from('questionnaire_questions').select('key, prompt, position').eq('questionnaire_id', q!.id).order('position'),
     supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position'),
     supabase.from('weekly_checkins')
-      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
+      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot)), client_actions(id, body_snapshot, due_on, completed_at)')
       .eq('client_id', client.id).order('week_start', { ascending: false }).limit(8),
   ])
   if (questions.error || history.error) throw new Error('load_failed')
@@ -50,6 +51,12 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
             {review ? (
               <>
                 <ul>{[...(review.checkin_review_items ?? [])].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
+                {h.client_actions?.length ? (
+                  <>
+                    <h3 className="small" style={{ margin: '8px 0 0' }}>Actions</h3>
+                    <ActionTicks ws={ws} items={[...h.client_actions].sort((a, b) => a.due_on.localeCompare(b.due_on))} today={today} readOnly={!!client.archived_at} />
+                  </>
+                ) : null}
                 {!review.acknowledged_at ? (
                   <form action={acknowledgeFeedback.bind(null, ws, h.id)}><button className="btn small" type="submit">Got it</button></form>
                 ) : null}
