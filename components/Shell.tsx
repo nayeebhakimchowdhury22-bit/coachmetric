@@ -7,7 +7,8 @@ import type { NavSection, Tab } from './tabs'
 
 // Shared frame. Desktop: a sidebar with sections. Phone: a compact top bar and a bottom tab bar.
 // It is one <nav>, restyled by width, so links never appear twice. Purely navigation; no data.
-export function Shell({ title, role, person, sections, footer, children }: {
+export function Shell({ title, role, person, sections, footer, search, children }: {
+  search?: { action: string; label: string }
   title: string
   role: string
   person: string
@@ -27,6 +28,12 @@ export function Shell({ title, role, person, sections, footer, children }: {
           <span className="wsmark" aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>
           <span className="wstext"><strong>{title}</strong><span>{role}</span></span>
         </div>
+        {search ? (
+          <form className="navsearch" role="search" action={search.action} method="get">
+            <Icon name="users" size={16} />
+            <input name="q" type="search" placeholder={search.label} aria-label={search.label} maxLength={80} autoComplete="off" />
+          </form>
+        ) : null}
         <nav aria-label="Main" className="nav">
           {sections.map((s) => (
             <div className="navsec" key={s.title}>
