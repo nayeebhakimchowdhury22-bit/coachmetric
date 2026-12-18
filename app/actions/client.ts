@@ -53,8 +53,9 @@ export async function setMetricEnabled(ws: string, metric: string, on: boolean):
   return { ok: true }
 }
 
-export async function submitCheckin(ws: string, week: string, answers: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
-  const p = z.object({ ws: uuid, week: isoDate, answers: z.record(z.string().regex(/^[a-z_]{2,32}$/), z.string().regex(/^[a-z0-9_]{1,32}$/)) })
+export async function submitCheckin(ws: string, week: string, answers: Record<string, string | string[] | number>): Promise<{ ok: boolean; error?: string }> {
+  const value = z.union([z.string().regex(/^[a-z0-9_]{1,32}$/), z.array(z.string().regex(/^[a-z0-9_]{1,32}$/)).min(1).max(8), z.number().finite()])
+  const p = z.object({ ws: uuid, week: isoDate, answers: z.record(z.string().regex(/^[a-z_]{2,32}$/), value) })
     .safeParse({ ws, week, answers })
   if (!p.success) return { ok: false, error: friendlyError('answers_incomplete') }
   const supabase = await userClient()

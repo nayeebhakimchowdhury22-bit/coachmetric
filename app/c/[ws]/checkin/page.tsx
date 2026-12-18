@@ -3,6 +3,7 @@ import { addDays, weekStart } from '@/lib/domain/dates'
 import { acknowledgeFeedback } from '@/app/actions/client'
 import { CheckinForm } from './CheckinForm'
 import { SkipForm } from './SkipForm'
+import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { ActionTicks } from '@/components/ActionTicks'
 
 export const dynamic = 'force-dynamic'
@@ -14,30 +15,28 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   const { supabase, today, client } = await loadMyClient(ws)
   const lastWeek = addDays(weekStart(today), -7)
 
-  const { data: q } = await supabase.from('questionnaires').select('id').order('version', { ascending: false }).limit(1).single()
+  const { data: active } = await supabase.rpc('active_checkin_form', { ws })
+  const q = { id: active as string }
   const thisWeek = weekStart(today)
   const [questions, options, history, skips] = await Promise.all([
-    supabase.from('questionnaire_questions').select('key, prompt, position').eq('questionnaire_id', q!.id).order('position'),
-    supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position'),
+    supabase.from('questionnaire_questions').select('questionnaire_id, key, prompt, position, kind, required, min_value, max_value, unit').order('position').limit(500),
+    supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position').limit(2000),
     supabase.from('weekly_checkins')
-      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot)), client_actions(id, body_snapshot, due_on, completed_at)')
+      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot)), client_actions(id, body_snapshot, due_on, completed_at)')
       .eq('client_id', client.id).order('week_start', { ascending: false }).limit(8),
     supabase.from('checkin_skip_requests').select('id, week_start, status, reason').eq('client_id', client.id).gte('week_start', lastWeek),
   ])
   if (questions.error || history.error) throw new Error('load_failed')
 
-  const opt = (qid: string, qk: string, ok: string) => options.data?.find((o) => o.questionnaire_id === qid && o.question_key === qk && o.key === ok)?.label ?? ok
-  const prompt = (k: string) => questions.data?.find((x) => x.key === k)?.prompt ?? k
+  // Every form version this client has used, so old check-ins show the questions they answered.
+  const formOf = (qid: string) => toQuestions((questions.data ?? []).filter((x) => x.questionnaire_id === qid), (options.data ?? []).filter((o) => o.questionnaire_id === qid))
+  const form = formOf(q.id)
   const submitted = history.data?.some((h) => h.week_start === lastWeek)
   const skippedLast = skips.data?.some((x) => x.week_start === lastWeek && x.status === 'approved')
   const skipWeeks = [
     ...(!submitted ? [{ value: lastWeek, label: `Week of ${label(lastWeek)} (last week)` }] : []),
     { value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` },
   ]
-  const form = (questions.data ?? []).map((x) => ({
-    key: x.key, prompt: x.prompt,
-    options: (options.data ?? []).filter((o) => o.questionnaire_id === q!.id && o.question_key === x.key).map((o) => ({ key: o.key, label: o.label })),
-  }))
 
   return (
     <>
@@ -75,7 +74,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
             <details>
               <summary>Your answers</summary>
               <table><tbody>
-                {h.checkin_answers.map((a) => <tr key={a.question_key}><th scope="row">{prompt(a.question_key)}</th><td>{opt(h.questionnaire_id, a.question_key, a.option_key)}</td></tr>)}
+                {formOf(h.questionnaire_id).map((x) => { const a = h.checkin_answers.find((y) => y.question_key === x.key); return a ? <tr key={x.key}><th scope="row">{x.prompt}</th><td>{formatAnswer(x, a)}</td></tr> : null })}
               </tbody></table>
             </details>
           </div>

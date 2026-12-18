@@ -255,7 +255,7 @@ test('weekly check-in: complete answers only, once per week, then owner review a
   const partial = { ...answers }
   delete partial.stress
   await assert.rejects(as(U.clientA1, 'select public.submit_weekly_checkin($1,$2,$3)', [W.A, week, partial]), /answers_incomplete/)
-  await assert.rejects(as(U.clientA1, 'select public.submit_weekly_checkin($1,$2,$3)', [W.A, week, { ...answers, stress: 'extreme' }]), /foreign key/)
+  await assert.rejects(as(U.clientA1, 'select public.submit_weekly_checkin($1,$2,$3)', [W.A, week, { ...answers, stress: 'extreme' }]), /answers_invalid/)
   const [{ submit_weekly_checkin: cid }] = await rows(U.clientA1, 'select public.submit_weekly_checkin($1,$2,$3)', [W.A, week, answers])
   await assert.rejects(as(U.clientA1, 'select public.submit_weekly_checkin($1,$2,$3)', [W.A, week, answers]), /already_submitted/)
 
