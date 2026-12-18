@@ -1,0 +1,47 @@
+'use server'
+import { revalidatePath } from 'next/cache'
+import { userClient } from '@/lib/supabase/server'
+import { env } from '@/lib/env'
+import { emailSchema, nameSchema, tokenSchema, friendlyError, NOTICE_VERSION } from '@/lib/validation'
+import { z } from 'zod'
+
+const uuid = z.uuid()
+
+export async function createInvitation(workspaceId: string, rawEmail: string):
+  Promise<{ ok: true; link: string } | { ok: false; error: string }> {
+  const ws = uuid.safeParse(workspaceId)
+  const email = emailSchema.safeParse(rawEmail)
+  if (!ws.success || !email.success) return { ok: false, error: 'Enter a valid email address.' }
+  const supabase = await userClient()
+  // The database checks that the caller owns this workspace, has MFA and has a free place.
+  const { data, error } = await supabase.rpc('create_invitation', { ws: ws.data, invitee_email: email.data })
+  if (error || !data?.[0]) return { ok: false, error: friendlyError(error?.message) }
+  revalidatePath(`/coach/${ws.data}/invite`)
+  // Token sits in the fragment, which browsers never send to servers or put in referrers.
+  return { ok: true, link: `${env().APP_ORIGIN}/join#${data[0].token}` }
+}
+
+export async function revokeInvitation(workspaceId: string, invitationId: string) {
+  const ws = uuid.safeParse(workspaceId)
+  const id = uuid.safeParse(invitationId)
+  if (!ws.success || !id.success) return
+  const supabase = await userClient()
+  await supabase.from('invitations').update({ revoked_at: new Date().toISOString() }).eq('id', id.data)
+  revalidatePath(`/coach/${ws.data}/invite`)
+}
+
+export async function redeemInvitation(input: { token: string; name: string; adult: boolean; noticeAccepted: boolean }):
+  Promise<{ ok: true } | { ok: false; error: string }> {
+  const token = tokenSchema.safeParse(input.token)
+  const name = nameSchema.safeParse(input.name)
+  if (!token.success) return { ok: false, error: friendlyError('invitation_invalid') }
+  if (!name.success) return { ok: false, error: name.error.issues[0].message }
+  if (!input.adult) return { ok: false, error: friendlyError('adult_required') }
+  if (!input.noticeAccepted) return { ok: false, error: 'Please read and accept the privacy notice to continue.' }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('redeem_invitation', {
+    token: token.data, display_name: name.data, adult: true, notice_version: NOTICE_VERSION,
+  })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  return { ok: true }
+}

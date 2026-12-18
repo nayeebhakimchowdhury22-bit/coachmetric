@@ -1,0 +1,144 @@
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+import pg from 'pg'
+const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
+const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
+const B = 'http://localhost:3000'
+const browser = await chromium.launch()
+const errors = []
+const results = []
+const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`) }
+async function persona(k) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  await ctx.addCookies([{ name: 'sb-127-auth-token', value: cookies[k], domain: 'localhost', path: '/' }])
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push(`${k}: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${k} console: ${m.text()}`) })
+  return { ctx, page }
+}
+const shot = (p, n) => p.screenshot({ path: `/tmp/e2e/${n}.png`, fullPage: true })
+
+// ---- client Avery ----
+const a = await persona('avery'); let p = a.page
+await p.goto(B + '/home', { waitUntil: 'networkidle' }); await p.waitForURL(`**/c/${ws}`)
+ok('client lands on their Today page', p.url().endsWith(`/c/${ws}`))
+ok('weight is off by default', !(await p.locator('#m-weight').count()))
+await p.fill('#m-steps', '7500'); await p.locator('#m-steps').blur()
+await p.getByText('Saved').first().waitFor()
+await p.getByRole('radio', { name: '4' }).first().check({ force: true })
+await p.waitForTimeout(800)
+const today = (await db.query("select value from public.metric_observations o join public.client_profiles c on c.id=o.client_id where c.display_name='Avery Example' and metric_key in ('steps','energy') and local_date = app.local_today(o.workspace_id) order by metric_key")).rows.map((r) => +r.value)
+ok('today steps and energy saved', JSON.stringify(today) === '[4,7500]', JSON.stringify(today))
+await shot(p, '01-client-today')
+// edit a previous day
+const d2 = (await db.query('select (app.local_today($1) - 2)::text d', [ws])).rows[0].d
+await p.goto(`${B}/c/${ws}?date=${d2}`, { waitUntil: 'networkidle' })
+ok('previous day shows stored value', (await p.inputValue('#m-steps')) === '8800')
+await p.fill('#m-steps', '9000'); await p.locator('#m-steps').blur(); await p.getByText('Saved').first().waitFor()
+const v = (await db.query("select value, version from public.metric_observations where local_date = $1 and metric_key='steps' and value=9000", [d2])).rows
+ok('previous day edited, version bumped', v.length === 1 && v[0].version === 2)
+// stale edit from a second tab -> conflict message, latest value loaded
+const a2 = await persona('avery')
+await a2.page.goto(`${B}/c/${ws}?date=${d2}`, { waitUntil: 'networkidle' })
+await p.fill('#m-steps', '9100'); await p.locator('#m-steps').blur(); await p.getByText('Saved').first().waitFor()
+await a2.page.fill('#m-steps', '5000'); await a2.page.locator('#m-steps').blur()
+await a2.page.getByText('changed somewhere else').waitFor()
+ok('second tab gets a conflict and the latest value', (await a2.page.inputValue('#m-steps')) === '9100')
+await a2.ctx.close()
+// settings: weight on
+await p.goto(`${B}/c/${ws}/settings`, { waitUntil: 'networkidle' })
+await p.getByRole('checkbox', { name: /Body weight/ }).check(); await p.getByText('Saved.').waitFor()
+await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
+ok('weight appears after opting in', (await p.locator('#m-weight').count()) === 1)
+// weekly check-in
+await p.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+for (const fs of await p.locator('form fieldset').all()) await fs.locator('label').first().click()
+await shot(p, '02-client-checkin')
+await p.getByRole('button', { name: 'Send to my coach' }).click()
+await p.getByText(/check-in is with your coach|check-in is done/).first().waitFor()
+ok('weekly check-in sent', true)
+await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
+ok('no programme empty state', await p.getByText("hasn't given you a programme").isVisible())
+await p.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' }); await shot(p, '03-client-progress')
+ok('progress shows steps averages', await p.getByRole('columnheader', { name: 'Steps' }).isVisible())
+// client cannot open coach pages
+await p.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
+ok('client cannot open coach pages', await p.getByRole('heading', { name: 'Not found' }).isVisible())
+
+// ---- coach ----
+const c = await persona('coach'); let q = c.page
+await q.goto(B + '/home', { waitUntil: 'networkidle' }); await q.waitForURL(`**/coach/${ws}`)
+ok('coach review queue lists Avery', await q.getByText('Avery Example').first().isVisible())
+await shot(q, '04-coach-today')
+await q.getByRole('link', { name: 'Review' }).first().click()
+await q.waitForURL('**/review/**')
+await shot(q, '05-coach-review')
+const boxes = q.locator('form input[type=checkbox]')
+await boxes.nth(0).check(); await boxes.nth(4).check()
+await q.getByRole('button', { name: 'Send feedback' }).click()
+await q.waitForURL(`**/coach/${ws}`)
+ok('feedback sent, queue empty', await q.getByText("You're all caught up").isVisible())
+// programme
+await q.goto(`${B}/coach/${ws}/programmes/new`, { waitUntil: 'networkidle' })
+await q.fill('#p-name', 'Starter strength')
+await q.getByRole('button', { name: 'Add session' }).click()
+await q.getByRole('button', { name: 'Publish' }).click()
+await q.waitForURL(/programmes\/[0-9a-f-]{36}$/)
+ok('programme published', await q.getByText('Version 1 is live').isVisible())
+// assign + target
+const averyId = (await db.query("select id from public.client_profiles where display_name='Avery Example'")).rows[0].id
+await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })
+await q.getByRole('button', { name: 'Assign' }).click(); await q.getByText('Assigned.').waitFor()
+await q.fill('#t-steps', '8000'); await q.getByRole('button', { name: 'Save steps target' }).click(); await q.getByText('Saved. Earlier days').waitFor()
+ok('programme assigned and target set', true)
+await q.reload(); await shot(q, '06-coach-client')
+await q.goto(`${B}/coach/${ws}/clients/${averyId}/report`, { waitUntil: 'networkidle' }); await shot(q, '07-report')
+ok('report renders', await q.getByText('Confidential').isVisible())
+await q.goto(`${B}/coach/${ws}/clients`, { waitUntil: 'networkidle' })
+ok('client list shows both clients', (await q.getByText('Avery Example').isVisible()) && (await q.getByText('Blake Example').isVisible()))
+
+// ---- client logs a workout, offline first ----
+await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
+await shot(p, '08-client-train')
+await a.ctx.setOffline(true)
+await p.getByRole('button', { name: 'Save workout' }).click()
+await p.getByText('No connection').waitFor()
+await a.ctx.setOffline(false)
+await p.getByRole('button', { name: 'Save workout' }).click()
+await p.getByText('Workout saved').waitFor()
+await p.getByRole('button', { name: 'Save workout' }).click() // a deliberate second, new workout
+await p.getByText('Workout saved').waitFor()
+const n = (await db.query('select count(*)::int n, count(distinct client_request_id)::int r from public.workout_logs')).rows[0]
+ok('offline retry stored once; a new press stores a new workout', n.n === 2 && n.r === 2, JSON.stringify(n))
+await p.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+ok('client sees feedback', await p.getByRole('button', { name: 'Got it' }).isVisible())
+await p.getByRole('button', { name: 'Got it' }).click(); await p.waitForTimeout(800)
+const ack = (await db.query('select count(*)::int n from public.checkin_reviews where acknowledged_at is not null')).rows[0].n
+ok('client acknowledged feedback', ack === 1)
+
+// ---- archive ----
+await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })
+await q.getByRole('button', { name: 'Archive client' }).click(); await q.getByRole('button', { name: 'Yes, archive' }).click()
+await q.getByRole('button', { name: 'Restore client' }).waitFor()
+await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
+ok('archived client sees paused notice and read-only inputs', (await p.getByText('paused your account').isVisible()) && (await p.locator('#m-steps').isDisabled()))
+await q.getByRole('button', { name: 'Restore client' }).click(); await q.getByRole('button', { name: 'Archive client' }).waitFor()
+
+// ---- another coach and another client ----
+const o = await persona('other')
+await o.page.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
+ok('other coach gets not found for this business', await o.page.getByRole('heading', { name: 'Not found' }).isVisible())
+await o.page.goto(`${B}/coach/${ws}/clients/${averyId}/report`, { waitUntil: 'networkidle' })
+ok('other coach cannot open the report', await o.page.getByRole('heading', { name: 'Not found' }).isVisible())
+const b = await persona('blake')
+await b.page.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' })
+ok('Blake sees an empty progress page, not Avery data', await b.page.getByText('Nothing recorded in this period yet').isVisible())
+
+// dark mode
+const dark = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+await dark.addCookies([{ name: 'sb-127-auth-token', value: cookies.coach, domain: 'localhost', path: '/' }])
+const dp = await dark.newPage(); await dp.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' }); await dp.screenshot({ path: '/tmp/e2e/09-dark.png', fullPage: true })
+
+console.log(results.join('\n'))
+console.log('ERRORS:', errors.length ? errors.join('\n') : 'none')
+await browser.close(); await db.end()
