@@ -90,3 +90,13 @@ export async function saveProgramme(ws: string, programmeId: string | null, name
   revalidatePath(`/coach/${p.data.ws}/programmes`, 'layout')
   return { ok: true, programmeId: v!.programme_id }
 }
+
+export async function decideSkip(ws: string, requestId: string, approve: boolean): Promise<R> {
+  const p = z.object({ ws: uuid, r: uuid, a: z.boolean() }).safeParse({ ws, r: requestId, a: approve })
+  if (!p.success) return { ok: false, error: friendlyError('request_closed') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('decide_checkin_skip', { request: p.data.r, approve: p.data.a })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/coach/${p.data.ws}`, 'layout')
+  return { ok: true }
+}

@@ -44,6 +44,8 @@ const known: Record<string, string> = {
   actions_invalid: 'Each action needs a due date between today and four weeks from now, and can only be added once.',
   action_date_past: 'One of the action due dates has passed. Pick a new date, save, then send.',
   draft_conflict: 'This review was changed in another tab or window. We have loaded the latest version, check it and try again.',
+  skip_reason_invalid: 'Choose a reason from the list.',
+  skip_already_requested: "You've already asked to skip that week.",
   send_key_missing: "We couldn't send it. Reload the page and try again.",
   session_not_assigned: "That session isn't in your current programme.",
   sets_invalid: 'Add at least one set.',

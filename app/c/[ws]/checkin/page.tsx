@@ -2,6 +2,7 @@ import { loadMyClient } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
 import { acknowledgeFeedback } from '@/app/actions/client'
 import { CheckinForm } from './CheckinForm'
+import { SkipForm } from './SkipForm'
 import { ActionTicks } from '@/components/ActionTicks'
 
 export const dynamic = 'force-dynamic'
@@ -14,18 +15,25 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   const lastWeek = addDays(weekStart(today), -7)
 
   const { data: q } = await supabase.from('questionnaires').select('id').order('version', { ascending: false }).limit(1).single()
-  const [questions, options, history] = await Promise.all([
+  const thisWeek = weekStart(today)
+  const [questions, options, history, skips] = await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position').eq('questionnaire_id', q!.id).order('position'),
     supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position'),
     supabase.from('weekly_checkins')
       .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot)), client_actions(id, body_snapshot, due_on, completed_at)')
       .eq('client_id', client.id).order('week_start', { ascending: false }).limit(8),
+    supabase.from('checkin_skip_requests').select('id, week_start, status, reason').eq('client_id', client.id).gte('week_start', lastWeek),
   ])
   if (questions.error || history.error) throw new Error('load_failed')
 
   const opt = (qid: string, qk: string, ok: string) => options.data?.find((o) => o.questionnaire_id === qid && o.question_key === qk && o.key === ok)?.label ?? ok
   const prompt = (k: string) => questions.data?.find((x) => x.key === k)?.prompt ?? k
   const submitted = history.data?.some((h) => h.week_start === lastWeek)
+  const skippedLast = skips.data?.some((x) => x.week_start === lastWeek && x.status === 'approved')
+  const skipWeeks = [
+    ...(!submitted ? [{ value: lastWeek, label: `Week of ${label(lastWeek)} (last week)` }] : []),
+    { value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` },
+  ]
   const form = (questions.data ?? []).map((x) => ({
     key: x.key, prompt: x.prompt,
     options: (options.data ?? []).filter((o) => o.questionnaire_id === q!.id && o.question_key === x.key).map((o) => ({ key: o.key, label: o.label })),
@@ -36,7 +44,9 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       <h1>Weekly check-in</h1>
       {client.archived_at ? <p className="card notice">Check-ins are paused for your account.</p>
         : submitted ? <p className="card notice">Last week's check-in is done. The next one opens on Monday.</p>
+        : skippedLast ? <p className="card notice">Your coach agreed you can skip last week's check-in. The next one opens on Monday.</p>
         : <CheckinForm ws={ws} week={lastWeek} weekLabel={label(lastWeek)} questions={form} />}
+      {!client.archived_at ? <SkipForm ws={ws} weeks={skipWeeks} requests={skips.data ?? []} /> : null}
 
       <h2>Past check-ins</h2>
       {!history.data?.length ? <p className="empty">Your check-ins and your coach's feedback will appear here.</p> : null}

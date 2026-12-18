@@ -103,3 +103,24 @@ export async function setActionDone(ws: string, actionId: string, done: boolean)
   revalidatePath(`/c/${p.data.ws}`, 'layout')
   return { ok: true }
 }
+
+export async function requestSkip(ws: string, week: string, reason: string): Promise<{ ok: boolean; error?: string }> {
+  const p = z.object({ ws: z.uuid(), w: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), r: z.enum(['travel', 'illness', 'holiday', 'busy', 'other']) })
+    .safeParse({ ws, w: week, r: reason })
+  if (!p.success) return { ok: false, error: friendlyError('skip_reason_invalid') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('request_checkin_skip', { ws: p.data.ws, week: p.data.w, reason: p.data.r })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}
+
+export async function withdrawSkip(ws: string, requestId: string): Promise<{ ok: boolean; error?: string }> {
+  const p = z.object({ ws: z.uuid(), r: z.uuid() }).safeParse({ ws, r: requestId })
+  if (!p.success) return { ok: false, error: friendlyError('forbidden') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('withdraw_checkin_skip', { request: p.data.r })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}
