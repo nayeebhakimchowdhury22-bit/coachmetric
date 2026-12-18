@@ -1,0 +1,33 @@
+import { createClient } from '@supabase/supabase-js'
+import { env } from '@/lib/env'
+import { runEmailJob, tokenMatches } from '@/lib/email/job'
+
+// Called by Vercel Cron (see vercel.json) with "Authorization: Bearer <CRON_SECRET>".
+// The same secret is the job token the database checks, so nothing else can run the job.
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+export async function GET(request: Request) {
+  const e = env()
+  const auth = request.headers.get('authorization')
+  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : null
+  if (!e.CRON_SECRET) return Response.json({ error: 'not_configured' }, { status: 503 })
+  if (!tokenMatches(token, e.CRON_SECRET)) return Response.json({ error: 'unauthorised' }, { status: 401 })
+
+  // Public key, no session: the job functions are the only thing this client can usefully call.
+  const db = createClient(e.NEXT_PUBLIC_SUPABASE_URL, e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  try {
+    const summary = await runEmailJob({
+      rpc: async (fn, args) => await db.rpc(fn, args),
+      token: e.CRON_SECRET, origin: e.APP_ORIGIN, apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM,
+    })
+    // Counts only. This line is what the founder checks in Vercel logs.
+    console.info('email job', summary)
+    return Response.json(summary, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (err) {
+    console.error('email job failed', { step: err instanceof Error ? err.message : 'unknown' })
+    return Response.json({ error: 'job_failed' }, { status: 500 })
+  }
+}

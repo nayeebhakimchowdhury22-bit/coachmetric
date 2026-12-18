@@ -23,6 +23,9 @@ export async function createInvitation(workspaceId: string, rawEmail: string):
   // Read through the coach's own session, so RLS decides what name may be used.
   const { data: wsRow } = await supabase.from('workspaces').select('name').eq('id', ws.data).maybeSingle()
   const e = env()
+  // Emergency stop (P11): when email is switched off, the coach copies the link instead.
+  const { data: emailOn } = await supabase.rpc('email_sending_on')
+  if (emailOn !== true) return { ok: true, link, emailed: false }
   const mail = await sendInviteEmail({
     apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM, to: email.data,
     business: wsRow?.name ?? 'Your coach', link, idempotencyKey: data[0].invitation_id,

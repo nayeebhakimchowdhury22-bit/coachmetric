@@ -29,6 +29,7 @@ const known: Record<string, string> = {
   plan_capacity: 'This coaching plan is full. Your coach needs to free up a place first.',
   approval_invalid: "We couldn't find an approval for this email.",
   forbidden: "You don't have access to do that.",
+  paused: 'This is paused for a short while. Please try again later.',
   name_invalid: 'Enter your name.',
   time_zone_invalid: 'Choose a valid time zone.',
   conflict: 'This was changed somewhere else. We have loaded the latest value, please check it and try again.',

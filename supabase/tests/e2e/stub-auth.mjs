@@ -29,6 +29,8 @@ http.createServer(async (req, res) => {
     const body = await new Promise((r) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => r(Buffer.concat(b))) })
     const headers = { ...req.headers }
     delete headers.host; delete headers['content-length']
+    // Like the real gateway: a bearer that is the publishable key itself (not a user JWT) means anon.
+    if (headers.authorization && headers.authorization === `Bearer ${headers.apikey}`) delete headers.authorization
     const target = REST + url.pathname.slice('/rest/v1'.length) + url.search
     const r = await fetch(target, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body })
     const out = Buffer.from(await r.arrayBuffer())

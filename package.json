@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test 'lib/**/*.test.ts'",
     "db:test": "bash supabase/tests/apply.sh cm_test && node --test --test-concurrency=1 supabase/tests/*.test.mjs",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "db:backup-test": "bash supabase/tests/backup-restore.sh cm_test"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

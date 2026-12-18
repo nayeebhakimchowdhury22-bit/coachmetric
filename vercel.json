@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["dub1"]
+  "regions": ["dub1"],
+  "crons": [{ "path": "/api/jobs/email", "schedule": "0 8 * * *" }]
 }

@@ -15,6 +15,8 @@ const schema = z
     // Invitation email through Resend (P10). Both optional: without them the coach copies the link.
     RESEND_API_KEY: z.string().startsWith('re_').optional(),
     EMAIL_FROM: z.string().min(3).max(120).optional(),
+    // Scheduled email job (P10). Vercel Cron sends it as a bearer token; the database holds its digest.
+    CRON_SECRET: z.string().min(32).max(200).optional(),
     APP_ORIGIN: z.url(),
   })
   .superRefine((v, ctx) => {
