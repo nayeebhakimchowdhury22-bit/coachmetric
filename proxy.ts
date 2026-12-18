@@ -1,15 +1,22 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { contentSecurityPolicy } from '@/lib/csp'
 
 // Refreshes the session cookie and keeps signed-out visitors away from private pages.
 // Authorisation itself happens in the database; this is only the first gate.
 const PUBLIC = ['/', '/sign-in', '/join']
 
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request })
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   if (!url || !key) return new NextResponse('Service not configured', { status: 503 })
+
+  const nonce = btoa(crypto.randomUUID())
+  const csp = contentSecurityPolicy(nonce, url, process.env.NODE_ENV === 'development')
+  // Next.js reads the nonce from the request's CSP header and adds it to its own script tags.
+  request.headers.set('x-nonce', nonce)
+  request.headers.set('Content-Security-Policy', csp)
+  let response = NextResponse.next({ request })
 
   const supabase = createServerClient(url, key, {
     cookies: {
@@ -31,6 +38,7 @@ export async function proxy(request: NextRequest) {
     to.search = ''
     return NextResponse.redirect(to)
   }
+  response.headers.set('Content-Security-Policy', csp)
   // Personal pages are never cached.
   if (signedIn) response.headers.set('Cache-Control', 'private, no-store')
   return response
