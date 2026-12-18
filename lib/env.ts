@@ -1,0 +1,51 @@
+import { z } from 'zod'
+
+// Configuration is validated once at startup. A missing value, a value from the
+// wrong environment, or a live payment key all stop the server from starting.
+
+const appEnv = z.enum(['local', 'staging', 'production'])
+
+const schema = z
+  .object({
+    APP_ENV: appEnv,
+    NEXT_PUBLIC_SUPABASE_URL: z.url(),
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
+    SUPABASE_SECRET_KEY: z.string().min(20).optional(),
+    STRIPE_SECRET_KEY: z.string().optional(),
+    APP_ORIGIN: z.url(),
+  })
+  .superRefine((v, ctx) => {
+    const isLoopback = (u: string) => /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(u)
+    const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
+
+    if (v.APP_ENV === 'local') {
+      if (!isLoopback(v.NEXT_PUBLIC_SUPABASE_URL)) fail('NEXT_PUBLIC_SUPABASE_URL', 'local must use a loopback Supabase')
+      if (!isLoopback(v.APP_ORIGIN)) fail('APP_ORIGIN', 'local must use a loopback origin')
+    } else {
+      for (const k of ['NEXT_PUBLIC_SUPABASE_URL', 'APP_ORIGIN'] as const) {
+        if (isLoopback(v[k])) fail(k, `${v.APP_ENV} must not point at a loopback address`)
+        if (!v[k].startsWith('https://')) fail(k, `${v.APP_ENV} must use https`)
+      }
+    }
+    // P09: live payment keys are refused everywhere until a separate human approval.
+    if (v.STRIPE_SECRET_KEY && !v.STRIPE_SECRET_KEY.startsWith('sk_test_'))
+      fail('STRIPE_SECRET_KEY', 'only Stripe test keys are allowed')
+  })
+
+export type Env = z.infer<typeof schema>
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const r = schema.safeParse(source)
+  if (!r.success) {
+    // Name the settings, never print their values.
+    const names = [...new Set(r.error.issues.map((i) => `${String(i.path[0])}: ${i.message}`))]
+    throw new Error('Invalid configuration\n- ' + names.join('\n- '))
+  }
+  return r.data
+}
+
+let cached: Env | undefined
+export function env(): Env {
+  cached ??= parseEnv(process.env)
+  return cached
+}
