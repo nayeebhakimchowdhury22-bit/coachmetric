@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { CodeSignIn } from '@/components/CodeSignIn'
 import { redeemInvitation } from '@/app/actions/invitations'
 import { tokenFromHash } from '@/lib/validation'
+import { AuthFrame } from '@/components/AuthFrame'
 
 // Opening this page does nothing on its own, so a mail scanner that follows the link
 // cannot use up the invitation. Joining needs a code from the invited inbox and a POST.
@@ -23,13 +24,12 @@ export default function Join() {
     history.replaceState(null, '', '/join')
   }, [])
 
-  if (token === undefined) return <main><p>Loading…</p></main>
+  if (token === undefined) return <AuthFrame mood="client" title="Opening your invitation…"><p role="status">Loading…</p></AuthFrame>
   if (token === null)
     return (
-      <main>
-        <h1>Invitation link not recognised</h1>
+      <AuthFrame mood="client" title="Invitation link not recognised">
         <p>Open the full link from your coach's email, or ask them to send a new one.</p>
-      </main>
+      </AuthFrame>
     )
 
   const submit = (e: React.FormEvent) => {
@@ -43,8 +43,8 @@ export default function Join() {
   }
 
   return (
-    <main>
-      <h1>Join your coach on CoachMetric</h1>
+    <AuthFrame mood="client" eyebrow={step === 'sign-in' ? "You're invited · Step 1 of 2" : 'Almost there · Step 2 of 2'} title="Join your coach on CoachMetric">
+      <div className="progress2" aria-hidden="true"><i className="on" /><i className={step === 'details' ? 'on' : ''} /></div>
       {step === 'sign-in' ? (
         <>
           <p>Use the email address your coach invited.</p>
@@ -62,6 +62,6 @@ export default function Join() {
           <button className="btn" disabled={pending} type="submit">{pending ? 'Joining…' : 'Join'}</button>
         </form>
       )}
-    </main>
+    </AuthFrame>
   )
 }

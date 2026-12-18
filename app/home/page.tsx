@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { currentUserId, userClient } from '@/lib/supabase/server'
 import { SignOut } from '@/components/SignOut'
+import { AuthFrame } from '@/components/AuthFrame'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,11 +21,10 @@ export default async function Home() {
     const { data: approved } = await supabase.rpc('has_coach_approval')
     if (approved) redirect('/welcome')
     return (
-      <main>
-        <h1>No coaching business yet</h1>
+      <AuthFrame mood="client" title="No coaching business yet">
         <p>Your account isn't linked to a coach. Ask your coach to send you an invitation.</p>
         <SignOut />
-      </main>
+      </AuthFrame>
     )
   }
   redirect(`/c/${client.workspace_id}`)

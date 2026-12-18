@@ -1,6 +1,7 @@
 'use client'
 import { useState, useTransition } from 'react'
 import { claimWorkspace } from '@/app/actions/coach'
+import { AuthFrame } from '@/components/AuthFrame'
 
 const zones = ['Europe/London', 'Europe/Dublin']
 
@@ -9,9 +10,8 @@ export default function Welcome() {
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
   return (
-    <main>
-      <h1>Set up your coaching business</h1>
-      <p>Your coach account has been approved for the pilot. Confirm your time zone to create your workspace.</p>
+    <AuthFrame mood="setup" eyebrow="You're approved" title="Set up your coaching business"
+      intro={<p>Your coach account has been approved for the pilot. Confirm your time zone to create your workspace.</p>}>
       <form className="card" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await claimWorkspace(tz); if (r && !r.ok) setMsg(r.error) }) }}>
         <label htmlFor="tz">Time zone</label>
         <select id="tz" value={tz} onChange={(e) => setTz(e.target.value)}>
@@ -20,6 +20,6 @@ export default function Welcome() {
         <p role="alert">{msg}</p>
         <button className="btn" disabled={pending} type="submit">{pending ? 'Creating…' : 'Create workspace'}</button>
       </form>
-    </main>
+    </AuthFrame>
   )
 }

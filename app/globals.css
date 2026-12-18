@@ -243,3 +243,136 @@ a.kpi:hover, .actions a:hover { transform: translateY(-2px); box-shadow: var(--s
 .stat span { font-size: 12px; color: rgb(255 255 255 / .85); }
 .ring { --p: 0; width: 100%; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .25); overflow: hidden; }
 .ring > i { display: block; height: 100%; width: calc(var(--p) * 1%); background: #fff; border-radius: 3px; }
+
+/* ---------- entry pages: sign-in, invitation, set-up ---------- */
+main.auth { max-width: none; margin: 0; padding: 0; min-height: 100vh; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.authform { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 20px; padding: 0 16px 28px; margin-top: -48px; }
+.authform > .brand { display: none; }
+.authbody { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px 18px; box-shadow: var(--shadow-lg); animation: rise .5s ease both; }
+.authbody h1 { font-size: clamp(26px, 6vw, 34px); letter-spacing: -.02em; margin-bottom: 8px; }
+.authbody .card { box-shadow: none; border: 0; padding: 0; background: none; margin: 16px 0 0; }
+.authintro > p:first-child { margin-top: 0; }
+.authkicker { display: inline-flex; margin: 0 0 8px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em;
+  color: var(--em); background: color-mix(in srgb, var(--em) 12%, transparent); }
+.authfoot { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--mut); margin: 0; }
+.authart { position: relative; height: 350px; overflow: hidden; }
+.showbrand { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; font-size: 16px; margin-bottom: 14px; }
+.landing .showbrand { display: none; }
+
+.show { position: absolute; inset: 0; color: #fff; overflow: hidden; background: linear-gradient(140deg, #064e3b 0%, #047857 40%, #0e7490 100%); }
+.show.client { background: linear-gradient(140deg, #134e4a 0%, #0f766e 40%, #1d4ed8 110%); }
+.show.setup { background: linear-gradient(140deg, #064e3b 0%, #065f46 35%, #6d28d9 120%); }
+.orb { position: absolute; border-radius: 50%; filter: blur(40px); opacity: .55; animation: drift 14s ease-in-out infinite alternate; }
+.orb.a { width: 340px; height: 340px; background: #34d399; top: -120px; right: -80px; }
+.orb.b { width: 300px; height: 300px; background: #38bdf8; bottom: -140px; left: -60px; animation-delay: -6s; opacity: .4; }
+.grid-bg { position: absolute; inset: 0; opacity: .12;
+  background-image: linear-gradient(rgb(255 255 255 / .5) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .5) 1px, transparent 1px);
+  background-size: 36px 36px; mask-image: radial-gradient(ellipse at 60% 40%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse at 60% 40%, #000 20%, transparent 75%); }
+.showtext { position: relative; padding: 22px 20px 0; max-width: 520px; }
+.showtext h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
+.showtext p { margin: 0; color: rgb(255 255 255 / .82); font-size: 14px; }
+.stage { position: absolute; left: 0; right: 0; top: 150px; height: 150px; }
+.glass.main .showchart { height: 80px; }
+.glass { position: absolute; border-radius: 16px; padding: 12px 14px; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .25);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 20px 40px -20px rgb(0 0 0 / .45); animation: float 7s ease-in-out infinite; }
+.glass small { display: block; font-size: 11.5px; color: rgb(255 255 255 / .8); }
+.glass b { font-size: 15px; }
+.glass.main { left: 20px; right: 20px; top: 0; animation-duration: 9s; }
+.glasshead { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.tag { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / .18); font-weight: 600; letter-spacing: .03em; }
+.showchart { width: 100%; height: 90px; display: block; overflow: visible; }
+.showchart line { stroke: rgb(255 255 255 / .14); stroke-width: 1; }
+.showchart .area { fill: rgb(255 255 255 / .1); }
+.showchart path { vector-effect: non-scaling-stroke; }
+.showchart { animation: reveal 1.4s .2s ease-out both; }
+@keyframes reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.showchart .l1 { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; }
+.showchart .l2 { fill: none; stroke: #fdba74; stroke-width: 2.5; stroke-linecap: round; }
+.showchart .dot { fill: #fff; animation: pulse 2.4s ease-in-out infinite; transform-origin: 300px 18px; }
+.glass.f1, .glass.f2, .glass.f3 { display: none; }
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast > span:last-child { display: grid; line-height: 1.25; }
+.toast .tick { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #047857; }
+.kpimini { display: grid; gap: 2px; min-width: 150px; }
+.kpimini b { font-size: 28px; line-height: 1.1; }
+.kpimini .up { font-size: 12px; font-weight: 700; color: #bbf7d0; }
+.ringwrap { display: flex; align-items: center; gap: 12px; }
+.ringwrap span { display: grid; line-height: 1.2; } .ringwrap b { font-size: 22px; }
+.ringsvg { width: 56px; height: 56px; transform: rotate(-90deg); }
+.ringsvg circle { fill: none; stroke-width: 5; }
+.ringsvg .track { stroke: rgb(255 255 255 / .22); }
+.ringsvg .fill { stroke: #fff; stroke-linecap: round; stroke-dasharray: 71 100; stroke-dashoffset: 71; animation: ring 1.4s .3s ease-out forwards; }
+.minibars { display: flex; align-items: flex-end; gap: 6px; height: 54px; margin-top: 6px; }
+.minibars i { flex: 1; width: 12px; border-radius: 4px 4px 0 0; background: rgb(255 255 255 / .85); transform-origin: bottom; animation: grow .7s ease-out both; }
+.steps { display: grid; gap: 8px; font-size: 13.5px; min-width: 230px; }
+.steps span { display: flex; align-items: center; gap: 10px; opacity: .75; }
+.steps span.on { opacity: 1; font-weight: 600; }
+.steps i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700;
+  background: rgb(255 255 255 / .2); }
+.steps span.on i { background: #fff; color: #065f46; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-40px, 30px) scale(1.12); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: .6; } }
+@keyframes ring { to { stroke-dashoffset: 0; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+@media (min-width: 960px) {
+  main.auth { display: grid; grid-template-columns: minmax(440px, 1fr) 1.15fr; flex-direction: row; }
+  .authform { margin: 0; padding: 32px 48px; justify-content: space-between; min-height: 100vh; }
+  .authform > .brand { display: inline-flex; }
+  .auth .showbrand { display: none; }
+  .authbody { width: 100%; max-width: 420px; margin: 0 auto; background: none; border: 0; box-shadow: none; padding: 0; }
+  .authbody h1 { font-size: 40px; }
+  .authfoot { justify-content: flex-start; }
+  .authart { height: auto; min-height: 100vh; padding: 20px; }
+  .authart .show { inset: 16px; border-radius: 28px; }
+  .showtext { padding: 56px 56px 0; }
+  .showtext h2 { font-size: 34px; line-height: 1.15; margin-bottom: 10px; }
+  .showtext p { font-size: 17px; }
+  .stage { left: 56px; right: 56px; top: 270px; bottom: auto; height: 420px; }
+  .glass.main { left: 0; right: 60px; top: 0; padding: 18px 20px; }
+  .glass.main .showchart { height: 170px; }
+  .glass.f1, .glass.f2, .glass.f3 { display: flex; }
+  .glass.f1 { right: 0; top: 210px; animation-delay: -2s; }
+  .glass.f2 { left: 24px; top: 250px; animation-delay: -4s; }
+  .glass.f3 { right: 40px; top: 320px; animation-delay: -1s; flex-direction: column; }
+  .glass.f1.steps { display: grid; }
+  .glass.f3.bars { left: 40px; right: auto; top: 330px; width: 220px; display: block; }
+  .glass.kpimini { display: grid; }
+}
+@media (max-height: 820px) and (min-width: 960px) { .stage { top: 220px; } .glass.f3 { display: none !important; } }
+
+/* ---------- public landing ---------- */
+.landing { max-width: none; margin: 0; padding: 0; overflow-x: hidden; }
+.lnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
+.lhero { position: relative; max-width: 1200px; margin: 0 auto; padding: 12px 20px 32px; display: grid; gap: 28px; }
+.lhero h1 { font-size: clamp(36px, 8vw, 64px); line-height: 1.02; letter-spacing: -.035em; margin: 12px 0 16px; }
+.lhero h1 em { font-style: normal; background: linear-gradient(90deg, #047857, #0e7490); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-color-scheme: dark) { .lhero h1 em { background-image: linear-gradient(90deg, #34d399, #38bdf8); } }
+.lhero .lead { font-size: 18px; max-width: 46ch; }
+.lart { position: relative; height: 360px; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow-lg); }
+.lart .show { inset: 0; }
+.lart .stage { top: 120px; height: 220px; }
+.lart .glass.f2 { display: flex; left: 32px; top: 140px; }
+.feats { max-width: 1200px; margin: 0 auto; padding: 8px 20px 56px; display: grid; gap: 14px; }
+.feat { margin: 0; animation: rise .6s ease both; }
+.feat h3 { margin: 12px 0 4px; font-size: 18px; }
+.feat p { margin: 0; }
+.feats > :nth-child(2) { animation-delay: .08s; } .feats > :nth-child(3) { animation-delay: .16s; }
+@media (min-width: 900px) {
+  .lhero { grid-template-columns: 1fr 1.1fr; align-items: center; padding: 40px 20px 56px; }
+  .lart { height: 560px; }
+  .lart .showtext { padding: 40px 40px 0; }
+  .lart .stage { left: 40px; right: 40px; top: 190px; bottom: auto; height: 340px; }
+  .lart .glass.main { right: 40px; left: 0; }
+  .lart .glass.main .showchart { height: 150px; }
+  .lart .glass.f1, .lart .glass.f2, .lart .glass.f3 { display: flex; }
+  .lart .glass.kpimini { display: grid; }
+  .lart .glass.f1 { right: 0; top: 190px; } .lart .glass.f2 { left: 16px; top: 230px; } .lart .glass.f3 { display: none; }
+  .feats { grid-template-columns: repeat(3, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .draw, .ringsvg .fill { stroke-dashoffset: 0 !important; } }
+.progress2 { display: flex; gap: 6px; margin: 4px 0 12px; }
+.progress2 i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.progress2 i.on { background: linear-gradient(90deg, #10b981, #0e7490); }
+.authbody img { border-radius: 12px; background: #fff; padding: 8px; }
