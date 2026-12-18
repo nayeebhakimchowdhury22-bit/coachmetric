@@ -27,6 +27,15 @@ const schema = z
         if (!v[k].startsWith('https://')) fail(k, `${v.APP_ENV} must use https`)
       }
     }
+    // The Supabase URL is the bare project address. A path such as /rest/v1 (the Data API URL
+    // Supabase also shows) makes every auth call go to the wrong place and fail with 404.
+    try {
+      const u = new URL(v.NEXT_PUBLIC_SUPABASE_URL)
+      if (u.pathname !== '/' || u.search || u.hash)
+        fail('NEXT_PUBLIC_SUPABASE_URL', 'must be the project URL only, with nothing after the host (no /rest/v1)')
+    } catch {
+      /* z.url() already reported it */
+    }
     // P09: live payment keys are refused everywhere until a separate human approval.
     if (v.STRIPE_SECRET_KEY && !v.STRIPE_SECRET_KEY.startsWith('sk_test_'))
       fail('STRIPE_SECRET_KEY', 'only Stripe test keys are allowed')

@@ -48,3 +48,9 @@ test('error messages never contain the secret values', () => {
     assert.doesNotMatch(String(e), /SECRET123/)
   }
 })
+
+test('the Supabase URL must not carry a path such as /rest/v1', () => {
+  assert.throws(() => parseEnv({ ...staging, NEXT_PUBLIC_SUPABASE_URL: 'https://staging-ref.supabase.example.com/rest/v1' }), /rest\/v1/)
+  assert.throws(() => parseEnv({ ...staging, NEXT_PUBLIC_SUPABASE_URL: 'https://staging-ref.supabase.example.com/rest/v1/' }), /nothing after the host/)
+  assert.equal(parseEnv({ ...staging, NEXT_PUBLIC_SUPABASE_URL: 'https://staging-ref.supabase.example.com/' }).APP_ENV, 'staging')
+})
