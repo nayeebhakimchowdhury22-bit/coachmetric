@@ -9,7 +9,7 @@ export const emailSchema = z
   .max(254)
   .pipe(z.email({ message: 'Enter a valid email address.' }))
 
-export const codeSchema = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from your email.')
+export const codeSchema = z.string().trim().regex(/^\d{6,10}$/, 'Enter the code from your email.')
 
 export const nameSchema = z.string().trim().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.')
 
