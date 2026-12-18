@@ -3,6 +3,8 @@ import { loadMyClient, isoDate } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
 import { fromKg, weightUnit } from '@/lib/domain/units'
 import { MetricDay, type MetricRow } from './MetricDay'
+import { greeting } from '@/lib/app/dashboard'
+import { Icon } from '@/components/Icon'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,13 +18,16 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const date = asked && isoDate.safeParse(asked).success && asked <= today && asked >= earliest ? asked : today
   const lastWeek = addDays(weekStart(today), -7)
 
-  const [defs, settings, obs, targets, lastCheckin, unread] = await Promise.all([
+  const thisWeek = weekStart(today)
+  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained] = await Promise.all([
     supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
     supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', client.id).eq('local_date', date),
     supabase.from('client_targets').select('metric_key, target').eq('client_id', client.id).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`),
     supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', lastWeek).maybeSingle(),
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
+    supabase.from('metric_observations').select('local_date').eq('client_id', client.id).gte('local_date', addDays(today, -6)).lte('local_date', today).limit(500),
+    supabase.from('workout_logs').select('id', { count: 'exact', head: true }).eq('client_id', client.id).gte('local_date', thisWeek),
   ])
   if (defs.error || settings.error || obs.error) throw new Error('load_failed')
 
@@ -44,9 +49,25 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     })
 
   const archived = !!client.archived_at
+  const days7 = new Set((recent.data ?? []).map((r) => r.local_date)).size
+  const first = client.display_name.split(/\s+/)[0]
   return (
     <>
-      <h1>{date === today ? 'Today' : fmt(date)}</h1>
+      <section className="hero rise" style={{ marginBottom: 16 }}>
+        <div>
+          <p className="eyebrow">{fmt(date)}</p>
+          <h1>{date === today ? `${greeting(new Date(), workspace.time_zone)}, ${first}` : 'Looking back'}</h1>
+          <p className="herosub">{days7 >= 5 ? 'Great consistency this week. Keep it going.' : 'Small entries every day add up. Log what you can.'}</p>
+        </div>
+        <div className="stats3" aria-label="Your week">
+          <div className="stat"><b>{days7}/7</b><span>Days logged</span><span className="ring" style={{ ['--p' as string]: Math.round((days7 / 7) * 100) }}><i /></span></div>
+          <div className="stat"><b>{trained.count ?? 0}</b><span>Workouts this week</span></div>
+          <div className="stat"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Check-in due'}</span></div>
+        </div>
+        <svg className="herodeco" viewBox="0 0 400 160" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+          <path d="M0 130 C60 110 90 140 150 100 S260 60 300 70 S370 30 400 20" fill="none" stroke="currentColor" strokeWidth="2" opacity=".3" />
+        </svg>
+      </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
       {unread.data?.length ? (
         <Link href={`/c/${ws}/checkin`} className="card notice" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
@@ -63,7 +84,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         {date > earliest ? <Link className="link" href={`/c/${ws}?date=${addDays(date, -1)}`}>← Previous day</Link> : <span />}
         {date < today ? <Link className="link" href={date === addDays(today, -1) ? `/c/${ws}` : `/c/${ws}?date=${addDays(date, 1)}`}>Next day →</Link> : null}
       </nav>
-      <p className="small">{date === today ? fmt(date) + '. ' : ''}Fill in what you have. Leave anything you didn't measure empty.</p>
+      <p className="small">Fill in what you have. Leave anything you didn't measure empty.</p>
       <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
     </>
   )

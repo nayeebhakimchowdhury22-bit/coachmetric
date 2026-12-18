@@ -2,28 +2,64 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-import type { Tab } from './tabs'
+import { Icon, Logo } from './Icon'
+import type { NavSection, Tab } from './tabs'
 
-// Shared frame: a small header and the mobile bottom bar. Purely navigation; no data.
-export function Shell({ title, tabs, children }: { title: string; tabs: Tab[]; children: React.ReactNode }) {
+// Shared frame. Desktop: a sidebar with sections. Phone: a compact top bar and a bottom tab bar.
+// It is one <nav>, restyled by width, so links never appear twice. Purely navigation; no data.
+export function Shell({ title, role, person, sections, footer, children }: {
+  title: string
+  role: string
+  person: string
+  sections: NavSection[]
+  footer?: React.ReactNode
+  children: React.ReactNode
+}) {
   const path = usePathname()
   const current = (t: Tab) => (t.exact ? path === t.href : path === t.href || path.startsWith(t.href + '/'))
+  const initials = person.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•'
   return (
-    <>
-      <div className="shell">
-        <header className="top">
-          <Link className="brand" href="/home">CoachMetric</Link>
-          <span className="ws">{title}</span>
-        </header>
-        <main id="main" style={{ padding: 0, maxWidth: 'none' }}>{children}</main>
-      </div>
-      <div className="bottom">
-        <nav aria-label="Main">
-          {tabs.map((t) => (
-            <Link key={t.href} href={t.href} aria-current={current(t) ? 'page' : undefined}>{t.label}</Link>
+    <div className="app">
+      <a className="skip" href="#main">Skip to content</a>
+      <aside className="side">
+        <Link className="brand" href="/home"><Logo /> <span>CoachMetric</span></Link>
+        <div className="wsbox">
+          <span className="wsmark" aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>
+          <span className="wstext"><strong>{title}</strong><span>{role}</span></span>
+        </div>
+        <nav aria-label="Main" className="nav">
+          {sections.map((s) => (
+            <div className="navsec" key={s.title}>
+              <p className="navtitle">{s.title}</p>
+              {s.tabs.map((t) => (
+                <Link key={t.href} href={t.href} className={t.mobile ? 'm' : undefined} aria-current={current(t) ? 'page' : undefined}>
+                  <Icon name={t.icon} />
+                  <span className="lbl">{t.short ? <><span className="long">{t.label}</span><span className="short">{t.short}</span></> : t.label}</span>
+                  {t.badge ? <span className="badge" aria-label={`${t.badge} waiting`}>{t.badge}</span> : null}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
-      </div>
-    </>
+        <div className="me">
+          <span className="avatar" aria-hidden="true">{initials}</span>
+          <span className="metext"><strong>{person}</strong><span>{role}</span></span>
+          {footer}
+        </div>
+      </aside>
+      <header className="mtop">
+        <Link className="brand" href="/home"><Logo size={28} id="cm-logo-m" /> <span>CoachMetric</span></Link>
+        <span className="ws">{title}</span>
+        <details className="menu">
+          <summary aria-label="Account"><span className="avatar sm" aria-hidden="true">{initials}</span></summary>
+          <div className="menupop">
+            <strong>{person}</strong>
+            <span className="muted small">{role}</span>
+            {footer}
+          </div>
+        </details>
+      </header>
+      <main id="main" className="content">{children}</main>
+    </div>
   )
 }
