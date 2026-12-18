@@ -5,6 +5,7 @@ import { createInvitation } from '@/app/actions/invitations'
 export function InviteForm({ workspaceId }: { workspaceId: string }) {
   const [email, setEmail] = useState('')
   const [link, setLink] = useState<string | null>(null)
+  const [emailed, setEmailed] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
   return (
@@ -13,7 +14,7 @@ export function InviteForm({ workspaceId }: { workspaceId: string }) {
       start(async () => {
         const r = await createInvitation(workspaceId, email)
         if (!r.ok) return setMsg(r.error)
-        setLink(r.link); setEmail('')
+        setLink(r.link); setEmailed(r.emailed); setEmail('')
       })
     }} noValidate>
       <label htmlFor="invite-email">Invite a client by email</label>
@@ -23,7 +24,9 @@ export function InviteForm({ workspaceId }: { workspaceId: string }) {
       <button className="btn" disabled={pending} type="submit">{pending ? 'Creating…' : 'Create invitation'}</button>
       {link ? (
         <div className="card" role="status">
-          <p>Invitation created. Email sending isn't connected yet (P10), so copy this link and send it to your client yourself. It's shown only once.</p>
+          <p>{emailed
+            ? "Invitation emailed. If it doesn't arrive, ask them to check spam, or send them this link yourself. It's shown only once."
+            : "Invitation created, but we couldn't email it. Copy this link and send it to your client yourself. It's shown only once."}</p>
           <code className="wrap">{link}</code>
         </div>
       ) : null}
