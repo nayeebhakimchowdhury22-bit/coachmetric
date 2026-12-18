@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { browserClient } from '@/lib/supabase/browser'
+import { AuthFrame } from '@/components/AuthFrame'
 
 // Coach owners must use an authenticator app. Until they do, the database gives them no owner access.
 export default function Mfa() {
@@ -43,8 +44,7 @@ export default function Mfa() {
   }
 
   return (
-    <main>
-      <h1>{state === 'enrol' ? 'Set up two-step sign-in' : 'Enter your authenticator code'}</h1>
+    <AuthFrame mood="coach" eyebrow="Keeping client records safe" title={state === 'enrol' ? 'Set up two-step sign-in' : 'Enter your authenticator code'}>
       {state === 'enrol' ? (
         <div className="card">
           <p>Coach accounts protect client records, so they need an authenticator app such as Google Authenticator or 1Password.</p>
@@ -63,6 +63,6 @@ export default function Mfa() {
       ) : (
         <p role="status">{msg ?? 'Loading…'}</p>
       )}
-    </main>
+    </AuthFrame>
   )
 }
