@@ -5,8 +5,8 @@ import { contentSecurityPolicy } from '@/lib/csp'
 // Refreshes the session cookie and keeps signed-out visitors away from private pages.
 // Authorisation itself happens in the database; this is only the first gate.
 const PUBLIC = ['/', '/sign-in', '/join']
-// Jobs authenticate themselves with a bearer token (see app/api/jobs).
-const JOBS = '/api/jobs/'
+// Jobs authenticate with a bearer token; Stripe with a signature (see app/api).
+const MACHINE = ['/api/jobs/', '/api/stripe/']
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -34,7 +34,7 @@ export async function proxy(request: NextRequest) {
   const signedIn = !!data?.claims?.sub
   const path = request.nextUrl.pathname
 
-  if (!signedIn && !PUBLIC.includes(path) && !path.startsWith(JOBS)) {
+  if (!signedIn && !PUBLIC.includes(path) && !MACHINE.some((p) => path.startsWith(p))) {
     const to = request.nextUrl.clone()
     to.pathname = '/sign-in'
     to.search = ''

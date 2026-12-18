@@ -14,4 +14,5 @@ export const coachTabs = (ws: string): Tab[] => [
   { href: `/coach/${ws}/clients`, label: 'Clients' },
   { href: `/coach/${ws}/programmes`, label: 'Programmes' },
   { href: `/coach/${ws}/invite`, label: 'Invite' },
+  { href: `/coach/${ws}/billing`, label: 'Billing' },
 ]

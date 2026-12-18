@@ -120,11 +120,48 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
    72-hour ICO clock starts when you become aware.
 5. Fix, then turn switches back on one at a time.
 
-## 6. Settings that must stay as they are
+## 6. Billing (Stripe test mode)
+
+- One plan: Professional, £39 a month, 30 client places. Only the price in `STRIPE_PRICE_PROFESSIONAL`
+  is accepted; anything else is logged as `price_not_allowed` and changes nothing.
+- Coaches subscribe and manage cards on Stripe's own pages (Billing tab). CoachMetric never sees card
+  details and sends Stripe only the business id, the coach's email and the price.
+- Access follows Stripe, never the "payment complete" page: Stripe calls `/api/stripe/webhook`, the
+  app checks the signature, fetches the subscription from Stripe and stores it.
+
+| State | What the coach can do |
+| --- | --- |
+| Pilot access (`trialing`) | Everything, up to 30 clients |
+| Active | Everything, up to 30 clients |
+| Checkout started, not paid | Unchanged (pilot access kept) |
+| Payment failed (`past_due`) | Existing clients keep working; adding clients pauses; 7 days to fix the card |
+| Cancelled at period end | Everything until the period ends |
+| Ended (`canceled`) | Records stay; adding clients pauses. Suspend the workspace by hand if needed |
+
+Check recent webhook outcomes (no personal data):
+
+```sql
+select type, outcome, received_at from public.billing_events order by received_at desc limit 20;
+```
+
+Outcomes to act on: `customer_mismatch`, `duplicate_subscription` (a business paid twice: refund and
+cancel one in Stripe), `price_not_allowed`, `unknown_workspace`.
+
+Refunds and cancellations are done in the Stripe dashboard; the webhook brings the app in line.
+Missed events: re-send them from Stripe (Developers > Webhooks > the endpoint > event > Resend); because
+the app always fetches the current subscription, any event for that subscription repairs it.
+
+Pause new subscriptions: `update public.app_controls set checkout = false;`
+
+Going live needs a separate decision: live keys are refused by the app until the code is changed.
+
+## 7. Settings that must stay as they are
 
 - Vercel Authentication on for all deployments (staging is closed). Opening it needs a decision.
 - Vercel function region `dub1`; Supabase project in eu-west-1 (Ireland).
 - Supabase Auth: before-user-created hook on; Site URL and redirect set to the staging origin.
 - Environment variables (names only): `APP_ENV`, `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`,
-  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive).
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive,
+  also proves the Stripe webhook's database calls), `STRIPE_SECRET_KEY` (sensitive, test only),
+  `STRIPE_WEBHOOK_SECRET` (sensitive), `STRIPE_PRICE_PROFESSIONAL`.
   The Supabase secret key and database password are never put in Vercel.

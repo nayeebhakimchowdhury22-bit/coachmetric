@@ -56,7 +56,7 @@ const reset = async () => {
 }
 
 before(async () => {
-  await su("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8')))", [TOKEN])
+  await su("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8'))) on conflict (name) do update set digest = excluded.digest", [TOKEN])
   for (const k of ['coach', 'c1', 'c2', 'c3', 'c4', 'c5']) {
     U[k] = id()
     await su('insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())', [U[k], `em-${k}@example.com`])

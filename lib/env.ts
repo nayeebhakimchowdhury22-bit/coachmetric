@@ -12,6 +12,9 @@ const schema = z
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
     SUPABASE_SECRET_KEY: z.string().min(20).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
+    // P09: Stripe test mode. The webhook secret and the one allowed price for Professional (£39/month).
+    STRIPE_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+    STRIPE_PRICE_PROFESSIONAL: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
     // Invitation email through Resend (P10). Both optional: without them the coach copies the link.
     RESEND_API_KEY: z.string().startsWith('re_').optional(),
     EMAIL_FROM: z.string().min(3).max(120).optional(),
@@ -42,7 +45,8 @@ const schema = z
       /* z.url() already reported it */
     }
     // P09: live payment keys are refused everywhere until a separate human approval.
-    if (v.STRIPE_SECRET_KEY && !v.STRIPE_SECRET_KEY.startsWith('sk_test_'))
+    // Secret or restricted keys, test mode only.
+    if (v.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(v.STRIPE_SECRET_KEY))
       fail('STRIPE_SECRET_KEY', 'only Stripe test keys are allowed')
   })
 
