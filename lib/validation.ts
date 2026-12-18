@@ -47,6 +47,13 @@ const known: Record<string, string> = {
   exercises_invalid: 'Each session needs between 1 and 12 exercises.',
   version_not_published: 'Publish the programme before assigning it.',
   target_overlap: 'A later target already exists. Change that one instead.',
+  request_kind_invalid: 'Choose what you would like to ask for.',
+  request_closed: 'This request is already closed.',
+  request_status_invalid: 'Choose how this request was handled.',
+  export_needed: "Download this client's data first, then send it to them and mark the request done.",
+  erase_needed: 'Erase the client from their profile page to complete this request.',
+  archive_first: 'Archive the client first, then erase their data.',
+  confirm_mismatch: "The name you typed doesn't match. Type it exactly as shown.",
 }
 export function friendlyError(message: string | undefined): string {
   for (const k of Object.keys(known)) if (message?.includes(k)) return known[k]

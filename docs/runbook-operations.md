@@ -106,6 +106,9 @@ check-in and log entered since. Fix forward with a new migration instead.
 Source: Supabase docs, Database Backups (free projects should export with `supabase db dump`).
 Point-in-time recovery is a Pro add-on (about $100 a month for 7 days) if a 24-hour loss is too much.
 
+After any restore, reconcile erasures first (docs/privacy-controls.md, step 4), so people who
+asked to be deleted stay deleted.
+
 Proof that a logical backup restores exactly: `npm run db:test && npm run db:backup-test` (local
 test database only). Result recorded in docs/release/2026-12-18-pilot-essentials.md.
 
