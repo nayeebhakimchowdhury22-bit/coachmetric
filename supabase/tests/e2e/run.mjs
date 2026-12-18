@@ -73,11 +73,21 @@ await shot(q, '04-coach-today')
 await q.getByRole('link', { name: 'Review' }).first().click()
 await q.waitForURL('**/review/**')
 await shot(q, '05-coach-review')
-const boxes = q.locator('form input[type=checkbox]')
+const boxes = q.locator('form.composer .group input[type=checkbox]')
 await boxes.nth(0).check(); await boxes.nth(4).check()
-await q.getByRole('button', { name: 'Send feedback' }).click()
+await q.locator('.actpick input[type=checkbox]').first().check()
+await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
+ok('draft saves on its own', true)
+// Leave and come back: the draft is still there.
+await q.reload({ waitUntil: 'networkidle' })
+ok('draft resumes after leaving', (await q.locator('form.composer input[type=checkbox]:checked').count()) === 3 && await q.getByText('Draft in progress').isVisible())
+await shot(q, '05b-coach-review-draft')
+const sendBtn = q.getByRole('button', { name: 'Send to client' })
+await sendBtn.dblclick()
 await q.waitForURL(`**/coach/${ws}`)
 ok('feedback sent, queue empty', await q.getByText("You're all caught up").isVisible())
+const sent = (await db.query('select (select count(*) from public.checkin_reviews)::int r, (select count(*) from public.checkin_review_items)::int i, (select count(*) from public.client_actions)::int a, (select count(*) from public.review_drafts)::int d')).rows[0]
+ok('double click sent once, with one action, draft cleared', sent.r === 1 && sent.i === 2 && sent.a === 1 && sent.d === 0, JSON.stringify(sent))
 // programme
 await q.goto(`${B}/coach/${ws}/programmes/new`, { waitUntil: 'networkidle' })
 await q.fill('#p-name', 'Starter strength')
@@ -115,6 +125,12 @@ ok('client sees feedback', await p.getByRole('button', { name: 'Got it' }).isVis
 await p.getByRole('button', { name: 'Got it' }).click(); await p.waitForTimeout(800)
 const ack = (await db.query('select count(*)::int n from public.checkin_reviews where acknowledged_at is not null')).rows[0].n
 ok('client acknowledged feedback', ack === 1)
+ok('client sees the dated action', await p.getByText('Actions', { exact: true }).first().isVisible() && await p.getByText(/^Due /).first().isVisible())
+await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
+await p.getByRole('heading', { name: 'Actions from your coach' }).waitFor()
+await p.locator('.actlist input[type=checkbox]').first().check(); await p.waitForTimeout(800)
+await shot(p, '08b-client-actions')
+ok('client ticks an action done', (await db.query('select count(*)::int n from public.client_actions where completed_at is not null')).rows[0].n === 1)
 
 // ---- archive ----
 await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })

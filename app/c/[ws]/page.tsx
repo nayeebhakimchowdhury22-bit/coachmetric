@@ -5,6 +5,7 @@ import { fromKg, weightUnit } from '@/lib/domain/units'
 import { MetricDay, type MetricRow } from './MetricDay'
 import { greeting } from '@/lib/app/dashboard'
 import { Icon } from '@/components/Icon'
+import { ActionTicks } from '@/components/ActionTicks'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained] = await Promise.all([
+  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions] = await Promise.all([
     supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
     supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', client.id).eq('local_date', date),
@@ -28,6 +29,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
     supabase.from('metric_observations').select('local_date').eq('client_id', client.id).gte('local_date', addDays(today, -6)).lte('local_date', today).limit(500),
     supabase.from('workout_logs').select('id', { count: 'exact', head: true }).eq('client_id', client.id).gte('local_date', thisWeek),
+    // Open actions, plus ones finished in the last week so a tick doesn't vanish straight away.
+    supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', client.id)
+      .or(`completed_at.is.null,completed_at.gte.${addDays(today, -7)}`).order('due_on').limit(10),
   ])
   if (defs.error || settings.error || obs.error) throw new Error('load_failed')
 
@@ -78,6 +82,13 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         <Link href={`/c/${ws}/checkin`} className="card notice" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
           <strong>Last week's check-in is ready.</strong> <span className="muted">It takes about a minute.</span>
         </Link>
+      ) : null}
+
+      {actions.data?.length ? (
+        <section className="card">
+          <div className="spread"><h2 style={{ margin: 0 }}>Actions from your coach</h2><span className="pill">{actions.data.filter((a) => a.completed_at).length} of {actions.data.length} done</span></div>
+          <ActionTicks ws={ws} items={actions.data} today={today} readOnly={archived} />
+        </section>
       ) : null}
 
       <nav className="spread noprint" aria-label="Choose a day">

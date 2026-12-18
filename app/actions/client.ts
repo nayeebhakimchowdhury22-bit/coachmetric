@@ -93,3 +93,13 @@ export async function logWorkout(ws: string, requestId: string, sessionId: strin
   revalidatePath(`/c/${p.data.ws}`, 'layout')
   return { ok: true, id: data as string }
 }
+
+export async function setActionDone(ws: string, actionId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
+  const p = z.object({ ws: z.uuid(), a: z.uuid(), d: z.boolean() }).safeParse({ ws, a: actionId, d: done })
+  if (!p.success) return { ok: false, error: friendlyError('forbidden') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('set_action_done', { action: p.data.a, done: p.data.d })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}

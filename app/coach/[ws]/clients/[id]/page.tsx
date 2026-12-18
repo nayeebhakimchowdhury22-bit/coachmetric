@@ -17,13 +17,14 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
   const { data: client } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', id).maybeSingle()
   if (!client) notFound()
 
-  const [progress, targets, assignments, versions, checkins, settings] = await Promise.all([
+  const [progress, targets, assignments, versions, checkins, settings, actions] = await Promise.all([
     loadProgress(supabase, id, today, 6),
     supabase.from('client_targets').select('metric_key, target, starts_on').eq('client_id', id).is('ends_on', null),
     supabase.from('programme_assignments').select('id, starts_on, ends_on, programme_versions(version, programmes(name))').eq('client_id', id).order('starts_on', { ascending: false }).limit(5),
     supabase.from('programme_versions').select('id, version, programmes!inner(name, archived_at)').eq('workspace_id', ws).not('published_at', 'is', null).is('programmes.archived_at', null).order('created_at', { ascending: false }).limit(50),
     supabase.from('weekly_checkins').select('id, week_start, checkin_reviews(reviewed_at, acknowledged_at)').eq('client_id', id).order('week_start', { ascending: false }).limit(6),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', id),
+    supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', id).order('due_on', { ascending: false }).limit(8),
   ])
   const t = (k: string) => targets.data?.find((x) => x.metric_key === k)
   const vName = (v: unknown) => { const x = v as { version: number; programmes: { name: string } } | null; return x ? `${x.programmes.name} (v${x.version})` : '' }
@@ -49,7 +50,7 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
               return (
                 <li key={c.id}>
                   <span>Week of {label(c.week_start)}</span>
-                  {r ? <span className="pill grey">{r.acknowledged_at ? 'Feedback read' : 'Feedback sent'}</span>
+                  {r ? <Link className="pill grey" href={`/coach/${ws}/review/${c.id}`}>{r.acknowledged_at ? 'Feedback read' : 'Feedback sent'}</Link>
                     : <Link className="btn small" href={`/coach/${ws}/review/${c.id}`}>Review</Link>}
                 </li>
               )
@@ -57,6 +58,18 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
           </ul>
         )}
       </section>
+
+      {actions.data?.length ? (
+        <section className="card">
+          <h2 style={{ marginTop: 0 }}>Actions</h2>
+          <ul className="actlist">{actions.data.map((a) => (
+            <li key={a.id} className={a.completed_at ? 'done' : a.due_on < today ? 'late' : ''}>
+              <span className="tick" aria-hidden="true" />
+              <span>{a.body_snapshot}<br /><span className="small muted">Due {label(a.due_on)} · {a.completed_at ? 'Done' : a.due_on < today ? 'Overdue' : 'Open'}</span></span>
+            </li>
+          ))}</ul>
+        </section>
+      ) : null}
 
       {!client.archived_at ? (
         <>

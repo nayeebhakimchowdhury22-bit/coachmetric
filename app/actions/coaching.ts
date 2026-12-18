@@ -9,11 +9,33 @@ const uuid = z.uuid()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 type R = { ok: true } | { ok: false; error: string }
 
-export async function sendFeedback(ws: string, checkinId: string, templateIds: string[]): Promise<R> {
-  const p = z.object({ ws: uuid, c: uuid, t: z.array(uuid).min(1).max(3) }).safeParse({ ws, c: checkinId, t: templateIds })
-  if (!p.success) return { ok: false, error: friendlyError('templates_invalid') }
+const draftSchema = z.object({
+  ws: uuid, c: uuid, rev: z.number().int().positive().nullable(),
+  t: z.array(uuid).max(3),
+  a: z.array(z.object({ template_id: uuid, due_on: isoDate })).max(5),
+  steps: z.number().int().min(1000).max(40000).nullable(),
+})
+export type DraftInput = { templates: string[]; actions: { template_id: string; due_on: string }[]; steps: number | null }
+type DraftR = { ok: true; revision: number } | { ok: false; error: string; conflict?: boolean }
+
+// Saves the review draft. The database refuses a stale revision, so two tabs can't overwrite each other.
+export async function saveReviewDraft(ws: string, checkinId: string, revision: number | null, d: DraftInput): Promise<DraftR> {
+  const p = draftSchema.safeParse({ ws, c: checkinId, rev: revision, t: d.templates, a: d.actions, steps: d.steps })
+  if (!p.success) return { ok: false, error: friendlyError('actions_invalid') }
   const supabase = await userClient()
-  const { error } = await supabase.rpc('submit_review', { checkin: p.data.c, templates: p.data.t })
+  const { data, error } = await supabase.rpc('save_review_draft', {
+    checkin: p.data.c, expected_revision: p.data.rev, templates: p.data.t, actions: p.data.a, steps_target: p.data.steps,
+  })
+  if (error) return { ok: false, error: friendlyError(error.message), conflict: error.message.includes('draft_conflict') }
+  return { ok: true, revision: data as number }
+}
+
+// Sends the saved draft. The same send key twice sends once.
+export async function sendReview(ws: string, checkinId: string, sendKey: string, revision: number): Promise<R> {
+  const p = z.object({ ws: uuid, c: uuid, k: uuid, rev: z.number().int().positive() }).safeParse({ ws, c: checkinId, k: sendKey, rev: revision })
+  if (!p.success) return { ok: false, error: friendlyError('draft_conflict') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('send_review', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev })
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/coach/${p.data.ws}`, 'layout')
   return { ok: true }
