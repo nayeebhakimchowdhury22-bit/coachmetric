@@ -53,6 +53,7 @@ const known: Record<string, string> = {
   form_number_invalid: 'Number questions need a lowest value below the highest value.',
   form_needs_required: 'Make at least one question required.',
   form_no_draft: 'There is no draft to publish. Make a change first.',
+  intake_already_sent: "You've already answered these. Your coach has them.",
   send_key_missing: "We couldn't send it. Reload the page and try again.",
   session_not_assigned: "That session isn't in your current programme.",
   sets_invalid: 'Add at least one set.',

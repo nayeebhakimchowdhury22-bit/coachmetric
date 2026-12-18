@@ -62,7 +62,7 @@ before(async () => {
   today = (await su('select app.local_today($1)::text t', [WS])).rows[0].t
   const [y, m, dd] = today.split('-').map(Number)
   const lastWeek = addDays(today, -((new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7) - 7)
-  const q = (await su('select id from public.questionnaires where workspace_id is null order by version desc limit 1')).rows[0].id
+  const q = (await su("select id from public.questionnaires where workspace_id is null and purpose = 'checkin' order by version desc limit 1")).rows[0].id
   const opts = (await su('select distinct on (question_key) question_key, key from public.questionnaire_options where questionnaire_id = $1 order by question_key, position', [q])).rows
   const answers = Object.fromEntries(opts.map((o) => [o.question_key, o.key]))
   for (const k of ['c1', 'c2', 'c3']) K[k] = (await as(U[k], 'select public.submit_weekly_checkin($1, $2, $3) id', [WS, lastWeek, answers]))[0].id

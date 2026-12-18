@@ -50,7 +50,7 @@ before(async () => {
 after(() => pool.end())
 
 test('the built-in form is used until the coach publishes one', async () => {
-  const builtIn = (await su('select id from public.questionnaires where workspace_id is null order by version desc limit 1')).rows[0].id
+  const builtIn = (await su("select id from public.questionnaires where workspace_id is null and purpose = 'checkin' order by version desc limit 1")).rows[0].id
   assert.equal((await as(U.c1, 'select public.active_checkin_form($1) f', [WS]))[0].f, builtIn)
   // Someone outside the workspace learns nothing.
   assert.equal((await as(U.other, 'select public.active_checkin_form($1) f', [WS]))[0].f, null)
@@ -125,4 +125,36 @@ test('publishing a new version keeps old check-ins on the questions they answere
   assert.deepEqual(ans.find((a) => a.question === 'Which went well?').answer, ['Training', 'Food'])
   assert.equal(ans.find((a) => a.question === 'Average litres of water a day').answer, 2.5)
   assert.equal(ex.checkins[0].form.version, 1)
+})
+
+// ---------- CM04 intake ----------
+const submitIntake = (u, answers, ws = WS) => as(u, 'select public.submit_intake($1, $2) id', [ws, JSON.stringify(answers)]).then((r) => r[0].id)
+
+test('intake uses the built-in form, checks answers, and is sent once', async () => {
+  const f = (await as(U.c1, 'select public.active_intake_form($1) f', [WS]))[0].f
+  const builtIn = (await su("select id from public.questionnaires where workspace_id is null and purpose = 'intake'")).rows[0].id
+  assert.equal(f, builtIn)
+  // Check-in and intake forms never mix.
+  assert.notEqual((await as(U.c1, 'select public.active_checkin_form($1) f', [WS]))[0].f, f)
+  const good = { goal_main: 'o2', experience: 'o3', days_free: 4, session_len: 'o3', equipment: ['o1', 'o4'], confidence: 4 }
+  await assert.rejects(submitIntake(U.c1, { ...good, days_free: 8 }), /value_out_of_range/)
+  await assert.rejects(submitIntake(U.c1, (({ goal_main, ...r }) => r)(good)), /answers_incomplete/)
+  await assert.rejects(submitIntake(U.c1, { ...good, extra: 1 }), /answers_invalid/)
+  await submitIntake(U.c1, good)
+  await assert.rejects(submitIntake(U.c1, good), /intake_already_sent/)
+  assert.equal((await as(U.coach, 'select * from public.intake_answers')).length, 6)
+  assert.equal((await as(U.c2, 'select * from public.intake_answers')).length, 0)
+  assert.equal((await as(U.other, 'select * from public.intake_submissions')).length, 0)
+  await assert.rejects(submitIntake(U.coach, good), /forbidden/)
+})
+
+test('the coach can publish their own intake without touching the check-in form', async () => {
+  const checkinBefore = (await as(U.c2, 'select public.active_checkin_form($1) f', [WS]))[0].f
+  await as(U.coach, "select public.save_form($1, 'intake', 'Welcome questions', $2::jsonb)", [WS, JSON.stringify([{ key: 'goal_main', prompt: 'Main goal?', kind: 'choice', options: ['Strength', 'Fitness'] }])])
+  assert.equal((await as(U.coach, "select public.publish_form($1, 'intake') v", [WS]))[0].v, 1)
+  assert.equal((await as(U.c2, 'select public.active_checkin_form($1) f', [WS]))[0].f, checkinBefore)
+  await submitIntake(U.c2, { goal_main: 'o1' })
+  const ex = (await as(U.c1, 'select public.export_my_data($1) e', [WS]))[0].e
+  assert.deepEqual(ex.intake.answers.find((a) => a.question.startsWith('What can you train')).answer, ['A full gym', 'Bodyweight only'])
+  assert.ok(Array.isArray(ex.checkins) && Array.isArray(ex.actions))
 })

@@ -112,27 +112,28 @@ const formQuestion = z.object({
 export type FormQuestionInput = z.infer<typeof formQuestion>
 
 // Saves the check-in form draft; publishing makes it the form clients fill in from then on.
-export async function saveCheckinForm(ws: string, name: string, questions: FormQuestionInput[], publish: boolean): Promise<R> {
+export async function saveCheckinForm(ws: string, name: string, questions: FormQuestionInput[], publish: boolean, purpose: 'checkin' | 'intake' = 'checkin'): Promise<R> {
+  if (purpose !== 'checkin' && purpose !== 'intake') return { ok: false, error: friendlyError('form_questions_invalid') }
   const p = z.object({ ws: uuid, name: z.string().trim().min(1).max(60), q: z.array(formQuestion).min(1).max(15) }).safeParse({ ws, name, q: questions })
   if (!p.success) {
     const path = p.error.issues[0]?.path ?? []
     return { ok: false, error: friendlyError(path[0] === 'name' ? 'form_name_invalid' : path.includes('options') ? 'form_options_invalid' : 'form_questions_invalid') }
   }
   const supabase = await userClient()
-  const saved = await supabase.rpc('save_checkin_form', { ws: p.data.ws, form_name: p.data.name, questions: p.data.q })
+  const saved = await supabase.rpc('save_form', { ws: p.data.ws, purpose, form_name: p.data.name, questions: p.data.q })
   if (saved.error) return { ok: false, error: friendlyError(saved.error.message) }
   if (publish) {
-    const { error } = await supabase.rpc('publish_checkin_form', { ws: p.data.ws })
+    const { error } = await supabase.rpc('publish_form', { ws: p.data.ws, purpose })
     if (error) return { ok: false, error: friendlyError(error.message) }
   }
   revalidatePath(`/coach/${p.data.ws}/forms`)
   return { ok: true }
 }
 
-export async function discardCheckinFormDraft(ws: string): Promise<R> {
-  if (!uuid.safeParse(ws).success) return { ok: false, error: friendlyError('forbidden') }
+export async function discardCheckinFormDraft(ws: string, purpose: 'checkin' | 'intake' = 'checkin'): Promise<R> {
+  if (!uuid.safeParse(ws).success || (purpose !== 'checkin' && purpose !== 'intake')) return { ok: false, error: friendlyError('forbidden') }
   const supabase = await userClient()
-  const { error } = await supabase.rpc('discard_checkin_form_draft', { ws })
+  const { error } = await supabase.rpc('discard_form_draft', { ws, purpose })
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/coach/${ws}/forms`)
   return { ok: true }

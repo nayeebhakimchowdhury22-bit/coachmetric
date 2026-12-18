@@ -97,7 +97,7 @@ test('two clients saving at the same moment each get only their own record', asy
 
 test('two clients submitting weekly check-ins concurrently', async () => {
   const lastWeek = addDays(wk, 7)
-  const q = (await su('select id from public.questionnaires where workspace_id is null order by version desc limit 1')).rows[0].id
+  const q = (await su("select id from public.questionnaires where workspace_id is null and purpose = 'checkin' order by version desc limit 1")).rows[0].id
   const opts = (await su('select distinct on (question_key) question_key, key from public.questionnaire_options where questionnaire_id = $1 order by question_key, position', [q])).rows
   const answers = Object.fromEntries(opts.map((o) => [o.question_key, o.key]))
   const [a, b] = await Promise.all([U.c1, U.c2].map((u) => as(u, 'select public.submit_weekly_checkin($1, $2, $3) id', [WS, lastWeek, answers])))

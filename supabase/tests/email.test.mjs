@@ -70,7 +70,7 @@ before(async () => {
       CP[k] = (await su(`insert into public.client_profiles (workspace_id, membership_id, display_name, adult_declared_at)
         values ($1, $2, $3, now()) returning id`, [WS, M[k], `Test ${k}`])).rows[0].id
   }
-  Q = (await su('select id from public.questionnaires where workspace_id is null order by version desc limit 1')).rows[0].id
+  Q = (await su("select id from public.questionnaires where workspace_id is null and purpose = 'checkin' order by version desc limit 1")).rows[0].id
   // c2 has already checked in for the week. c3 is archived. c4 turned reminders off.
   await su('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start) values ($1, $2, $3, $4)',
     [WS, CP.c2, Q, WEEK])

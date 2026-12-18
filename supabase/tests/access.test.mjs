@@ -94,7 +94,7 @@ after(() => pool.end())
 const lastMonday = async () =>
   (await su("select (app.local_today($1) - (extract(isodow from app.local_today($1))::int - 1) - 7)::text d", [W.A])).rows[0].d
 const fullAnswers = async () => {
-  const r = await su('select distinct on (question_key) question_key k, key o from public.questionnaire_options order by question_key, position')
+  const r = await su("select distinct on (question_key) question_key k, o.key o from public.questionnaire_options o join public.questionnaires f on f.id = o.questionnaire_id where f.workspace_id is null and f.purpose = 'checkin' order by question_key, o.position")
   return Object.fromEntries(r.rows.map((x) => [x.k, x.o]))
 }
 
