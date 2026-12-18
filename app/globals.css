@@ -602,3 +602,7 @@ a.qrow:hover .qmain strong { color: var(--em); }
 @media (max-width: 959px) { html { scroll-padding-bottom: 96px; scroll-padding-top: 72px; } }
 /* Wide pages: review workspace and form builder use the extra room for two columns. */
 .app:has(.builder) .content, .app:has(.reviewgrid) .content { max-width: 1240px; }
+.navsearch { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--mut); }
+.navsearch input { border: 0; background: none; min-height: 38px; padding: 6px 0; flex: 1; width: 100%; outline: none; }
+.navsearch:focus-within { border-color: var(--em); box-shadow: 0 0 0 3px color-mix(in srgb, var(--em) 20%, transparent); }
+@media (max-width: 959px) { .navsearch { display: none; } }

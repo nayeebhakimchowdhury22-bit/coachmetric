@@ -66,7 +66,7 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
   const from = starts[0]!
   const tz = workspace.time_zone
 
-  const [me, queue, clients, reminders, requests, profiles, checkins, invites, planned, sub, entries, workouts] = await Promise.all([
+  const [me, queue, clients, reminders, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, intakes, overdue] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     supabase.rpc('review_queue', { ws, max_rows: 50 }),
     supabase.rpc('coach_client_list', { ws, include_archived: false, after_name: null, after_id: null, page_size: 50 }),
@@ -84,6 +84,10 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
       supabase.from('metric_observations').select('client_id, local_date').eq('workspace_id', ws).gte('local_date', from).order('id').range(a, b)),
     all<{ local_date: string }>((a, b) =>
       supabase.from('workout_logs').select('local_date').eq('workspace_id', ws).gte('local_date', from).order('id').range(a, b)),
+    supabase.from('review_drafts').select('checkin_id', { count: 'exact', head: true }).eq('workspace_id', ws),
+    supabase.from('checkin_skip_requests').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).eq('status', 'pending'),
+    supabase.from('intake_submissions').select('client_id').eq('workspace_id', ws).limit(1000),
+    supabase.from('client_actions').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).is('completed_at', null).lt('due_on', today),
   ])
   if (queue.error || clients.error) throw new Error('load_failed')
 
@@ -108,12 +112,18 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
   const workoutsPrev7 = workouts.filter((w) => w.local_date > addDays(today, -14) && w.local_date <= addDays(today, -7)).length
   const activeAgo = weeks[weeks.length - 5]?.active ?? null
 
+  const answeredIntake = new Set((intakes.data ?? []).map((r) => r.client_id))
+  const noIntake = list.filter((c) => !answeredIntake.has(c.client_id)).length
   const firstName = (me.data?.display_name ?? '').split(/\s+/)[0]
   const actions: { icon: IconName; title: string; hint: string; count: number; href: string; tone: string }[] = [
     { icon: 'check', title: 'Check-ins to review', hint: 'Weekly check-ins waiting for your feedback', count: reviews.length,
       href: `/coach/${ws}/checkins`, tone: 'var(--t-blue)' },
+    ...((drafts.count ?? 0) > 0 ? [{ icon: 'clipboard' as const, title: 'Replies in progress', hint: 'Drafts you started and saved', count: drafts.count ?? 0, href: `/coach/${ws}/checkins?view=drafts`, tone: 'var(--t-blue)' }] : []),
+    ...((skips.count ?? 0) > 0 ? [{ icon: 'calendar' as const, title: 'Skip requests', hint: 'Clients asking to skip a week', count: skips.count ?? 0, href: `/coach/${ws}/checkins?view=skips`, tone: 'var(--t-amber)' }] : []),
     { icon: 'alert', title: 'Not logged this week', hint: 'Clients with no entries in 7 days', count: quiet.length, href: `/coach/${ws}#quiet`, tone: 'var(--t-amber)' },
     { icon: 'shield', title: 'Data requests', hint: 'Reply within one month', count: requests.count ?? 0, href: `/coach/${ws}/requests`, tone: 'var(--t-rose)' },
+    ...((overdue.count ?? 0) > 0 ? [{ icon: 'flame' as const, title: 'Overdue actions', hint: 'Actions past their due date, not ticked off', count: overdue.count ?? 0, href: `/coach/${ws}/clients`, tone: 'var(--t-rose)' }] : []),
+    ...(noIntake > 0 ? [{ icon: 'users' as const, title: 'Starting answers missing', hint: 'Clients who haven\'t answered intake yet', count: noIntake, href: `/coach/${ws}/clients`, tone: 'var(--t-teal)' }] : []),
     { icon: 'mail', title: 'Open invitations', hint: 'Sent and not yet accepted', count: invites.count ?? 0, href: `/coach/${ws}/invite`, tone: 'var(--t-violet)' },
     ...((planned.count ?? 0) > 0 ? [{ icon: 'clipboard' as const, title: 'Planned clients', hint: 'Imported, not yet invited', count: planned.count ?? 0, href: `/coach/${ws}/invite`, tone: 'var(--t-teal)' }] : []),
   ]

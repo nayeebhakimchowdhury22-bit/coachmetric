@@ -2,8 +2,8 @@
 import { useState, useTransition } from 'react'
 import { createInvitation } from '@/app/actions/invitations'
 
-export function InviteForm({ workspaceId }: { workspaceId: string }) {
-  const [email, setEmail] = useState('')
+export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: string; defaultEmail?: string }) {
+  const [email, setEmail] = useState(defaultEmail)
   const [link, setLink] = useState<string | null>(null)
   const [emailed, setEmailed] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
