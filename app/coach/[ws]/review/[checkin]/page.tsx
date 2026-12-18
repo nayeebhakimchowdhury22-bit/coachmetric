@@ -4,6 +4,7 @@ import { loadCoach, uuid } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
 import { formatMetric } from '@/lib/domain/units'
 import { ReviewWorkspace } from './ReviewWorkspace'
+import { toQuestions, formatAnswer } from '@/lib/app/forms'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,12 +15,12 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   if (!uuid.safeParse(checkin).success) notFound()
   const { supabase, workspace, today } = await loadCoach(ws)
   const { data: c } = await supabase.from('weekly_checkins')
-    .select('id, client_id, week_start, questionnaire_id, client_profiles(display_name), checkin_answers(question_key, option_key), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
+    .select('id, client_id, week_start, questionnaire_id, client_profiles(display_name), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
   const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier] = await Promise.all([
-    supabase.from('questionnaire_questions').select('key, prompt, position').eq('questionnaire_id', c.questionnaire_id).order('position'),
-    supabase.from('questionnaire_options').select('question_key, key, label').eq('questionnaire_id', c.questionnaire_id),
+    supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', c.questionnaire_id).order('position'),
+    supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', c.questionnaire_id),
     supabase.from('feedback_templates').select('id, grp, body').order('grp'),
     supabase.rpc('metric_weekly', { client: c.client_id, from_week: c.week_start, to_week: c.week_start }),
     supabase.from('client_metric_settings').select('enabled').eq('client_id', c.client_id).eq('metric_key', 'weight').maybeSingle(),
@@ -30,7 +31,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     // Actions from earlier reviews, so the coach can see what was asked last time.
     supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', c.client_id).neq('checkin_id', c.id).order('due_on', { ascending: false }).limit(5),
   ])
-  const ans = (k: string) => { const a = c.checkin_answers.find((x) => x.question_key === k); return options.data?.find((o) => o.question_key === k && o.key === a?.option_key)?.label ?? '–' }
+  const form = toQuestions(questions.data ?? [], options.data ?? [])
   const review = Array.isArray(c.checkin_reviews) ? c.checkin_reviews[0] : c.checkin_reviews
   const name = (c.client_profiles as unknown as { display_name: string }).display_name
   const NAMES: Record<string, string> = { steps: 'Steps', sleep_hours: 'Sleep', energy: 'Energy', hunger: 'Hunger', weight: 'Body weight' }
@@ -61,7 +62,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
         <div>
           <section className="card">
             <h2 style={{ marginTop: 0 }}>Answers</h2>
-            <table><tbody>{questions.data?.map((q) => <tr key={q.key}><th scope="row">{q.prompt}</th><td>{ans(q.key)}</td></tr>)}</tbody></table>
+            <table><tbody>{form.map((q) => <tr key={q.key}><th scope="row">{q.prompt}</th><td>{formatAnswer(q, c.checkin_answers.find((a) => a.question_key === q.key))}</td></tr>)}</tbody></table>
           </section>
           <section className="card">
             <h2 style={{ marginTop: 0 }}>That week's numbers</h2>

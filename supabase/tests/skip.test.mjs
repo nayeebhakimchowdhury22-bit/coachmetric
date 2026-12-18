@@ -64,7 +64,7 @@ test('the coach decides once; other people cannot', async () => {
 })
 
 test('a submitted week cannot be skipped, and nobody else sees requests', async () => {
-  const q = (await su('select id from public.questionnaires order by version desc limit 1')).rows[0].id
+  const q = (await su('select id from public.questionnaires where workspace_id is null order by version desc limit 1')).rows[0].id
   const opts = (await su('select distinct on (question_key) question_key, key from public.questionnaire_options where questionnaire_id = $1 order by question_key, position', [q])).rows
   await as(U.c2, 'select public.submit_weekly_checkin($1, $2, $3)', [WS, lastWeek, Object.fromEntries(opts.map((o) => [o.question_key, o.key]))])
   await assert.rejects(ask(U.c2, lastWeek), /already_submitted/)

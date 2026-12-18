@@ -557,3 +557,48 @@ a.qrow:hover .qmain strong { color: var(--em); }
 .qmain { display: grid; flex: 1 1 160px; min-width: 0; }
 .qside { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 @media (max-width: 599px) { .qside { width: 100%; padding-left: 44px; } }
+
+/* ---------- check-in form builder (CM05/CM06) ---------- */
+.formstatus { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
+.card.mini { display: grid; gap: 2px; padding: 14px 16px; margin: 0; }
+.buildgrid { display: grid; gap: 0 20px; }
+@media (min-width: 1100px) { .buildgrid { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: start; } .buildgrid .preview { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; } .only-phone { display: none !important; } }
+@media (max-width: 1099px) { .hide-phone { display: none; } }
+.builder .segtabs button { flex: 1; border: 0; background: none; padding: 8px 14px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; color: inherit; }
+.builder .segtabs button[aria-selected=true] { background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12); color: var(--em); }
+.builder .field { display: grid; gap: 6px; margin: 8px 0; }
+.qlist { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; counter-reset: none; }
+.qcard { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: color-mix(in srgb, var(--mut) 4%, transparent); }
+.qcard .row .field { flex: 1 1 120px; }
+.opts { display: grid; gap: 6px; margin-top: 6px; }
+.opts input { flex: 1; }
+.iconbtn { width: 32px; height: 32px; min-height: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; font-size: 14px; }
+.iconbtn:disabled { opacity: .35; cursor: default; }
+.preview .eyebrow { margin: 0; }
+.okmsg { color: var(--em); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.scalerow { display: grid; gap: 6px; grid-template-columns: repeat(5, 1fr); }
+.scalerow.s10 { grid-template-columns: repeat(10, 1fr); }
+@media (max-width: 599px) { .scalerow.s10 { grid-template-columns: repeat(5, 1fr); } }
+.scalerow label { position: relative; display: block; margin: 0; }
+.scalerow input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.scalerow span { display: grid; place-items: center; height: 44px; border-radius: 10px; border: 1px solid var(--line); font-weight: 700; transition: background .15s, color .15s; }
+.scalerow input:checked + span { background: var(--em); color: var(--onem); border-color: var(--em); }
+.scalerow input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--em) 45%, transparent); outline-offset: 2px; }
+.scaleends { display: flex; justify-content: space-between; margin-top: 4px; }
+.numfield { display: flex; align-items: center; gap: 10px; max-width: 220px; }
+.formbar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--mut) 14%, transparent); margin: 10px 0 4px; overflow: hidden; }
+.formbar i { display: block; height: 100%; background: var(--em); border-radius: inherit; transition: width .3s; }
+@media (prefers-reduced-motion: reduce) { .formbar i, .scalerow span { transition: none; } }
+.choices.scale { display: block; }
+.choices legend span, .choices > span.small, .choices .numfield span, .choices .scaleends span { display: inline; min-height: 0; padding: 0; border: 0; background: none; border-radius: 0; cursor: default; }
+.choices .scalerow span { display: grid; place-items: center; min-height: 0; height: 44px; padding: 0; border-radius: 10px; }
+.choices .numfield input { position: static; opacity: 1; width: 140px; height: auto; }
+.choices:has(.numfield) { flex-direction: column; align-items: flex-start; }
+/* Keep each hidden radio over its own pill, so a click on it always lands on the right label. */
+.choices label { position: relative; }
+.choices label > input { left: 0; top: 0; }
+/* On phones, keep focused or scrolled-to fields clear of the fixed bottom bar. */
+@media (max-width: 959px) { html { scroll-padding-bottom: 96px; scroll-padding-top: 72px; } }
+/* Wide pages: review workspace and form builder use the extra room for two columns. */
+.app:has(.builder) .content, .app:has(.reviewgrid) .content { max-width: 1240px; }

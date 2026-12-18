@@ -1,20 +1,23 @@
 'use client'
 import { useState, useTransition } from 'react'
 import { submitCheckin } from '@/app/actions/client'
+import { CheckinField } from '@/components/CheckinFields'
+import { answered, type AnswerValue, type FormQuestion } from '@/lib/app/forms'
 
-type Q = { key: string; prompt: string; options: { key: string; label: string }[] }
-
-export function CheckinForm({ ws, week, weekLabel, questions }: { ws: string; week: string; weekLabel: string; questions: Q[] }) {
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+export function CheckinForm({ ws, week, weekLabel, questions }: { ws: string; week: string; weekLabel: string; questions: FormQuestion[] }) {
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({})
   const [msg, setMsg] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const [pending, start] = useTransition()
   if (done) return <p className="card notice" role="status">Thanks. Your check-in is with your coach.</p>
-  const missing = questions.filter((q) => !answers[q.key]).length
+  const missing = questions.filter((q) => q.required && !answered(answers[q.key])).length
+  const out = questions.find((q) => q.kind === 'number' && typeof answers[q.key] === 'number' && ((answers[q.key] as number) < (q.min ?? -Infinity) || (answers[q.key] as number) > (q.max ?? Infinity)))
+  const progress = Math.round((questions.filter((q) => answered(answers[q.key])).length / Math.max(questions.length, 1)) * 100)
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault(); setMsg(null)
-      if (missing) return setMsg(`Please answer every question (${missing} left).`)
+      if (missing) return setMsg(`Please answer every question that isn't optional (${missing} left).`)
+      if (out) return setMsg(`"${out.prompt}" needs a number between ${out.min} and ${out.max}.`)
       start(async () => {
         try {
           const r = await submitCheckin(ws, week, answers)
@@ -22,18 +25,11 @@ export function CheckinForm({ ws, week, weekLabel, questions }: { ws: string; we
         } catch { setMsg("We couldn't send it. Check your connection and press Send again. Your answers are still here.") }
       })
     }}>
-      <h2 style={{ marginTop: 0 }}>Week of {weekLabel}</h2>
+      <div className="spread"><h2 style={{ margin: 0 }}>Week of {weekLabel}</h2><span className="pill grey">{progress}% done</span></div>
+      <div className="formbar" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
       {questions.map((q) => (
-        <fieldset className="choices" key={q.key}>
-          <legend>{q.prompt}</legend>
-          {q.options.map((o) => (
-            <label key={o.key}>
-              <input type="radio" name={q.key} value={o.key} checked={answers[q.key] === o.key}
-                onChange={() => setAnswers((a) => ({ ...a, [q.key]: o.key }))} />
-              <span>{o.label}</span>
-            </label>
-          ))}
-        </fieldset>
+        <CheckinField key={q.key} q={q} value={answers[q.key]}
+          onChange={(v) => setAnswers((a) => { const n = { ...a }; if (v === undefined) delete n[q.key]; else n[q.key] = v; return n })} />
       ))}
       <p role="alert">{msg}</p>
       <button className="btn" type="submit" disabled={pending}>{pending ? 'Sending…' : 'Send to my coach'}</button>
