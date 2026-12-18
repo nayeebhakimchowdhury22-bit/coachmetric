@@ -11,6 +11,9 @@ test('codes must be six digits', () => {
   assert.equal(codeSchema.safeParse('123456').success, true)
   assert.equal(codeSchema.safeParse('12345').success, false)
   assert.equal(codeSchema.safeParse('12a456').success, false)
+  // Supabase can be set to send 6 to 10 digits; staging sends 8.
+  assert.equal(codeSchema.safeParse('12345678').success, true)
+  assert.equal(codeSchema.safeParse('12345678901').success, false)
 })
 
 test('invitation tokens come only from a well-formed fragment', () => {

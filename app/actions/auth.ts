@@ -35,7 +35,7 @@ export async function requestCode(rawEmail: string, purpose: 'sign-in' | 'join')
 export async function verifyCode(rawEmail: string, rawCode: string): Promise<Result> {
   const email = emailSchema.safeParse(rawEmail)
   const code = codeSchema.safeParse(rawCode)
-  if (!email.success || !code.success) return { ok: false, error: 'Enter the 6-digit code from your email.' }
+  if (!email.success || !code.success) return { ok: false, error: 'Enter the code from your email.' }
   const supabase = await userClient()
   const { error } = await supabase.auth.verifyOtp({ email: email.data, token: code.data, type: 'email' })
   if (error) return { ok: false, error: 'That code is wrong or has expired. Request a new one.' }

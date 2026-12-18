@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react'
 import { requestCode, verifyCode } from '@/app/actions/auth'
 
-// Two steps: email, then the 6-digit code. Used by sign-in and by the join flow.
+// Two steps: email, then the emailed code (Supabase sends 6 to 10 digits, set in the dashboard). Used by sign-in and by the join flow.
 export function CodeSignIn({ purpose, onSignedIn }: { purpose: 'sign-in' | 'join'; onSignedIn: () => void }) {
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [email, setEmail] = useState('')
@@ -38,9 +38,9 @@ export function CodeSignIn({ purpose, onSignedIn }: { purpose: 'sign-in' | 'join
     </form>
   ) : (
     <form onSubmit={check} className="card" noValidate>
-      <p>If {email} can sign in, we've sent it a 6-digit code. It expires in a few minutes.</p>
+      <p>If {email} can sign in, we've sent it a sign-in code. It expires in a few minutes.</p>
       <label htmlFor="code">Code</label>
-      <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} aria-describedby="code-msg" />
+      <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6,10}" maxLength={10} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-describedby="code-msg" />
       <p id="code-msg" role="alert">{msg}</p>
       <button className="btn" disabled={pending} type="submit">{pending ? 'Checking…' : 'Continue'}</button>{' '}
       <button className="link" type="button" onClick={() => { setStep('email'); setCode(''); setMsg(null) }}>Use a different email</button>
