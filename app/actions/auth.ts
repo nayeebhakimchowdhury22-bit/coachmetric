@@ -11,9 +11,12 @@ export async function requestCode(rawEmail: string, purpose: 'sign-in' | 'join')
   const email = emailSchema.safeParse(rawEmail)
   if (!email.success) return { ok: false, error: 'Enter a valid email address.' }
   const supabase = await userClient()
-  // 'join' may create the account, but only if the database sign-up gate finds an open
-  // invitation or coach approval for this address. Ordinary sign-in never creates one.
-  await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: purpose === 'join' } })
+  // A first sign-in creates the account. That is safe because the database sign-up gate
+  // (hook_before_user_created) refuses any address without an open invitation or a coach
+  // approval, so a stranger gets no account and no code. An approved coach signing in for
+  // the first time comes through 'sign-in', so it must be allowed to create the account.
+  void purpose
+  await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: true } })
   return { ok: true }
 }
 
