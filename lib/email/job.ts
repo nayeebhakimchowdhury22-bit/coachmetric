@@ -1,0 +1,59 @@
+// The reminder job (P10): queue what is due, then send it in batches and report each result.
+// The database decides who is due and re-checks each email just before it goes out.
+// This module talks to the database only through the four job functions, using the job token.
+import { reminderEmail, type ReminderKind } from './reminders.ts'
+import { sendViaResend } from './resend.ts'
+
+type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
+type Claimed = { outbox_id: string; email: string; kind: ReminderKind; attempts: number }
+
+export type JobSummary = {
+  queued: number; claimed: number; accepted: number; failed: number; skipped: 'email_not_configured' | null
+}
+
+export async function runEmailJob(opts: {
+  rpc: Rpc; token: string; origin: string; apiKey?: string; from?: string
+  fetchImpl?: typeof fetch; batch?: number; maxBatches?: number
+}): Promise<JobSummary> {
+  const s: JobSummary = { queued: 0, claimed: 0, accepted: 0, failed: 0, skipped: null }
+  const q = await opts.rpc('job_enqueue_reminders', { token: opts.token })
+  if (q.error) throw new Error('enqueue failed')
+  s.queued = Number(q.data) || 0
+  // Without a provider, leave everything queued for the next run rather than burning retries.
+  if (!opts.apiKey || !opts.from) {
+    s.skipped = 'email_not_configured'
+    return s
+  }
+  for (let b = 0; b < (opts.maxBatches ?? 10); b++) {
+    const c = await opts.rpc('job_claim_emails', { token: opts.token, max_rows: opts.batch ?? 50 })
+    if (c.error) throw new Error('claim failed')
+    const rows = (c.data ?? []) as Claimed[]
+    if (rows.length === 0) break
+    s.claimed += rows.length
+    for (const r of rows) {
+      const res = await sendViaResend({
+        apiKey: opts.apiKey, from: opts.from, to: r.email, ...reminderEmail(r.kind, opts.origin),
+        // Same key for every attempt of this outbox row, so a retry after a lost reply is not a duplicate.
+        idempotencyKey: `outbox-${r.outbox_id}`, label: r.kind, fetchImpl: opts.fetchImpl,
+      })
+      if (res.sent) s.accepted++
+      else s.failed++
+      const rep = await opts.rpc('job_report_email', {
+        token: opts.token, outbox_id: r.outbox_id, accepted: res.sent,
+        provider_id: res.sent ? res.providerId : null, error_code: res.sent ? null : String(res.status),
+      })
+      if (rep.error) throw new Error('report failed')
+    }
+  }
+  return s
+}
+
+// Constant-time comparison for the bearer token.
+export function tokenMatches(given: string | null, expected: string | undefined): boolean {
+  if (!given || !expected || expected.length < 32) return false
+  const a = new TextEncoder().encode(given)
+  const b = new TextEncoder().encode(expected)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i]
+  return diff === 0
+}

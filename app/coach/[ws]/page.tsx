@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
+import { EmailReminders } from '@/components/EmailReminders'
 
 export const dynamic = 'force-dynamic'
 
@@ -8,9 +9,10 @@ const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-G
 export default async function CoachToday({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
   const { supabase } = await loadCoach(ws)
-  const [queue, clients] = await Promise.all([
+  const [queue, clients, reminders] = await Promise.all([
     supabase.rpc('review_queue', { ws, max_rows: 20 }),
     supabase.rpc('coach_client_list', { ws, include_archived: false, after_name: null, after_id: null, page_size: 50 }),
+    supabase.rpc('my_email_reminders'),
   ])
   if (queue.error || clients.error) throw new Error('load_failed')
   type C = { client_id: string; display_name: string; days_logged_7: number; last_entry: string | null }
@@ -43,6 +45,9 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
           ))}
         </ul>
       )}
+      <h2>Emails</h2>
+      <EmailReminders initial={reminders.data !== false} label="Missed check-in alerts"
+        hint="One email on Wednesday if any client hasn't sent last week's check-in. It never names the client." />
     </>
   )
 }

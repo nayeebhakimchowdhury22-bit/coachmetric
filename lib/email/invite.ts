@@ -1,8 +1,7 @@
 // Invitation email. Generic on purpose (P10): no health data, no client details, no tracking.
 // The coach's business name is the only variable text, and it is escaped.
 
-const esc = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+import { esc, sendViaResend } from './resend.ts'
 
 export function inviteEmail(business: string, link: string) {
   const name = business.trim().slice(0, 80) || 'Your coach'
@@ -25,32 +24,14 @@ export function inviteEmail(business: string, link: string) {
 
 export type SendResult = { sent: true } | { sent: false; reason: 'not_configured' | 'failed' }
 
-// Sends through Resend's HTTPS API. The idempotency key stops a retry sending twice.
+// The idempotency key stops a retry sending twice.
 export async function sendInviteEmail(opts: {
   apiKey?: string; from?: string; to: string; business: string; link: string; idempotencyKey: string
   fetchImpl?: typeof fetch
 }): Promise<SendResult> {
-  if (!opts.apiKey || !opts.from) return { sent: false, reason: 'not_configured' }
-  const { subject, text, html } = inviteEmail(opts.business, opts.link)
-  try {
-    const res = await (opts.fetchImpl ?? fetch)('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${opts.apiKey}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': `invite-${opts.idempotencyKey}`,
-      },
-      body: JSON.stringify({ from: opts.from, to: [opts.to], subject, text, html }),
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!res.ok) {
-      // Status only: never the address, the link or the response body.
-      console.error('invite email failed', { status: res.status })
-      return { sent: false, reason: 'failed' }
-    }
-    return { sent: true }
-  } catch {
-    console.error('invite email failed', { status: 0 })
-    return { sent: false, reason: 'failed' }
-  }
+  const r = await sendViaResend({
+    apiKey: opts.apiKey, from: opts.from, to: opts.to, ...inviteEmail(opts.business, opts.link),
+    idempotencyKey: `invite-${opts.idempotencyKey}`, label: 'invite', fetchImpl: opts.fetchImpl,
+  })
+  return r.sent ? { sent: true } : { sent: false, reason: r.reason }
 }

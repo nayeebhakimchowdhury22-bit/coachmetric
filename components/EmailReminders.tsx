@@ -1,0 +1,28 @@
+'use client'
+import { useState, useTransition } from 'react'
+import { setEmailReminders } from '@/app/actions/email'
+
+export function EmailReminders({ initial, label, hint }: { initial: boolean; label: string; hint: string }) {
+  const [on, setOn] = useState(initial)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+  return (
+    <div className="card">
+      <label className="check">
+        <input type="checkbox" checked={on} disabled={pending} onChange={(e) => {
+          const next = e.target.checked
+          setOn(next)
+          setMsg(null)
+          start(async () => {
+            try {
+              const r = await setEmailReminders(next)
+              if (r.ok) setMsg('Saved.'); else { setOn(!next); setMsg(r.error ?? null) }
+            } catch { setOn(!next); setMsg("We couldn't save that. Try again.") }
+          })
+        }} />
+        <span><strong>{label}</strong><span className="small muted" style={{ display: 'block' }}>{hint}</span></span>
+      </label>
+      <p role="status" aria-live="polite">{msg}</p>
+    </div>
+  )
+}

@@ -1,0 +1,130 @@
+# CoachMetric operations runbook (P10/P11)
+
+Plain steps for the founder. No secret values appear here. Where a step says "SQL editor", that is
+Supabase dashboard > the project > SQL Editor > New query > paste > Run.
+
+## 1. Emergency stop
+
+One row of switches, enforced by the database, so it works even if the app is misbehaving.
+
+| Switch | What it stops | Default |
+| --- | --- | --- |
+| `signups` | New accounts (invited clients and approved coaches) and coaches claiming a workspace | on |
+| `invitations` | Coaches creating invitations | on |
+| `joins` | Clients accepting invitations | on |
+| `email` | Every email the app sends: invites, reminders, alerts. Queued reminders are cancelled | on |
+| `imports` | CSV import (not built yet) | off |
+| `checkout` | Stripe checkout (not built yet) | off |
+
+Sign-in codes are sent by Supabase Auth, not the app, so `email` does not stop them. To stop those too,
+turn off custom SMTP in Supabase (Authentication > Emails > SMTP Settings).
+
+Stop everything that lets new people in or sends mail:
+
+```sql
+update public.app_controls set signups = false, invitations = false, joins = false, email = false, updated_at = now();
+```
+
+See the current state:
+
+```sql
+select * from public.app_controls;
+```
+
+Turn one back on (example):
+
+```sql
+update public.app_controls set email = true, updated_at = now();
+```
+
+Existing users can still sign in and use the app while switches are off. To shut a single business,
+set its workspace to `suspended` (`update public.workspaces set status = 'suspended' where id = '...'`).
+
+## 2. Reminder emails
+
+- Runs once a day at 08:00 UTC (Vercel Cron, `/api/jobs/email`). On the Hobby plan Vercel may start it any
+  time within that hour.
+- Clients: one email on Monday or Tuesday (business time zone) if last week's check-in is not done.
+- Coaches: one email on Wednesday or Thursday if any active client has not done last week's check-in.
+- Wording is generic ("You have an update in CoachMetric"); it names no client and no measurement.
+- Each person can switch these off: clients in Settings, coaches on Today.
+- Every email is re-checked just before sending. If the client checked in, left, switched emails off,
+  or the `email` switch is off, it is cancelled instead.
+- Failures retry after 15, 30, 60 and 120 minutes of job runs; the fifth failure is final (`dead`).
+  With one run a day, in practice a failure is retried the next day.
+
+Check the job (counts only):
+
+```sql
+select status, kind, count(*) from public.email_outbox group by 1, 2 order by 1, 2;
+```
+
+Vercel > coachmetric-staging > Logs, filter `email job`: one line per run with queued, claimed, accepted
+and failed counts.
+
+Stop a person getting any email after a bounce or complaint:
+
+```sql
+insert into public.email_suppressions (user_id, reason)
+select id, 'bounce' from auth.users where email = 'person@example.com';
+```
+
+### Job token
+
+The job proves itself with `CRON_SECRET`. Vercel holds the value; the database holds only its SHA-256
+digest in `public.job_tokens`. To rotate: generate a new random value of 48+ characters, put it in
+Vercel (Settings > Environment Variables > `CRON_SECRET`, Sensitive, Production), store its digest:
+
+```sql
+update public.job_tokens set digest = sha256(convert_to('<new value>', 'UTF8')) where name = 'email_job';
+```
+
+then redeploy. Run the update in the SQL editor and clear the editor afterwards; never save the value in a snippet.
+
+## 3. Rolling back the app
+
+The app and the database change separately. Every migration so far only adds things, so an older app
+still works against a newer database.
+
+1. Vercel > coachmetric-staging > Deployments. Find the last good production deployment.
+2. Click **...** > **Instant Rollback** (Hobby can only go back to the deployment immediately before the
+   current one; Pro can pick any). It takes effect in seconds and does not rebuild.
+3. Fix forward on a branch, merge, and the next production deployment replaces the rollback.
+
+Do not roll the database back by restoring a backup to undo a code bug: that also throws away every
+check-in and log entered since. Fix forward with a new migration instead.
+
+## 4. Backups
+
+| | Staging (now) | Production (before paying coaches) |
+| --- | --- | --- |
+| Supabase plan | Free: **no automatic backups** | Pro: daily backups kept 7 days |
+| Data | Invented test data only | Real client data |
+| RPO target 24 h | Not met (accepted: nothing real to lose) | Met by daily backups |
+| RTO target 4 h | Untested on Supabase | Test a restore into a new project before launch |
+
+Source: Supabase docs, Database Backups (free projects should export with `supabase db dump`).
+Point-in-time recovery is a Pro add-on (about $100 a month for 7 days) if a 24-hour loss is too much.
+
+Proof that a logical backup restores exactly: `npm run db:test && npm run db:backup-test` (local
+test database only). Result recorded in docs/release/2026-12-18-pilot-essentials.md.
+
+## 5. During an incident
+
+1. Flip the relevant emergency-stop switch first.
+2. Note the time (UK), what you saw, and who reported it. Keep screenshots; do not copy client data
+   into chat, email or tickets.
+3. Vercel logs and Supabase logs (Logs > Auth / Postgres) are kept for a limited time on free plans:
+   export anything you need within a day.
+4. If personal data may have leaked, follow the breach decision tree in the P06 privacy brief. The
+   72-hour ICO clock starts when you become aware.
+5. Fix, then turn switches back on one at a time.
+
+## 6. Settings that must stay as they are
+
+- Vercel Authentication on for all deployments (staging is closed). Opening it needs a decision.
+- Vercel function region `dub1`; Supabase project in eu-west-1 (Ireland).
+- Supabase Auth: before-user-created hook on; Site URL and redirect set to the staging origin.
+- Environment variables (names only): `APP_ENV`, `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive).
+  The Supabase secret key and database password are never put in Vercel.

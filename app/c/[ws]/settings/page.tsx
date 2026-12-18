@@ -1,6 +1,7 @@
 import { loadMyClient } from '@/lib/app/context'
 import { SignOut } from '@/components/SignOut'
 import { Toggles } from './Toggles'
+import { EmailReminders } from '@/components/EmailReminders'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,9 +16,10 @@ const HINTS: Record<string, string> = {
 export default async function ClientSettings({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
   const { supabase, client } = await loadMyClient(ws)
-  const [defs, settings] = await Promise.all([
+  const [defs, settings, reminders] = await Promise.all([
     supabase.from('metric_definitions').select('key, label'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
+    supabase.rpc('my_email_reminders'),
   ])
   const order = ['steps', 'sleep_hours', 'energy', 'hunger', 'weight']
   const items = (defs.data ?? []).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map((d) => ({
@@ -30,6 +32,9 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
       <h2>What you track</h2>
       <p>Switch off anything you'd rather not record. Past entries stay in your history.</p>
       {client.archived_at ? <p className="card notice">Settings are paused for your account.</p> : <Toggles ws={ws} items={items} />}
+      <h2>Emails</h2>
+      <EmailReminders initial={reminders.data !== false} label="Check-in reminders"
+        hint="One email on Monday if last week's check-in is still to do. It never includes your answers or measurements." />
       <h2>Account</h2>
       <p>Signed in as {client.display_name}.</p>
       <SignOut />
