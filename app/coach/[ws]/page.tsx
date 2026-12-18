@@ -111,7 +111,7 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
   const firstName = (me.data?.display_name ?? '').split(/\s+/)[0]
   const actions: { icon: IconName; title: string; hint: string; count: number; href: string; tone: string }[] = [
     { icon: 'check', title: 'Check-ins to review', hint: 'Weekly check-ins waiting for your feedback', count: reviews.length,
-      href: reviews.length ? `/coach/${ws}/review/${reviews[0]!.checkin_id}` : `/coach/${ws}#review`, tone: 'var(--t-blue)' },
+      href: `/coach/${ws}/checkins`, tone: 'var(--t-blue)' },
     { icon: 'alert', title: 'Not logged this week', hint: 'Clients with no entries in 7 days', count: quiet.length, href: `/coach/${ws}#quiet`, tone: 'var(--t-amber)' },
     { icon: 'shield', title: 'Data requests', hint: 'Reply within one month', count: requests.count ?? 0, href: `/coach/${ws}/requests`, tone: 'var(--t-rose)' },
     { icon: 'mail', title: 'Open invitations', hint: 'Sent and not yet accepted', count: invites.count ?? 0, href: `/coach/${ws}/invite`, tone: 'var(--t-violet)' },
@@ -191,7 +191,7 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
 
       <div className="split even">
         <section className="card panel" id="review" aria-labelledby="rv">
-          <div className="panelhead"><h2 id="rv">Check-ins to review</h2>{reviews.length ? <span className="pill">{reviews.length}</span> : null}</div>
+          <div className="panelhead"><h2 id="rv">Check-ins to review</h2>{reviews.length ? <span className="pill">{reviews.length}</span> : null}<Link className="small" href={`/coach/${ws}/checkins`} style={{ marginLeft: 'auto' }}>See all</Link></div>
           {!reviews.length ? <p className="empty">You're all caught up.</p> : (
             <ul className="people">
               {reviews.map((q) => (

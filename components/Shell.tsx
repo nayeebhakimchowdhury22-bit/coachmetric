@@ -55,6 +55,12 @@ export function Shell({ title, role, person, sections, footer, children }: {
           <div className="menupop">
             <strong>{person}</strong>
             <span className="muted small">{role}</span>
+            {/* Pages that don't fit in the phone's bottom bar. */}
+            {sections.flatMap((x) => x.tabs).filter((t) => !t.mobile).map((t) => (
+              <Link key={t.href} className="menulink" href={t.href} aria-current={current(t) ? 'page' : undefined}>
+                <Icon name={t.icon} size={18} /> {t.label}{t.badge ? <span className="badge">{t.badge > 99 ? '99+' : t.badge}</span> : null}
+              </Link>
+            ))}
             {footer}
           </div>
         </details>
