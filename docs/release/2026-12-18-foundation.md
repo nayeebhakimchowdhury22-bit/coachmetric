@@ -31,3 +31,27 @@ Migrations are additive and nothing is deployed, so rollback is "don't apply". O
 3. Run the policy suite against a real Supabase local stack (`supabase start`) once Docker is available, to confirm the shim matches.
 4. Confirm the Supabase `postgres` role owns the `security definer` functions and has `BYPASSRLS`, as assumed.
 5. Branch protection on `main` and required checks (needs GitHub Pro or Team for private repos).
+
+---
+
+# Addendum: P04 sign-in and invitations, 18 December 2026
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| Policy suite incl. sign-up gate, coach approval, owner MFA (aal2) | PostgreSQL 16.15 local, test shim | PASS, 32 of 32 |
+| Unit tests incl. email, code, token and error-message handling | Node 22.23.5 | PASS, 17 of 17 |
+| Type check and clean build | TypeScript 5.9.3, Next.js 16.5.3 | PASS |
+| Signed-out access to `/home`, `/mfa`, `/welcome`, `/coach/<id>` | Local `next start` | PASS, all redirect to `/sign-in` |
+| Join link token removed from the address bar on load | Headless Chrome, local | PASS |
+| Malformed join link shows "not recognised" | Headless Chrome, local | PASS |
+| Email validation message on sign-in | Headless Chrome, local | PASS |
+| Real email codes, sessions, cookie refresh, TOTP enrolment | Supabase staging | UNTESTED, needs migrations applied (see `docs/setup-supabase-staging.md`) |
+| Coach A invites client A in separate browsers; client check-in visible to coach | Supabase staging | UNTESTED, check-ins arrive in P05 |
+| Hook fires for OTP sign-ups in a real project | Supabase staging | UNTESTED |
+
+Design notes:
+- One-time **codes** instead of magic links, so mail scanners and referrers can't use a link.
+- Invitation token lives in the URL **fragment**, which is never sent to servers; the page removes it from history on load. Opening the page changes nothing; joining needs a code from the invited inbox and a POST.
+- Sign-in replies are identical whether or not an account exists.
+- Owners and the platform admin need an `aal2` (MFA) session for any access; this is checked in the database, not the UI.
+- Coach onboarding is manual: the founder runs `approve_coach()` in the SQL editor.

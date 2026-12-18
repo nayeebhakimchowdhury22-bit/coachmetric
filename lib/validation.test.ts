@@ -1,0 +1,27 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { emailSchema, codeSchema, tokenFromHash, friendlyError } from './validation.ts'
+
+test('emails are trimmed and lower-cased', () => {
+  assert.equal(emailSchema.parse('  Jo.Park@Example.COM '), 'jo.park@example.com')
+  assert.equal(emailSchema.safeParse('not-an-email').success, false)
+})
+
+test('codes must be six digits', () => {
+  assert.equal(codeSchema.safeParse('123456').success, true)
+  assert.equal(codeSchema.safeParse('12345').success, false)
+  assert.equal(codeSchema.safeParse('12a456').success, false)
+})
+
+test('invitation tokens come only from a well-formed fragment', () => {
+  const t = 'a'.repeat(64)
+  assert.equal(tokenFromHash('#' + t), t)
+  assert.equal(tokenFromHash('#' + t + 'x'), null)
+  assert.equal(tokenFromHash('#<script>'), null)
+  assert.equal(tokenFromHash(''), null)
+})
+
+test('database errors become plain messages and unknown ones reveal nothing', () => {
+  assert.match(friendlyError('ERROR: invitation_invalid'), /not valid/)
+  assert.equal(friendlyError('duplicate key value violates unique constraint "x"'), 'Something went wrong. Please try again.')
+})

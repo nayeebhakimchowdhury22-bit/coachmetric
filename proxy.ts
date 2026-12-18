@@ -3,7 +3,7 @@ import { createServerClient } from '@supabase/ssr'
 
 // Refreshes the session cookie and keeps signed-out visitors away from private pages.
 // Authorisation itself happens in the database; this is only the first gate.
-const PUBLIC = ['/', '/sign-in']
+const PUBLIC = ['/', '/sign-in', '/join']
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })

@@ -1,11 +1,15 @@
+'use client'
+import { useRouter } from 'next/navigation'
+import { CodeSignIn } from '@/components/CodeSignIn'
+
 export default function SignIn() {
+  const router = useRouter()
   return (
     <main>
       <h1>Sign in</h1>
-      <div className="card">
-        <p>Sign-in with one-time email links and owner MFA arrives in the next stage (P04).</p>
-        <p>There is no demo account and no way to choose a role here.</p>
-      </div>
+      <p>We'll email you a one-time code. No password needed.</p>
+      <CodeSignIn purpose="sign-in" onSignedIn={() => router.replace('/home')} />
+      <p>New client? Use the invitation link your coach sent you.</p>
     </main>
   )
 }

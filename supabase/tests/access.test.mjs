@@ -18,13 +18,13 @@ const id = () => crypto.randomUUID()
 const su = (sql, params) => pool.query(sql, params)
 
 // Runs one statement as a signed-in user (or anon when user is null) in its own transaction.
-async function as(user, sql, params = []) {
+async function as(user, sql, params = [], aal = 'aal2') {
   const c = await pool.connect()
   try {
     await c.query('begin')
     await c.query(`set local role ${user ? 'authenticated' : 'anon'}`)
     await c.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify(user ? { sub: user } : {}),
+      JSON.stringify(user ? { sub: user, aal } : {}),
     ])
     const r = await c.query(sql, params)
     await c.query('commit')
@@ -36,7 +36,7 @@ async function as(user, sql, params = []) {
     c.release()
   }
 }
-const rows = async (user, sql, params) => (await as(user, sql, params)).rows
+const rows = async (user, sql, params, aal) => (await as(user, sql, params, aal)).rows
 const denied = async (promise, pattern = /permission denied|row-level security|forbidden|invitation_invalid/) => {
   await assert.rejects(promise, (e) => {
     assert.match(e.message, pattern)
@@ -356,4 +356,53 @@ test('platform admin gets aggregate counts only, and nobody else gets them', asy
   assert.equal((await rows(U.admin, 'select * from public.client_profiles')).length, 0)
   assert.equal((await rows(U.admin, 'select * from public.metric_observations')).length, 0)
   await assert.rejects(as(U.ownerA, 'select * from public.platform_overview()'), /forbidden/)
+})
+
+// ---------- P04: sign-up gate, coach approval, MFA ----------
+const hook = async (email) => (await su('select public.hook_before_user_created($1) r', [{ user: { email }, metadata: { name: 'before-user-created' } }])).rows[0].r
+
+test('sign-up is refused unless the email has an open invitation or a coach approval', async () => {
+  assert.ok((await hook('stranger@example.com')).error)
+  assert.equal((await hook('stranger@example.com')).error.http_code, 403)
+  const [{ token }] = await rows(U.ownerA, 'select * from public.create_invitation($1,$2)', [W.A, 'newclient@example.com'])
+  assert.deepEqual(await hook('NewClient@Example.com'), {})
+  await su("update public.invitations set revoked_at = now() where email = 'newclient@example.com'")
+  assert.ok((await hook('newclient@example.com')).error)
+  assert.ok(token)
+  await su("select public.approve_coach('NewCoach@example.com', 'Fresh Start Coaching')")
+  assert.deepEqual(await hook('newcoach@example.com'), {})
+})
+
+test('only the founder can approve coaches; API roles cannot call it or read approvals', async () => {
+  await denied(as(U.ownerA, "select public.approve_coach('x@example.com', 'X')"))
+  await denied(as(U.admin, "select public.approve_coach('x@example.com', 'X')"))
+  await denied(as(U.ownerA, 'select * from public.coach_approvals'))
+  await denied(as(null, 'select public.hook_before_user_created($1)', [{ user: { email: 'a@example.com' } }]))
+})
+
+test('an approved coach claims exactly one workspace and becomes its owner', async () => {
+  const coach = id()
+  await su('insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())', [coach, 'newcoach@example.com'])
+  await denied(as(U.outsider, 'select public.claim_coach_workspace()'), /approval_invalid/)
+  assert.equal((await rows(coach, 'select public.has_coach_approval() ok'))[0].ok, true)
+  const [{ claim_coach_workspace: ws }] = await rows(coach, 'select public.claim_coach_workspace()')
+  await denied(as(coach, 'select public.claim_coach_workspace()'), /approval_invalid/)
+  const m = await rows(coach, 'select * from public.my_memberships()')
+  assert.equal(m.length, 1)
+  assert.equal(m[0].workspace_id, ws)
+  assert.equal(m[0].role, 'owner')
+  assert.equal(m[0].needs_mfa, false)
+  // The new owner sees nothing from other businesses.
+  const seen = await rows(coach, 'select id from public.client_profiles')
+  assert.equal(seen.length, 0)
+})
+
+test('owners without a second factor (aal1) have no owner access', async () => {
+  assert.equal((await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')).length, 0)
+  await denied(as(U.ownerA, 'select * from public.create_invitation($1,$2)', [W.A, 'z@example.com'], 'aal1'))
+  const [m] = await rows(U.ownerA, 'select * from public.my_memberships()', [], 'aal1')
+  assert.equal(m.needs_mfa, true)
+  await assert.rejects(as(U.admin, 'select * from public.platform_overview()', [], 'aal1'), /forbidden/)
+  // Clients do not need MFA in the pilot.
+  assert.ok((await rows(U.clientA1, 'select id from public.client_profiles', [], 'aal1')).length === 1)
 })
