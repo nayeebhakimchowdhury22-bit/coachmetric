@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { notFound } from 'next/navigation'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { loadProgress } from '@/lib/app/progress'
@@ -17,7 +18,7 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
   const { data: client } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', id).maybeSingle()
   if (!client) notFound()
 
-  const [progress, targets, assignments, versions, checkins, settings, actions] = await Promise.all([
+  const [progress, targets, assignments, versions, checkins, settings, actions, intake] = await Promise.all([
     loadProgress(supabase, id, today, 6),
     supabase.from('client_targets').select('metric_key, target, starts_on').eq('client_id', id).is('ends_on', null),
     supabase.from('programme_assignments').select('id, starts_on, ends_on, programme_versions(version, programmes(name))').eq('client_id', id).order('starts_on', { ascending: false }).limit(5),
@@ -25,7 +26,13 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
     supabase.from('weekly_checkins').select('id, week_start, checkin_reviews(reviewed_at, acknowledged_at)').eq('client_id', id).order('week_start', { ascending: false }).limit(6),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', id),
     supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', id).order('due_on', { ascending: false }).limit(8),
+    supabase.from('intake_submissions').select('questionnaire_id, submitted_at, intake_answers(question_key, option_key, option_keys, num_value)').eq('client_id', id).maybeSingle(),
   ])
+  const [iq, io] = intake.data ? await Promise.all([
+    supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', intake.data.questionnaire_id),
+    supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', intake.data.questionnaire_id),
+  ]) : [null, null]
+  const intakeQs = toQuestions(iq?.data ?? [], io?.data ?? [])
   const t = (k: string) => targets.data?.find((x) => x.metric_key === k)
   const vName = (v: unknown) => { const x = v as { version: number; programmes: { name: string } } | null; return x ? `${x.programmes.name} (v${x.version})` : '' }
   const showWeight = !!settings.data?.find((s) => s.metric_key === 'weight')?.enabled
@@ -56,6 +63,16 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
               )
             })}
           </ul>
+        )}
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Starting answers</h2>
+        {!intake.data ? <p className="empty">Not answered yet. Your client sees a prompt on their Today page.</p> : (
+          <table><tbody>{intakeQs.map((q) => {
+            const a = intake.data!.intake_answers.find((x) => x.question_key === q.key)
+            return <tr key={q.key}><th scope="row">{q.prompt}</th><td>{formatAnswer(q, a)}</td></tr>
+          })}</tbody></table>
         )}
       </section>
 

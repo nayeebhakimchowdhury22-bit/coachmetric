@@ -25,8 +25,8 @@ function toPreview(d: Draft, i: number): FormQuestion {
   }
 }
 
-export function FormBuilder({ ws, initialName, initial, hasDraft, liveVersion }: {
-  ws: string; initialName: string; initial: FormQuestion[]; hasDraft: boolean; liveVersion: number | null
+export function FormBuilder({ ws, purpose = 'checkin', initialName, initial, hasDraft, liveVersion }: {
+  ws: string; purpose?: 'checkin' | 'intake'; initialName: string; initial: FormQuestion[]; hasDraft: boolean; liveVersion: number | null
 }) {
   const router = useRouter()
   const [name, setName] = useState(initialName)
@@ -64,10 +64,10 @@ export function FormBuilder({ ws, initialName, initial, hasDraft, liveVersion }:
     const bad = check(); if (bad) return setMsg({ text: bad })
     start(async () => {
       try {
-        const r = await saveCheckinForm(ws, name, payload(), publish)
+        const r = await saveCheckinForm(ws, name, payload(), publish, purpose)
         if (!r.ok) return setMsg({ text: r.error })
         setDirty(false)
-        setMsg({ ok: true, text: publish ? 'Published. Clients see this form from their next check-in.' : 'Draft saved. Clients still see the live form until you publish.' })
+        setMsg({ ok: true, text: publish ? purpose === 'intake' ? 'Published. New clients answer these when they join.' : 'Published. Clients see this form from their next check-in.' : 'Draft saved. Clients still see the live form until you publish.' })
         router.refresh()
       } catch { setMsg({ text: "We couldn't save. Check your connection and try again." }) }
     })
@@ -137,19 +137,19 @@ export function FormBuilder({ ws, initialName, initial, hasDraft, liveVersion }:
             <button type="button" className="btn secondary" disabled={pending} onClick={() => save(false)}>Save draft</button>
             <button type="button" className="btn" disabled={pending} onClick={() => save(true)}>{pending ? 'Saving…' : liveVersion ? `Publish as version ${liveVersion + 1}` : 'Publish form'}</button>
             {hasDraft ? (
-              <button type="button" className="link" disabled={pending} onClick={() => start(async () => { const r = await discardCheckinFormDraft(ws); if (!r.ok) setMsg({ text: r.error }); else { setDirty(false); router.refresh() } })}>Discard draft</button>
+              <button type="button" className="link" disabled={pending} onClick={() => start(async () => { const r = await discardCheckinFormDraft(ws, purpose); if (!r.ok) setMsg({ text: r.error }); else window.location.reload() })}>Discard draft</button>
             ) : null}
           </div>
           {dirty ? <p className="small muted">You have unsaved changes.</p> : null}
         </section>
         <section className={`card preview ${tab === 'edit' ? 'hide-phone' : ''}`} aria-label="Preview">
           <p className="eyebrow">Preview: what your client sees</p>
-          <h2 style={{ marginTop: 4 }}>{name || 'Weekly check-in'}</h2>
+          <h2 style={{ marginTop: 4 }}>{name || (purpose === 'intake' ? 'Getting started' : 'Weekly check-in')}</h2>
           {preview.map((q, i) => (
             <CheckinField key={rows[i]!.id} q={q} value={answers[q.key]}
               onChange={(v) => setAnswers((a) => { const n = { ...a }; if (v === undefined) delete n[q.key]; else n[q.key] = v; return n })} />
           ))}
-          <button className="btn" type="button" disabled>Send to my coach</button>
+          <button className="btn" type="button" disabled>{purpose === 'intake' ? 'Send my answers' : 'Send to my coach'}</button>
         </section>
       </div>
     </div>

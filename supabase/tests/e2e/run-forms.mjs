@@ -52,7 +52,7 @@ await p.locator('fieldset').first().locator('label').first().click()
 await p.locator('.scalerow label').nth(6).click()
 await shot(p, '14-client-form')
 await p.getByRole('button', { name: 'Send to my coach' }).click()
-await p.getByText('Your check-in is with your coach').waitFor()
+await p.getByText(/Your check-in is with your coach|check-in is done/).first().waitFor()
 const rows = (await db.query('select question_key, option_key, num_value::int n from public.checkin_answers order by question_key')).rows
 ok('answers stored typed; optional number left out', rows.length === 2 && rows.some((r) => r.n === 7), JSON.stringify(rows))
 
@@ -60,6 +60,28 @@ ok('answers stored typed; optional number left out', rows.length === 2 && rows.s
 await q.goto(`${B}/coach/${ws}/checkins`, { waitUntil: 'networkidle' })
 await q.getByRole('link', { name: /Avery Example/ }).first().click(); await q.waitForURL('**/review/**')
 ok('review shows the scale answer', await q.getByText('7 / 10').isVisible())
+
+// ---- intake: the client answers the starter questions once ----
+await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
+ok('Today prompts for intake', await p.getByText('Tell your coach about you.').isVisible())
+await p.getByText('Tell your coach about you.').click(); await p.waitForURL('**/intake')
+const fs2 = p.locator('form fieldset')
+await fs2.nth(0).locator('label').nth(1).click()          // goal
+await fs2.nth(1).locator('label').nth(2).click()          // experience
+await fs2.nth(2).locator('input[type=number]').fill('4')  // days
+await fs2.nth(3).locator('label').nth(1).click()          // session length
+await fs2.nth(4).locator('label').nth(0).click()          // equipment
+await fs2.nth(4).locator('label').nth(3).click()
+await fs2.nth(6).locator('.scalerow label').nth(3).click() // confidence
+await shot(p, '15-client-intake')
+await p.getByRole('button', { name: 'Send my answers' }).click()
+await p.waitForURL(`**/c/${ws}?intake=done`)
+ok('intake sent and the prompt is gone', !(await p.getByText('Tell your coach about you.').count()))
+const averyId = (await db.query("select id from public.client_profiles where display_name='Avery Example'")).rows[0].id
+await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })
+ok('coach sees the starting answers', await q.getByText('A full gym, Bodyweight only').isVisible() && await q.getByText('4 days').isVisible())
+await q.goto(`${B}/coach/${ws}/forms?form=intake`, { waitUntil: 'networkidle' })
+ok('intake tab shows the starter questions', await q.getByText('CoachMetric starter questions').isVisible() && (await q.locator('.qcard').count()) === 7)
 
 // ---- a stranger sees none of it ----
 const o = await page('other')

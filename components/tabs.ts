@@ -32,7 +32,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
     title: 'Coaching',
     tabs: [
       { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', mobile: true },
-      { href: `/coach/${ws}/forms`, label: 'Check-in form', icon: 'check' },
+      { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check' },
       { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'mail', mobile: true },
       // Shown only while the import switch is on: a switched-off feature is not advertised.
       ...(badges.imports ? [{ href: `/coach/${ws}/import`, label: 'Import a list', icon: 'upload' as const }] : []),

@@ -20,7 +20,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions] = await Promise.all([
+  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions, intake] = await Promise.all([
     supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
     supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', client.id).eq('local_date', date),
@@ -32,6 +32,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     // Open actions, plus ones finished in the last week so a tick doesn't vanish straight away.
     supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', client.id)
       .or(`completed_at.is.null,completed_at.gte.${addDays(today, -7)}`).order('due_on').limit(10),
+    supabase.from('intake_submissions').select('id').eq('client_id', client.id).maybeSingle(),
   ])
   if (defs.error || settings.error || obs.error) throw new Error('load_failed')
 
@@ -73,6 +74,11 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         </svg>
       </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
+      {!intake.data && !archived ? (
+        <Link href={`/c/${ws}/intake`} className="card notice intakecta" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+          <strong>Tell your coach about you.</strong> <span className="muted">A few quick starting questions, about two minutes.</span>
+        </Link>
+      ) : null}
       {unread.data?.length ? (
         <Link href={`/c/${ws}/checkin`} className="card notice" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
           <strong>Your coach sent feedback.</strong> <span className="muted">Tap to read it.</span>

@@ -44,7 +44,7 @@ before(async () => {
   // Some history for p1: a measurement, a check-in with feedback, a target, a notification, an invitation, an email row.
   WEEK = (await su("select (date_trunc('week', now())::date - 14)::text w")).rows[0].w
   await su("insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'steps',current_date - 3, 6400)", [WS, C.p1])
-  const q = (await su('select id from public.questionnaires where workspace_id is null order by version desc limit 1')).rows[0].id
+  const q = (await su("select id from public.questionnaires where workspace_id is null and purpose = 'checkin' order by version desc limit 1")).rows[0].id
   const opts = (await su('select distinct on (question_key) question_key, key from public.questionnaire_options where questionnaire_id = $1 order by question_key, position', [q])).rows
   const ck = (await su('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start) values ($1,$2,$3,$4) returning id', [WS, C.p1, q, WEEK])).rows[0].id
   for (const o of opts) await su('insert into public.checkin_answers (workspace_id, checkin_id, questionnaire_id, question_key, option_key) values ($1,$2,$3,$4,$5)', [WS, ck, q, o.question_key, o.key])
