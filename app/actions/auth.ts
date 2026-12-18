@@ -16,7 +16,19 @@ export async function requestCode(rawEmail: string, purpose: 'sign-in' | 'join')
   // approval, so a stranger gets no account and no code. An approved coach signing in for
   // the first time comes through 'sign-in', so it must be allowed to create the account.
   void purpose
-  await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: true } })
+  const { error } = await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: true } })
+  if (!error) return { ok: true }
+  const status = (error as { status?: number }).status ?? 0
+  // Log what went wrong for the operator, never the address.
+  console.error('requestCode failed', { status, code: (error as { code?: string }).code })
+  // Too many requests is about this browser or address, not about whether an account exists.
+  if (status === 429) return { ok: false, error: 'Too many codes requested. Wait a few minutes and try again.' }
+  // No answer, a wrong address (404) or a server fault means sign-in is broken for everyone,
+  // so saying so reveals nothing about any one address.
+  if (status === 0 || status === 404 || status >= 500)
+    return { ok: false, error: 'We could not send a code just now. Please try again later.' }
+  // Anything else, including the sign-up gate refusing an unknown address, gets the same
+  // reply as a success.
   return { ok: true }
 }
 
