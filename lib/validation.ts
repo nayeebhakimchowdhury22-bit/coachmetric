@@ -53,6 +53,14 @@ const known: Record<string, string> = {
   export_needed: "Download this client's data first, then send it to them and mark the request done.",
   erase_needed: 'Erase the client from their profile page to complete this request.',
   archive_first: 'Archive the client first, then erase their data.',
+  import_empty: 'There is nobody to add from this file.',
+  import_too_many_rows: 'Files can have up to 200 people. Split the list and import it in parts.',
+  import_too_large: 'Files can be up to 100 KB.',
+  import_not_staged: 'This import has already been finished, cancelled or has expired. Upload the file again.',
+  import_not_committed: 'Only a finished import can be undone.',
+  import_count_mismatch: 'The number of people changed. Check the preview and confirm again.',
+  import_changed: 'Your client list changed since this preview (another import or an invitation). Upload the file again to check it.',
+  rate_limited: "You've done that a lot in a short time. Please wait a while and try again.",
   confirm_mismatch: "The name you typed doesn't match. Type it exactly as shown.",
 }
 export function friendlyError(message: string | undefined): string {

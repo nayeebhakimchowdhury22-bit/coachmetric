@@ -13,8 +13,9 @@ One row of switches, enforced by the database, so it works even if the app is mi
 | `invitations` | Coaches creating invitations | on |
 | `joins` | Clients accepting invitations | on |
 | `email` | Every email the app sends: invites, reminders, alerts. Queued reminders are cancelled | on |
-| `imports` | CSV import (not built yet) | off |
-| `checkout` | Stripe checkout (not built yet) | off |
+| `imports` | Client list import from a spreadsheet (names and emails only) | off |
+| `checkout` | Stripe checkout (test mode) | on since migration 0008 |
+| `retention_delete` | Lets the daily retention job delete (otherwise it only reports). Needs privacy sign-off | off |
 
 Sign-in codes are sent by Supabase Auth, not the app, so `email` does not stop them. To stop those too,
 turn off custom SMTP in Supabase (Authentication > Emails > SMTP Settings).
@@ -36,6 +37,10 @@ Turn one back on (example):
 ```sql
 update public.app_controls set email = true, updated_at = now();
 ```
+
+Rate limits (database, shared by every server): 30 invitations an hour per business, 30 data downloads an
+hour per person, 10 data requests a day per person, 10 erasures an hour per business, 20 import checks an
+hour per business. A blocked person sees "You've done that a lot in a short time".
 
 Existing users can still sign in and use the app while switches are off. To shut a single business,
 set its workspace to `suspended` (`update public.workspaces set status = 'suspended' where id = '...'`).
