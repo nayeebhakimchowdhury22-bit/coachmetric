@@ -2,13 +2,14 @@
 import { revalidatePath } from 'next/cache'
 import { userClient } from '@/lib/supabase/server'
 import { env } from '@/lib/env'
+import { sendInviteEmail } from '@/lib/email/invite'
 import { emailSchema, nameSchema, tokenSchema, friendlyError, NOTICE_VERSION } from '@/lib/validation'
 import { z } from 'zod'
 
 const uuid = z.uuid()
 
 export async function createInvitation(workspaceId: string, rawEmail: string):
-  Promise<{ ok: true; link: string } | { ok: false; error: string }> {
+  Promise<{ ok: true; link: string; emailed: boolean } | { ok: false; error: string }> {
   const ws = uuid.safeParse(workspaceId)
   const email = emailSchema.safeParse(rawEmail)
   if (!ws.success || !email.success) return { ok: false, error: 'Enter a valid email address.' }
@@ -18,7 +19,15 @@ export async function createInvitation(workspaceId: string, rawEmail: string):
   if (error || !data?.[0]) return { ok: false, error: friendlyError(error?.message) }
   revalidatePath(`/coach/${ws.data}/invite`)
   // Token sits in the fragment, which browsers never send to servers or put in referrers.
-  return { ok: true, link: `${env().APP_ORIGIN}/join#${data[0].token}` }
+  const link = `${env().APP_ORIGIN}/join#${data[0].token}`
+  // Read through the coach's own session, so RLS decides what name may be used.
+  const { data: wsRow } = await supabase.from('workspaces').select('name').eq('id', ws.data).maybeSingle()
+  const e = env()
+  const mail = await sendInviteEmail({
+    apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM, to: email.data,
+    business: wsRow?.name ?? 'Your coach', link, idempotencyKey: data[0].invitation_id,
+  })
+  return { ok: true, link, emailed: mail.sent }
 }
 
 export async function revokeInvitation(workspaceId: string, invitationId: string) {

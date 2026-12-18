@@ -12,6 +12,9 @@ const schema = z
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
     SUPABASE_SECRET_KEY: z.string().min(20).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
+    // Invitation email through Resend (P10). Both optional: without them the coach copies the link.
+    RESEND_API_KEY: z.string().startsWith('re_').optional(),
+    EMAIL_FROM: z.string().min(3).max(120).optional(),
     APP_ORIGIN: z.url(),
   })
   .superRefine((v, ctx) => {
