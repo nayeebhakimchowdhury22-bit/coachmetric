@@ -1,6 +1,6 @@
 # CoachMetric architecture decision (P00)
 
-Status: proposed, 18 December 2026. Needs founder approval before P04.
+Status: approved by the founder on 18 December 2026 (stack and pilot scope as written).
 
 ## Decision
 
@@ -51,8 +51,8 @@ The wider product spec asks for many of these. Each needs its own privacy and se
 
 ## Open decisions for the founder
 
-1. Approve this stack, or name an alternative.
-2. Approve creating a private GitHub repository owned by the business.
+1. Stack: approved 18 Dec 2026.
+2. Private GitHub repository: created 18 Dec 2026.
 3. Confirm the pilot's daily metric set: weight (optional), steps, sleep hours, energy 1–5, hunger 1–5.
 4. Confirm the plan cap: Professional, £39/month, 30 client places, one owner, no assistant.
 5. Name the technical lead and independent reviewer (launch plan page 3).
