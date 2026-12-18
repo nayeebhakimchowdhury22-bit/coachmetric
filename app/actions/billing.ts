@@ -16,6 +16,15 @@ async function ownerSubscription(ws: string) {
   return { supabase, sub: data }
 }
 
+// Stripe's error text names the problem (for example a missing business name) but can echo an email
+// address back, so emails are masked and the text is cut short before it is logged.
+function stripeErrorLog(err: unknown) {
+  const se = err as { type?: string; code?: string; param?: string; statusCode?: number; message?: string }
+  const message = typeof se?.message === 'string'
+    ? se.message.replace(/[^\s@'"]+@[^\s@'"]+/g, '[email]').slice(0, 300) : undefined
+  return { type: se?.type ?? 'unknown', code: se?.code, param: se?.param, status: se?.statusCode, message }
+}
+
 export async function startCheckout(workspaceId: string): Promise<Result> {
   const ws = uuid.safeParse(workspaceId)
   if (!ws.success) return { ok: false, error: "You don't have access to do that." }
@@ -44,10 +53,7 @@ export async function startCheckout(workspaceId: string): Promise<Result> {
     if (!session.url) return { ok: false, error: 'We could not start checkout. Please try again.' }
     return { ok: true, url: session.url }
   } catch (err) {
-    const se = err as { type?: string; code?: string; param?: string; statusCode?: number }
-    // Stripe's code and param name the problem (for example resource_missing on line_items[0][price])
-    // without carrying any card, key or customer details.
-    console.error('checkout start failed', { type: se?.type ?? 'unknown', code: se?.code, param: se?.param, status: se?.statusCode })
+    console.error('checkout start failed', stripeErrorLog(err))
     return { ok: false, error: 'We could not start checkout. Please try again.' }
   }
 }
@@ -66,8 +72,7 @@ export async function openBillingPortal(workspaceId: string): Promise<Result> {
     })
     return { ok: true, url: portal.url }
   } catch (err) {
-    const se = err as { type?: string; code?: string; param?: string; statusCode?: number }
-    console.error('portal start failed', { type: se?.type ?? 'unknown', code: se?.code, param: se?.param, status: se?.statusCode })
+    console.error('portal start failed', stripeErrorLog(err))
     return { ok: false, error: 'We could not open billing just now. Please try again.' }
   }
 }
