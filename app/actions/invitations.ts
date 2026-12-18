@@ -16,7 +16,7 @@ export async function createInvitation(workspaceId: string, rawEmail: string):
   // The database checks that the caller owns this workspace, has MFA and has a free place.
   const { data, error } = await supabase.rpc('create_invitation', { ws: ws.data, invitee_email: email.data })
   if (error || !data?.[0]) return { ok: false, error: friendlyError(error?.message) }
-  revalidatePath(`/coach/${ws.data}`)
+  revalidatePath(`/coach/${ws.data}/invite`)
   // Token sits in the fragment, which browsers never send to servers or put in referrers.
   return { ok: true, link: `${env().APP_ORIGIN}/join#${data[0].token}` }
 }
@@ -27,7 +27,7 @@ export async function revokeInvitation(workspaceId: string, invitationId: string
   if (!ws.success || !id.success) return
   const supabase = await userClient()
   await supabase.from('invitations').update({ revoked_at: new Date().toISOString() }).eq('id', id.data)
-  revalidatePath(`/coach/${ws.data}`)
+  revalidatePath(`/coach/${ws.data}/invite`)
 }
 
 export async function redeemInvitation(input: { token: string; name: string; adult: boolean; noticeAccepted: boolean }):

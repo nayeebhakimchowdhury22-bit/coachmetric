@@ -1,0 +1,95 @@
+'use server'
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import { userClient } from '@/lib/supabase/server'
+import { friendlyError, NOTICE_VERSION } from '@/lib/validation'
+import { toKg, type Units } from '@/lib/domain/units'
+
+// Every action acts as the signed-in person. The database works out which client record is
+// theirs; nothing here passes a client id, role or email from the browser.
+
+const uuid = z.uuid()
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const metricKey = z.enum(['weight', 'steps', 'sleep_hours', 'energy', 'hunger'])
+
+type SaveResult =
+  | { ok: true; outcome: 'saved' | 'unchanged' | 'cleared'; version: number | null }
+  | { ok: false; error: string; latest?: { value: number | null; version: number | null } }
+
+export async function saveMetric(ws: string, metric: string, date: string, input: number | null, expectedVersion: number | null): Promise<SaveResult> {
+  const p = z.object({ ws: uuid, metric: metricKey, date: isoDate, input: z.number().finite().nullable(), v: z.number().int().positive().nullable() })
+    .safeParse({ ws, metric, date, input, v: expectedVersion })
+  if (!p.success) return { ok: false, error: 'Enter a number.' }
+  const supabase = await userClient()
+  let value = p.data.input
+  if (value !== null && p.data.metric === 'weight') {
+    const { data: w } = await supabase.from('workspaces').select('units').eq('id', p.data.ws).maybeSingle()
+    value = toKg(value, ((w?.units as Units) ?? 'metric'))
+  }
+  const { data, error } = await supabase.rpc('save_metric', {
+    ws: p.data.ws, metric: p.data.metric, on_date: p.data.date, value, expected_version: p.data.v,
+  })
+  if (error) {
+    const res: SaveResult = { ok: false, error: friendlyError(error.message) }
+    if (error.message.includes('conflict')) {
+      const { data: cur } = await supabase.from('metric_observations').select('value, version')
+        .eq('workspace_id', p.data.ws).eq('metric_key', p.data.metric).eq('local_date', p.data.date).maybeSingle()
+      res.latest = { value: cur ? Number(cur.value) : null, version: cur?.version ?? null }
+    }
+    return res
+  }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  const row = (data as { outcome: 'saved' | 'unchanged' | 'cleared'; version: number | null }[])[0]
+  return { ok: true, outcome: row.outcome, version: row.version }
+}
+
+export async function setMetricEnabled(ws: string, metric: string, on: boolean): Promise<{ ok: boolean; error?: string }> {
+  const p = z.object({ ws: uuid, metric: metricKey, on: z.boolean() }).safeParse({ ws, metric, on })
+  if (!p.success) return { ok: false, error: friendlyError(undefined) }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('set_metric_enabled', { ws: p.data.ws, metric: p.data.metric, on_off: p.data.on, notice_version: NOTICE_VERSION })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}
+
+export async function submitCheckin(ws: string, week: string, answers: Record<string, string>): Promise<{ ok: boolean; error?: string }> {
+  const p = z.object({ ws: uuid, week: isoDate, answers: z.record(z.string().regex(/^[a-z_]{2,32}$/), z.string().regex(/^[a-z0-9_]{1,32}$/)) })
+    .safeParse({ ws, week, answers })
+  if (!p.success) return { ok: false, error: friendlyError('answers_incomplete') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('submit_weekly_checkin', { ws: p.data.ws, week: p.data.week, answers: p.data.answers })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}
+
+export async function acknowledgeFeedback(ws: string, checkinId: string) {
+  if (!uuid.safeParse(ws).success || !uuid.safeParse(checkinId).success) return
+  const supabase = await userClient()
+  await supabase.from('checkin_reviews').update({ acknowledged_at: new Date().toISOString() }).eq('checkin_id', checkinId).is('acknowledged_at', null)
+  revalidatePath(`/c/${ws}`, 'layout')
+}
+
+const setSchema = z.object({
+  exercise_id: uuid,
+  set_number: z.number().int().min(1).max(20),
+  kg: z.number().min(0).max(1000),
+  reps: z.number().int().min(0).max(200),
+})
+
+// request_id is created once on the phone and reused for every retry, so a workout
+// sent twice (for example after losing signal) is stored once.
+export async function logWorkout(ws: string, requestId: string, sessionId: string, date: string, sets: unknown):
+  Promise<{ ok: true; id: string } | { ok: false; error: string; retry?: boolean }> {
+  const p = z.object({ ws: uuid, requestId: uuid, sessionId: uuid, date: isoDate, sets: z.array(setSchema).min(1).max(100) })
+    .safeParse({ ws, requestId, sessionId, date, sets })
+  if (!p.success) return { ok: false, error: friendlyError('sets_invalid') }
+  const supabase = await userClient()
+  const { data, error } = await supabase.rpc('log_workout', {
+    ws: p.data.ws, request_id: p.data.requestId, session: p.data.sessionId, on_date: p.data.date, sets: p.data.sets,
+  })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true, id: data as string }
+}

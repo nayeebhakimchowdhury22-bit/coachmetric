@@ -128,15 +128,16 @@ test('a client cannot write observations for another client in the same business
 })
 
 test('a client cannot write into another business by changing the workspace id', async () => {
-  await denied(as(U.clientA1, "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'steps', current_date - 2, 1)", [W.B, C.A1]), /row-level security|violates foreign key/)
+  // Direct writes are closed; the save function only ever writes the caller's own client record.
   await denied(as(U.clientA1, "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'steps', current_date - 2, 1)", [W.B, C.B1]))
+  await denied(as(U.clientA1, "select * from public.save_metric($1, 'steps', app.local_today($1) - 2, 1, null)", [W.B]))
+  assert.equal((await su("select count(*)::int n from public.metric_observations where client_id = $1 and value = 1", [C.B1])).rows[0].n, 0)
 })
-
 test('a client cannot change their own role, workspace or archive state', async () => {
   await denied(as(U.clientA1, "update public.memberships set role = 'owner' where user_id = $1", [U.clientA1]))
   await denied(as(U.clientA1, 'update public.client_profiles set workspace_id = $1 where id = $2', [W.B, C.A1]))
-  const r = await as(U.clientA1, 'update public.client_profiles set archived_at = now() where id = $1', [C.A1])
-  assert.equal(r.rowCount, 0)
+  await denied(as(U.clientA1, 'update public.client_profiles set archived_at = now() where id = $1', [C.A1]))
+  await denied(as(U.clientA1, 'select public.set_client_archived($1, true)', [C.A1]))
   const [{ archived_at }] = (await su('select archived_at from public.client_profiles where id = $1', [C.A1])).rows
   assert.equal(archived_at, null)
 })
@@ -217,27 +218,31 @@ test('database rejects a child row pointing at another workspace, even for a pri
   )
 })
 
+const save = (user, ws, metric, offset, value, expected = null) =>
+  rows(user, 'select * from public.save_metric($1, $2, app.local_today($1) + $3::int, $4, $5)', [ws, metric, offset, value, expected])
+
 test('a second entry for the same day updates it instead of duplicating it', async () => {
-  const sql = "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'energy', app.local_today($1), $3) on conflict (client_id, metric_key, local_date) do update set value = excluded.value"
-  await as(U.clientA1, sql, [W.A, C.A1, 3])
-  await as(U.clientA1, sql, [W.A, C.A1, 4])
+  const [a] = await save(U.clientA1, W.A, 'energy', 0, 3)
+  assert.deepEqual(a, { outcome: 'saved', version: 1 })
+  const [b] = await save(U.clientA1, W.A, 'energy', 0, 4, 1)
+  assert.deepEqual(b, { outcome: 'saved', version: 2 })
   const r = (await su("select value, version from public.metric_observations where client_id = $1 and metric_key = 'energy'", [C.A1])).rows
   assert.equal(r.length, 1)
   assert.equal(+r[0].value, 4)
-  assert.equal(r[0].version, 2)
-  await assert.rejects(as(U.clientA1, "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'energy', app.local_today($1), 2)", [W.A, C.A1]), /duplicate key/)
+  // Direct inserts are closed to clients.
+  await denied(as(U.clientA1, "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'energy', app.local_today($1), 2)", [W.A, C.A1]))
 })
 
 test('out-of-range values, future dates and switched-off metrics are rejected', async () => {
-  const ins = "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,$3, app.local_today($1) + $4::int, $5)"
-  await assert.rejects(as(U.clientA1, ins, [W.A, C.A1, 'energy', -1, 9]), /value_out_of_range/)
-  await assert.rejects(as(U.clientA1, ins, [W.A, C.A1, 'steps', 2, 100]), /date_out_of_window/)
-  await su("insert into public.client_metric_settings (workspace_id, client_id, metric_key, enabled) values ($1,$2,'weight', false)", [W.A, C.A1])
-  await assert.rejects(as(U.clientA1, ins, [W.A, C.A1, 'weight', -1, 70]), /metric_disabled/)
+  await assert.rejects(save(U.clientA1, W.A, 'energy', -1, 9), /value_out_of_range/)
+  await assert.rejects(save(U.clientA1, W.A, 'steps', 2, 100), /date_out_of_window/)
+  await assert.rejects(save(U.clientA1, W.A, 'steps', -31, 100), /date_out_of_window/)
+  await su("insert into public.client_metric_settings (workspace_id, client_id, metric_key, enabled) values ($1,$2,'weight', false) on conflict do nothing", [W.A, C.A1])
+  await assert.rejects(save(U.clientA1, W.A, 'weight', -1, 70), /metric_disabled/)
 })
 
 test('a measured zero is stored as zero, and a missing day has no row', async () => {
-  await as(U.clientA1, "insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1,$2,'steps', app.local_today($1) - 3, 0)", [W.A, C.A1])
+  await save(U.clientA1, W.A, 'steps', -3, 0)
   const r = (await su("select local_date, value from public.metric_observations where client_id = $1 and metric_key = 'steps' and local_date >= app.local_today($2) - 4 order by local_date", [C.A1, W.A])).rows
   assert.equal(+r[0].value, 0)
   assert.equal((await su("select count(*)::int n from public.metric_observations where client_id = $1 and metric_key = 'steps' and local_date = app.local_today($2) - 4", [C.A1, W.A])).rows[0].n, 0)

@@ -1,0 +1,38 @@
+import { loadMyClient } from '@/lib/app/context'
+import { SignOut } from '@/components/SignOut'
+import { Toggles } from './Toggles'
+
+export const dynamic = 'force-dynamic'
+
+const HINTS: Record<string, string> = {
+  weight: 'Optional, and off unless you turn it on. While it is on, your coach can see your weekly average.',
+  steps: 'Daily step count.',
+  sleep_hours: 'Hours slept last night.',
+  energy: 'How you feel today, 1 to 5.',
+  hunger: 'How hungry you have been, 1 to 5.',
+}
+
+export default async function ClientSettings({ params }: { params: Promise<{ ws: string }> }) {
+  const { ws } = await params
+  const { supabase, client } = await loadMyClient(ws)
+  const [defs, settings] = await Promise.all([
+    supabase.from('metric_definitions').select('key, label'),
+    supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
+  ])
+  const order = ['steps', 'sleep_hours', 'energy', 'hunger', 'weight']
+  const items = (defs.data ?? []).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map((d) => ({
+    key: d.key, label: d.label, hint: HINTS[d.key] ?? '',
+    enabled: settings.data?.find((s) => s.metric_key === d.key)?.enabled ?? d.key !== 'weight',
+  }))
+  return (
+    <>
+      <h1>Settings</h1>
+      <h2>What you track</h2>
+      <p>Switch off anything you'd rather not record. Past entries stay in your history.</p>
+      {client.archived_at ? <p className="card notice">Settings are paused for your account.</p> : <Toggles ws={ws} items={items} />}
+      <h2>Account</h2>
+      <p>Signed in as {client.display_name}.</p>
+      <SignOut />
+    </>
+  )
+}

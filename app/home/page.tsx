@@ -27,11 +27,5 @@ export default async function Home() {
       </main>
     )
   }
-  return (
-    <main>
-      <h1>Welcome</h1>
-      <p>You're a client of {client.workspace_name}. Daily check-ins, training and weekly reviews arrive in the next stage (P05).</p>
-      <SignOut />
-    </main>
-  )
+  redirect(`/c/${client.workspace_id}`)
 }

@@ -1,44 +1,48 @@
-import { notFound, redirect } from 'next/navigation'
-import { z } from 'zod'
-import { currentUserId, userClient } from '@/lib/supabase/server'
-import { revokeInvitation } from '@/app/actions/invitations'
-import { SignOut } from '@/components/SignOut'
-import { InviteForm } from './InviteForm'
+import Link from 'next/link'
+import { loadCoach } from '@/lib/app/context'
 
 export const dynamic = 'force-dynamic'
 
-export default async function Coach({ params }: { params: Promise<{ ws: string }> }) {
+const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+export default async function CoachToday({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
-  if (!z.uuid().safeParse(ws).success) notFound()
-  if (!(await currentUserId())) redirect('/sign-in')
-  const supabase = await userClient()
-  // Changing the id in the address gets nothing back: row-level security filters by membership.
-  const { data: workspace } = await supabase.from('workspaces').select('id, name').eq('id', ws).maybeSingle()
-  if (!workspace) notFound()
-  const [{ data: clients }, { data: invites }] = await Promise.all([
-    supabase.from('client_profiles').select('id, display_name, archived_at').eq('workspace_id', ws).order('display_name').limit(100),
-    supabase.from('invitations').select('id, email, expires_at').eq('workspace_id', ws).is('consumed_at', null).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50),
+  const { supabase } = await loadCoach(ws)
+  const [queue, clients] = await Promise.all([
+    supabase.rpc('review_queue', { ws, max_rows: 20 }),
+    supabase.rpc('coach_client_list', { ws, include_archived: false, after_name: null, after_id: null, page_size: 50 }),
   ])
+  if (queue.error || clients.error) throw new Error('load_failed')
+  type C = { client_id: string; display_name: string; days_logged_7: number; last_entry: string | null }
+  const quiet = (clients.data as C[]).filter((c) => c.days_logged_7 === 0)
+
   return (
-    <main>
-      <h1>{workspace.name}</h1>
-      <h2>Clients</h2>
-      {clients?.length ? (
-        <ul className="list">{clients.map((c) => <li key={c.id}>{c.display_name}{c.archived_at ? ' (archived)' : ''}</li>)}</ul>
-      ) : <p>No clients yet. Invite your first one below.</p>}
-      <InviteForm workspaceId={ws} />
-      <h2>Open invitations</h2>
-      {invites?.length ? (
+    <>
+      <h1>Today</h1>
+      <h2>Check-ins to review</h2>
+      {!queue.data?.length ? <p className="empty card">You're all caught up.</p> : (
         <ul className="list">
-          {invites.map((i) => (
-            <li key={i.id}>
-              {i.email} <span className="small">expires {new Date(i.expires_at).toLocaleDateString('en-GB')}</span>
-              <form action={revokeInvitation.bind(null, ws, i.id)}><button className="link" type="submit">Revoke</button></form>
+          {(queue.data as { checkin_id: string; display_name: string; week_start: string }[]).map((q) => (
+            <li key={q.checkin_id}>
+              <span><strong>{q.display_name}</strong> <span className="small muted">week of {label(q.week_start)}</span></span>
+              <Link className="btn small" href={`/coach/${ws}/review/${q.checkin_id}`}>Review</Link>
             </li>
           ))}
         </ul>
-      ) : <p>None.</p>}
-      <SignOut />
-    </main>
+      )}
+      <h2>Not logged this week</h2>
+      {!clients.data?.length ? (
+        <p className="empty card">No clients yet. <Link href={`/coach/${ws}/invite`}>Invite your first client</Link>.</p>
+      ) : !quiet.length ? <p className="empty card">Everyone has logged something in the last 7 days.</p> : (
+        <ul className="list">
+          {quiet.map((c) => (
+            <li key={c.client_id}>
+              <Link href={`/coach/${ws}/clients/${c.client_id}`}>{c.display_name}</Link>
+              <span className="small muted">{c.last_entry ? `last entry ${label(c.last_entry)}` : 'no entries yet'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

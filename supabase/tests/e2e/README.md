@@ -1,0 +1,18 @@
+# Local browser run-through (TEST ONLY)
+
+Drives the real app in headless Chromium against the disposable local Postgres, with a local
+PostgREST and a small stand-in for the Supabase gateway (`stub-auth.mjs`). Nothing here talks to
+Supabase, staging or any real account. Every person and value is invented.
+
+1. Start local Postgres (port 54329, socket `/tmp/pg`) as for `npm run db:test`.
+2. Make a throwaway secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))" > /tmp/e2e-secret`
+3. Run PostgREST 12 with `db-uri = "postgres://authenticator@/cm_e2e?host=/tmp/pg&port=54329"`,
+   `jwt-secret` = that secret, `server-port = 54330`.
+4. `E2E_JWT_SECRET=$(cat /tmp/e2e-secret) node supabase/tests/e2e/stub-auth.mjs`
+5. Build and start the app with `APP_ENV=local`, `APP_ORIGIN=http://localhost:3000`,
+   `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and any 20+ character publishable key placeholder.
+6. `bash supabase/tests/e2e/reset.sh` (rebuilds `cm_e2e`, seeds people, writes `/tmp/e2e-sessions.json`).
+7. `node supabase/tests/e2e/run.mjs` (needs `playwright` and `pg` resolvable).
+
+What this does not prove: real Supabase sign-in emails, MFA enrolment and the sign-up hook. Those
+are checked by hand on staging with `docs/staging-script-p05.md`.

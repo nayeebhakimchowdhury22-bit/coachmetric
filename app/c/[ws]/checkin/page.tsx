@@ -1,0 +1,69 @@
+import { loadMyClient } from '@/lib/app/context'
+import { addDays, weekStart } from '@/lib/domain/dates'
+import { acknowledgeFeedback } from '@/app/actions/client'
+import { CheckinForm } from './CheckinForm'
+
+export const dynamic = 'force-dynamic'
+
+const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+export default async function ClientCheckin({ params }: { params: Promise<{ ws: string }> }) {
+  const { ws } = await params
+  const { supabase, today, client } = await loadMyClient(ws)
+  const lastWeek = addDays(weekStart(today), -7)
+
+  const { data: q } = await supabase.from('questionnaires').select('id').order('version', { ascending: false }).limit(1).single()
+  const [questions, options, history] = await Promise.all([
+    supabase.from('questionnaire_questions').select('key, prompt, position').eq('questionnaire_id', q!.id).order('position'),
+    supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position'),
+    supabase.from('weekly_checkins')
+      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
+      .eq('client_id', client.id).order('week_start', { ascending: false }).limit(8),
+  ])
+  if (questions.error || history.error) throw new Error('load_failed')
+
+  const opt = (qid: string, qk: string, ok: string) => options.data?.find((o) => o.questionnaire_id === qid && o.question_key === qk && o.key === ok)?.label ?? ok
+  const prompt = (k: string) => questions.data?.find((x) => x.key === k)?.prompt ?? k
+  const submitted = history.data?.some((h) => h.week_start === lastWeek)
+  const form = (questions.data ?? []).map((x) => ({
+    key: x.key, prompt: x.prompt,
+    options: (options.data ?? []).filter((o) => o.questionnaire_id === q!.id && o.question_key === x.key).map((o) => ({ key: o.key, label: o.label })),
+  }))
+
+  return (
+    <>
+      <h1>Weekly check-in</h1>
+      {client.archived_at ? <p className="card notice">Check-ins are paused for your account.</p>
+        : submitted ? <p className="card notice">Last week's check-in is done. The next one opens on Monday.</p>
+        : <CheckinForm ws={ws} week={lastWeek} weekLabel={label(lastWeek)} questions={form} />}
+
+      <h2>Past check-ins</h2>
+      {!history.data?.length ? <p className="empty">Your check-ins and your coach's feedback will appear here.</p> : null}
+      {history.data?.map((h) => {
+        const review = Array.isArray(h.checkin_reviews) ? h.checkin_reviews[0] : h.checkin_reviews
+        return (
+          <div className="card" key={h.id}>
+            <div className="spread">
+              <strong>Week of {label(h.week_start)}</strong>
+              {review ? <span className="pill">Feedback</span> : <span className="pill grey">Waiting for coach</span>}
+            </div>
+            {review ? (
+              <>
+                <ul>{[...(review.checkin_review_items ?? [])].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
+                {!review.acknowledged_at ? (
+                  <form action={acknowledgeFeedback.bind(null, ws, h.id)}><button className="btn small" type="submit">Got it</button></form>
+                ) : null}
+              </>
+            ) : null}
+            <details>
+              <summary>Your answers</summary>
+              <table><tbody>
+                {h.checkin_answers.map((a) => <tr key={a.question_key}><th scope="row">{prompt(a.question_key)}</th><td>{opt(h.questionnaire_id, a.question_key, a.option_key)}</td></tr>)}
+              </tbody></table>
+            </details>
+          </div>
+        )
+      })}
+    </>
+  )
+}
