@@ -1,18 +1,40 @@
-// Navigation tabs. Plain data, so server layouts can build them.
-export type Tab = { href: string; label: string; exact?: boolean }
+// Navigation. Plain data, so server layouts can build it.
+// `mobile` items also appear in the phone's bottom bar (five at most); the rest show in the desktop sidebar only.
+import type { IconName } from './Icon'
 
-export const clientTabs = (ws: string): Tab[] => [
-  { href: `/c/${ws}`, label: 'Today', exact: true },
-  { href: `/c/${ws}/train`, label: 'Train' },
-  { href: `/c/${ws}/checkin`, label: 'Check-in' },
-  { href: `/c/${ws}/progress`, label: 'Progress' },
-  { href: `/c/${ws}/settings`, label: 'Settings' },
+export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string }
+export type NavSection = { title: string; tabs: Tab[] }
+
+export const clientTabs = (ws: string): NavSection[] => [
+  {
+    title: 'My coaching',
+    tabs: [
+      { href: `/c/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true },
+      { href: `/c/${ws}/train`, label: 'Train', icon: 'dumbbell', mobile: true },
+      { href: `/c/${ws}/checkin`, label: 'Check-in', icon: 'check', mobile: true },
+      { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
+    ],
+  },
+  { title: 'Account', tabs: [{ href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }] },
 ]
 
-export const coachTabs = (ws: string): Tab[] => [
-  { href: `/coach/${ws}`, label: 'Today', exact: true },
-  { href: `/coach/${ws}/clients`, label: 'Clients' },
-  { href: `/coach/${ws}/programmes`, label: 'Programmes' },
-  { href: `/coach/${ws}/invite`, label: 'Invite' },
-  { href: `/coach/${ws}/billing`, label: 'Billing' },
+export const coachTabs = (ws: string, badges: { reviews?: number; requests?: number; imports?: boolean } = {}): NavSection[] => [
+  {
+    title: 'Workspace',
+    tabs: [
+      { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true, badge: badges.reviews },
+      { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true },
+      { href: `/coach/${ws}/requests`, label: 'Data requests', icon: 'shield', badge: badges.requests },
+    ],
+  },
+  {
+    title: 'Coaching',
+    tabs: [
+      { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', mobile: true },
+      { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'mail', mobile: true },
+      // Shown only while the import switch is on: a switched-off feature is not advertised.
+      ...(badges.imports ? [{ href: `/coach/${ws}/import`, label: 'Import a list', icon: 'upload' as const }] : []),
+    ],
+  },
+  { title: 'Manage', tabs: [{ href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card', mobile: true }] },
 ]
