@@ -9,6 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ ws: str
   if (!z.uuid().safeParse(ws).success || !z.uuid().safeParse(id).success) return new NextResponse(null, { status: 404 })
   const supabase = await userClient()
   const { data, error } = await supabase.rpc('export_client_data', { client: id })
+  if (error?.message?.includes('rate_limited')) return new NextResponse('Too many downloads. Please try again in an hour.', { status: 429, headers: { 'cache-control': 'no-store' } })
   if (error || !data) return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } })
   return exportResponse(data, 'client-data')
 }
