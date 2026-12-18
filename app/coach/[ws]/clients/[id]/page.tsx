@@ -4,6 +4,7 @@ import { loadCoach, uuid } from '@/lib/app/context'
 import { loadProgress } from '@/lib/app/progress'
 import { ProgressTables } from '@/components/Progress'
 import { AssignForm, ArchiveButton, TargetForm } from './ClientControls'
+import { EraseClient } from '@/components/PrivacyRequests'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,6 +79,12 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
       <section className="card noprint">
         <h2 style={{ marginTop: 0 }}>Account</h2>
         <ArchiveButton ws={ws} clientId={id} archived={!!client.archived_at} />
+      </section>
+      <section className="card noprint">
+        <h2 style={{ marginTop: 0 }}>Their data</h2>
+        <p><a className="btn small secondary" href={`/coach/${ws}/clients/${id}/export`} download>Download their data</a></p>
+        {client.archived_at ? <EraseClient ws={ws} clientId={id} name={client.display_name} />
+          : <p className="small muted">To erase a client's data, archive them first.</p>}
       </section>
     </>
   )

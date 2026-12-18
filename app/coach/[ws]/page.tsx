@@ -9,10 +9,11 @@ const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-G
 export default async function CoachToday({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
   const { supabase } = await loadCoach(ws)
-  const [queue, clients, reminders] = await Promise.all([
+  const [queue, clients, reminders, requests] = await Promise.all([
     supabase.rpc('review_queue', { ws, max_rows: 20 }),
     supabase.rpc('coach_client_list', { ws, include_archived: false, after_name: null, after_id: null, page_size: 50 }),
     supabase.rpc('my_email_reminders'),
+    supabase.from('rights_requests').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).in('status', ['open', 'in_progress']),
   ])
   if (queue.error || clients.error) throw new Error('load_failed')
   type C = { client_id: string; display_name: string; days_logged_7: number; last_entry: string | null }
@@ -21,6 +22,9 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
   return (
     <>
       <h1>Today</h1>
+      {requests.count ? (
+        <p className="card notice"><strong>{requests.count === 1 ? '1 data request' : `${requests.count} data requests`}</strong> from clients need a reply within one month. <Link href={`/coach/${ws}/requests`}>See requests</Link></p>
+      ) : null}
       <h2>Check-ins to review</h2>
       {!queue.data?.length ? <p className="empty card">You're all caught up.</p> : (
         <ul className="list">
