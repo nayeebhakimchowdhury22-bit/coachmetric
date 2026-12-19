@@ -39,7 +39,7 @@ export function NotificationBell({ ws, unread, href }: { ws: string; unread: num
   })
   return (
     <>
-      <button type="button" className="iconbtn" popoverTarget="cm-notes" aria-expanded="false" aria-label={n ? `Notifications, ${n} new` : 'Notifications'}>
+      <button type="button" className="iconbtn" popoverTarget="cm-notes" aria-expanded="false" aria-label={n ? `Notifications, ${count(n)} new` : 'Notifications'}>
         <Icon name="bell" size={18} />{n ? <span className="badge" aria-hidden="true">{count(n)}</span> : null}
       </button>
       <div id="cm-notes" popover="auto" className="pop notepop sheet" aria-label="Notifications">

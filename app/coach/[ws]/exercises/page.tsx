@@ -33,7 +33,7 @@ export default async function Exercises({ params }: { params: Promise<{ ws: stri
 
   return (
     <>
-      <PageHeader title="Exercises" sub="Built-in exercises are shared and stay as they are. Editing one makes your own copy."
+      <PageHeader title="Exercises" sub="Editing a built-in exercise makes your own copy."
         actions={<Link className="btn" href={`/coach/${ws}/exercises/new`}>New exercise</Link>} />
       <ExerciseLibrary ws={ws} rows={rows} />
     </>

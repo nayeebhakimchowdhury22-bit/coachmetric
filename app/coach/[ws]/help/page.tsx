@@ -11,8 +11,8 @@ export default async function Help({ params }: { params: Promise<{ ws: string }>
   await loadCoach(ws)
   return (
     <>
-      <PageHeader title="Help" sub="Short guides you can replay whenever you need them." />
-      {coachGuides(ws).map((g) => <Guide key={g.id} {...g} />)}
+      <PageHeader title="Help" />
+      <div className="guidelist">{coachGuides(ws).map((g) => <Guide key={g.id} {...g} />)}</div>
     </>
   )
 }

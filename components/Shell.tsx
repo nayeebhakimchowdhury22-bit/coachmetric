@@ -172,7 +172,7 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
         </nav>
         <div className="me">
           {wide ? (
-            <button type="button" className="mebtn" popoverTarget="cm-account" aria-expanded="false" aria-label={`Account menu, ${person}`} data-tip={mini ? person : undefined}>
+            <button type="button" className="mebtn" popoverTarget="cm-account" aria-expanded="false" aria-haspopup="menu" aria-label={mini ? `${person}, account menu` : undefined} data-tip={mini ? person : undefined}>
               <span className="avatar sm" aria-hidden="true">{initials}</span>
               <span className="metext"><strong>{person}</strong><span title={role}>{title}</span></span>
               <Icon name="chevronDown" size={14} />
@@ -191,7 +191,7 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
         <header className="topbar">
           <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={24} /></Link>
           <span className="tb-title">{title}</span>
-          <button type="button" className="tsearch" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K" aria-label="Search clients, pages and actions">
+          <button type="button" className="tsearch" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">
             <Icon name="search" size={15} /> <span>Search clients, pages and actions</span> <kbd aria-hidden="true">Ctrl K</kbd>
           </button>
           <div className="tb-acts">

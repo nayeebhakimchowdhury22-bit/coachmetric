@@ -30,7 +30,7 @@ export default async function Invite({ params, searchParams }: { params: Promise
   const settled = new Set((recent.data ?? []).filter((i) => status(i) === 'Open' || status(i) === 'Joined').map((i) => i.email))
   return (
     <>
-      <PageHeader title="Invite clients" sub="Send a one-time joining link by email. Adults only; each link works once and expires in 7 days." />
+      <PageHeader title="Invite clients" sub="Adults only. Each link works once and expires after 7 days." />
       <div className="twopane">
       <div>
       <InviteForm key={again.success ? again.data : ''} workspaceId={ws} defaultEmail={again.success ? again.data : ''} />

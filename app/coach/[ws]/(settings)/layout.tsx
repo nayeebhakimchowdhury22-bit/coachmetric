@@ -15,7 +15,7 @@ export default async function SettingsLayout({ children, params }: { children: R
   ])
   return (
     <>
-      <PageHeader title="Settings" sub="Your profile and brand, workspace defaults, billing and your clients' data requests." />
+      <PageHeader title="Settings" />
       <SettingsNav ws={ws} requests={requests.count ?? 0} imports={imports.data === true} />
       {children}
     </>
