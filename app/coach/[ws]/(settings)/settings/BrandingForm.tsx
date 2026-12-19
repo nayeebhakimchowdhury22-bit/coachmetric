@@ -12,8 +12,8 @@ const PRESETS = ['#047857', '#1e3a8a', '#7c3aed', '#be123c', '#c2410c', '#0f766e
 
 // Branding saves itself a moment after each change. Changes made while a save is running are kept
 // and sent next; a failed save keeps them too, so Retry sends everything that hasn't been saved.
-export function BrandingForm({ ws, initial, revision, business, replyAddress }: {
-  ws: string; initial: Brand; revision: number; business: string; replyAddress: string | null
+export function BrandingForm({ ws, initial, revision, business, replyAddress, logo = null }: {
+  ws: string; initial: Brand; revision: number; business: string; replyAddress: string | null; logo?: string | null
 }) {
   const router = useRouter()
   const [v, setV] = useState(initial)
@@ -67,7 +67,7 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress }: 
   const brandOk = normHex(brandText) !== null
   const darkOk = v.dark_accent === null || normHex(darkText) !== null
   const checks: Check[] = [...theme.light.checks, ...theme.dark.checks]
-  const model = inviteModel({ business, theme: v.invite_theme, brand: v.brand_color, replyTo: v.invite_reply_to })
+  const model = inviteModel({ business, theme: v.invite_theme, brand: v.brand_color, replyTo: v.invite_reply_to, logo })
 
   return (
     <div className="brandform">
@@ -139,8 +139,8 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress }: 
 
       <h3>Client app preview</h3>
       <div className="pvgrid">
-        <BrandPreview mode="light" theme={theme} business={business} />
-        <BrandPreview mode="dark" theme={theme} business={business} />
+        <BrandPreview mode="light" theme={theme} business={business} logo={logo} />
+        <BrandPreview mode="dark" theme={theme} business={business} logo={logo} />
       </div>
 
       <h3>Invitation email</h3>
@@ -161,13 +161,13 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress }: 
 }
 
 // Each preview gets its mode's own colours: light-dark() in the page tokens follows the coach's theme, not the figure.
-function BrandPreview({ mode, theme, business }: { mode: 'light' | 'dark'; theme: BrandTheme; business: string }) {
+function BrandPreview({ mode, theme, business, logo }: { mode: 'light' | 'dark'; theme: BrandTheme; business: string; logo: string | null }) {
   const c = theme[mode]
   const style = { ...theme.css, '--em': c.link, '--onem': c.onLink, '--btn': c.button, '--onbtn': c.onButton } as React.CSSProperties
   return (
     <figure className={`bpv ${mode === 'dark' ? 'dk' : 'lt'}`} style={style} aria-label={`${mode === 'light' ? 'Light' : 'Dark'} mode preview`}>
       <div className="bpv-side" aria-hidden="true">
-        <div className="bpv-ws"><span className="bpv-mark">{business.slice(0, 1).toUpperCase()}</span><strong>{business}</strong></div>
+        <div className="bpv-ws">{logo ? <img className="bpv-logo" src={logo} alt="" /> : <span className="bpv-mark">{business.slice(0, 1).toUpperCase()}</span>}<strong>{business}</strong></div>
         <span className="bpv-nav on">Today</span><span className="bpv-nav">Train</span><span className="bpv-nav">Check-in</span>
       </div>
       <div className="bpv-main" aria-hidden="true">
@@ -187,7 +187,9 @@ function InvitePreview({ model, replyAddress }: { model: ReturnType<typeof invit
         <dt>Reply-to</dt><dd>{replyAddress ?? 'None (replies are not delivered)'}</dd>
       </dl>
       <div className="mailbody">
-        {model.header ? <div className="mailband" style={{ background: model.header.bg, color: model.header.ink }}>{model.name}</div> : null}
+        {model.header && model.logo
+          ? <div className="mailband logo" style={{ borderBottomColor: model.header.bg }}><img src={model.logo} alt={model.name} /></div>
+          : model.header ? <div className="mailband" style={{ background: model.header.bg, color: model.header.ink }}>{model.name}</div> : null}
         <div className="mailtext">
           <p>{model.intro}</p>
           <p><span className="mailbtn" style={{ background: model.button.bg, color: model.button.ink }}>{model.button.label}</span></p>

@@ -12,6 +12,8 @@ const security = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Logo uploads (up to 2 MB) go through a server action.
+  experimental: { serverActions: { bodySizeLimit: '3mb' } },
   async headers() {
     return [{ source: '/:path*', headers: security }]
   },

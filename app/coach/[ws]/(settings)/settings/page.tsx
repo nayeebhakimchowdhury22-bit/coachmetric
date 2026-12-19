@@ -2,6 +2,8 @@ import { loadCoach } from '@/lib/app/context'
 import { currentUserId } from '@/lib/supabase/server'
 import { ProfileForm } from './ProfileForm'
 import { BrandingForm } from './BrandingForm'
+import { LogoForm } from './LogoForm'
+import { brandAssetPath } from '@/lib/app/logo-check'
 import { PreferencesForm } from './PreferencesForm'
 import { EmailReminders } from '@/components/EmailReminders'
 
@@ -44,9 +46,17 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
         </section>
       </div>
 
+      <section className="card span2" aria-labelledby="s-logo">
+        <h2 id="s-logo" className="sechead">Logo and app icon</h2>
+        <LogoForm ws={ws}
+          logo={workspace.logo_version ? brandAssetPath(ws, workspace.logo_version, 'logo') : null}
+          icon={workspace.logo_version ? brandAssetPath(ws, workspace.logo_version, '192') : null} />
+      </section>
+
       <section className="card span2" aria-labelledby="s-brand">
         <h2 id="s-brand" className="sechead">Branding</h2>
         <BrandingForm ws={ws} revision={row.data.brand_revision}
+          logo={workspace.logo_version ? brandAssetPath(ws, workspace.logo_version, 'logo') : null}
           business={workspace.business_name?.trim() || workspace.name}
           replyAddress={user.data.user?.email ?? null}
           initial={{

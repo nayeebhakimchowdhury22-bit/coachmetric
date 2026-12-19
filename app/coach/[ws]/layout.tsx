@@ -5,6 +5,7 @@ import { loadCoach } from '@/lib/app/context'
 import { currentUserId } from '@/lib/supabase/server'
 import { brandStyle, businessIdentity } from '@/lib/app/brand'
 import { unreadAlerts } from '@/lib/app/alert-data'
+import { shellLogo } from '@/lib/app/logo-check'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,7 @@ export default async function CoachLayout({ children, params }: { children: Reac
   const sections = coachTabs(ws, { reviews: queue.data?.length ?? 0, skips: skips.count ?? 0, requests: requests.count ?? 0, alerts })
   return (
     <Shell wide ws={ws} theme={theme} workspaces={workspaces} newItems={newItems} title={businessIdentity(workspace)} brand={workspace.brand_on_dashboard ? brandStyle(workspace) : undefined}
+      logo={workspace.brand_on_dashboard ? shellLogo(ws, workspace) : undefined}
       role="Coach, owner" person={me.data?.display_name ?? 'Coach'} sections={sections} alerts={{ href: `/coach/${ws}/alerts`, unread: alerts }}>
       {children}
     </Shell>

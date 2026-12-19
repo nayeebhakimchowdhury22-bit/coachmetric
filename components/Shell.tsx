@@ -12,6 +12,7 @@ import { ShortcutsDialog, type Shortcut } from './shell/ShortcutsDialog'
 import { Toaster } from './shell/Toaster'
 import { closePopovers, useAnchored } from './shell/popover'
 import type { PaletteItem } from './shell/CommandPalette'
+import type { ShellLogo } from '@/lib/app/logo-check'
 
 // Loaded the first time someone opens it, so pages don't carry it up front.
 const CommandPalette = dynamic(() => import('./shell/CommandPalette'), { ssr: false })
@@ -37,7 +38,9 @@ export type NewItem = { label: string; href: string; icon: IconName }
 // Tablet and desktop: a sidebar (full, or compact icons with tooltips) and, for coaches, a top bar with
 // search, "New", notifications and the account menu. Phone: a top bar and a bottom tab bar; coaches get a
 // "More" sheet for the rest. One <nav>, restyled by width, so links never appear twice.
-export function Shell({ title, role, person, sections, footer, brand, alerts, wide, ws, theme = 'system', workspaces = [], newItems = [], children }: {
+export function Shell({ title, role, person, sections, footer, brand, logo, alerts, wide, ws, theme = 'system', workspaces = [], newItems = [], children }: {
+  // The coach's own logo (CM19). Clients see it in place of the CoachMetric mark.
+  logo?: ShellLogo
   alerts?: { href: string; unread: number }
   brand?: Record<string, string>
   // Coach portal: full-width pages, top bar, command palette and shortcuts.
@@ -132,7 +135,11 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
       <a className="skiplink" href="#main">Skip to content</a>
       <aside className="side" aria-label="Sidebar">
         <div className="sidehead">
-          <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={26} /> <span>CoachMetric</span></Link>
+          {logo && !wide ? (
+            <Link className="brand cobrand" href="/home" aria-label={`${title} home`}><img src={logo.src} alt="" width={logo.width} height={logo.height} /></Link>
+          ) : (
+            <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={26} /> <span>CoachMetric</span></Link>
+          )}
           {wide ? (
             <button type="button" className="iconbtn sidetoggle" onClick={toggleMini} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'} aria-keyshortcuts="[" data-tip={mini ? 'Expand  [' : undefined}>
               <Icon name="panel" size={18} />
@@ -190,6 +197,7 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
       {wide ? (
         <header className="topbar">
           <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={24} /></Link>
+          {logo ? <img className="tb-logo" src={logo.src} alt="" width={logo.width} height={logo.height} /> : null}
           <span className="tb-title">{title}</span>
           <button type="button" className="tsearch" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">
             <Icon name="search" size={15} /> <span>Search clients, pages and actions</span> <kbd aria-hidden="true">Ctrl K</kbd>
@@ -211,7 +219,11 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
         </header>
       ) : (
         <header className="mtop">
-          <Link className="brand" href="/home"><Logo size={26} /> <span>CoachMetric</span></Link>
+          {logo ? (
+            <Link className="brand cobrand" href="/home" aria-label={`${title} home`}><img src={logo.src} alt="" width={logo.width} height={logo.height} /></Link>
+          ) : (
+            <Link className="brand" href="/home"><Logo size={26} /> <span>CoachMetric</span></Link>
+          )}
           <span className="ws">{title}</span>
           {alerts ? (
             <Link className="bell" href={alerts.href} aria-label={alerts.unread ? `Alerts, ${alerts.unread} new` : 'Alerts'} aria-current={path === alerts.href ? 'page' : undefined}>
