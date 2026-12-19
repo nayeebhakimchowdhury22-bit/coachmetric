@@ -5,7 +5,7 @@ import { logWorkout } from '@/app/actions/client'
 
 export type Session = {
   id: string; name: string
-  exercises: { exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null }[]
+  exercises: { exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null; cues?: string | null; video?: string | null }[]
 }
 type SetRow = { exercise_id: string; set_number: number; kg: string; reps: string; warmup?: boolean }
 
@@ -76,6 +76,8 @@ export function WorkoutLogger({ ws, today, sessions, suggested }: { ws: string; 
       {session.exercises.map((x) => (
         <div key={x.exercise_id} style={{ marginTop: 16 }}>
           <strong>{x.name}</strong> <span className="small muted">{x.sets} × {x.rep_low === x.rep_high ? x.rep_low : `${x.rep_low}–${x.rep_high}`} reps</span>
+          {x.cues ? <p className="small" style={{ margin: '2px 0 0', whiteSpace: 'pre-line' }}>{x.cues}</p> : null}
+          {x.video ? <p className="small" style={{ margin: '2px 0 0' }}><a href={x.video} target="_blank" rel="noopener noreferrer">Watch how it's done</a></p> : null}
           <div className="sets small muted" aria-hidden="true"><span>Set</span><span>kg</span><span>Reps</span><span>Warm-up</span></div>
           {rows.map((r, i) => r.exercise_id !== x.exercise_id ? null : (
             <div className="sets" key={i}>
