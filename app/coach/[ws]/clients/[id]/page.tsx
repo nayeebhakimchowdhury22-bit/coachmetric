@@ -7,6 +7,10 @@ import { formatMetric } from '@/lib/domain/units'
 import { ProgressTables } from '@/components/Progress'
 import { AssignForm, ArchiveButton, TargetForm, PhaseForm, EndPhaseButton } from './ClientControls'
 import { WeightTrend } from '@/components/WeightTrend'
+import { HabitWeek } from '@/components/HabitWeek'
+import { loadHabits, lockedText } from '@/lib/app/habit-data'
+import { TIERS, ruleText } from '@/lib/app/habits'
+import { AssignHabit, AssignmentButtons } from './HabitControls'
 import { EraseClient } from '@/components/PrivacyRequests'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +24,7 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
   const { data: client } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', id).maybeSingle()
   if (!client) notFound()
 
-  const [progress, targets, assignments, versions, checkins, settings, actions, intake, phases, weights] = await Promise.all([
+  const [progress, targets, assignments, versions, checkins, settings, actions, intake, phases, weights, habitCards, habitLib] = await Promise.all([
     loadProgress(supabase, id, today, 6),
     supabase.from('client_targets').select('metric_key, target, starts_on').eq('client_id', id).is('ends_on', null),
     supabase.from('programme_assignments').select('id, starts_on, ends_on, programme_versions(version, programmes(name))').eq('client_id', id).order('starts_on', { ascending: false }).limit(5),
@@ -31,6 +35,8 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
     supabase.from('intake_submissions').select('questionnaire_id, submitted_at, intake_answers(question_key, option_key, option_keys, num_value)').eq('client_id', id).maybeSingle(),
     supabase.from('client_phases').select('id, name, goal, starts_on, ends_on, planned_rate_pct, baseline_kg').eq('client_id', id).order('starts_on', { ascending: false }).limit(10),
     supabase.from('metric_observations').select('local_date, value').eq('client_id', id).eq('metric_key', 'weight').order('local_date').limit(800),
+    loadHabits(supabase, id, today),
+    supabase.from('habits').select('id, name, tier').eq('workspace_id', ws).is('archived_at', null).order('name').limit(300),
   ])
   const [iq, io] = intake.data ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', intake.data.questionnaire_id),
@@ -61,6 +67,26 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
             phase={openPhase ? { name: openPhase.name, starts_on: openPhase.starts_on, ends_on: openPhase.ends_on } : null} />
         </section>
       ) : null}
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Habits</h2>
+        {!habitCards.some((h) => h.tier === 'foundation') ? <p className="card notice small">Assign a Foundation habit first. Growth and Mastery habits stay locked until every Foundation habit reaches 75% over the last 30 days.</p> : null}
+        {!habitCards.length ? <p className="empty">No habits assigned.</p> : (
+          <div className="habitlist">{habitCards.map((h) => (
+            <div key={h.id} className="habitrow">
+              <div className="spread">
+                <span><strong>{h.name}</strong> <span className="pill grey">{TIERS.find((t) => t.k === h.tier)?.label}</span>{h.paused ? <> <span className="pill grey">Paused</span></> : null}{h.locked ? <> <span className="pill warn">Locked</span></> : null}</span>
+                {!client.archived_at ? <AssignmentButtons ws={ws} clientId={id} id={h.id} paused={h.paused} /> : null}
+              </div>
+              <span className="small muted">{ruleText(h.rule)} · from {label(h.starts_on)}{h.ends_on ? ` to ${label(h.ends_on)}` : ''}</span>
+              <HabitWeek markers={h.week.markers} rule={h.rule} done={h.week.done} due={h.week.due} />
+              <span className="small">Last 30 days: {h.opportunities ? <><strong>{h.successes}/{h.opportunities}</strong> ({Math.floor((100 * h.successes) / h.opportunities)}%){h.met ? ' · reaches 75%' : ' · below 75%'}</> : 'not enough history yet'}</span>
+              {h.locked ? <span className="small muted">{lockedText(habitCards, today, true)}</span> : null}
+            </div>
+          ))}</div>
+        )}
+        {!client.archived_at ? <><h3>Assign a habit</h3><AssignHabit ws={ws} clientId={id} today={today} habits={(habitLib.data ?? []).map((h) => ({ id: h.id, label: `${h.name} (${TIERS.find((t) => t.k === h.tier)?.label})` }))} /></> : null}
+      </section>
 
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Check-ins</h2>
