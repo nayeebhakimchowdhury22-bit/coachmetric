@@ -44,7 +44,8 @@ export async function saveMetric(ws: string, metric: string, date: string, input
     }
     return res
   }
-  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  // No page-wide refresh here: the form already shows the saved value, and re-rendering the whole of Today
+  // on every tap made the daily check-in feel slow. The form asks for a quiet refresh once the taps stop.
   const row = (data as { outcome: 'saved' | 'unchanged' | 'cleared'; version: number | null }[])[0]
   return { ok: true, outcome: row.outcome, version: row.version }
 }
