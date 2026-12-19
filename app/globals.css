@@ -717,3 +717,10 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .weekplan li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .weekplan li:last-child { border-bottom: 0; }
 .calmove { color: var(--em); font-weight: 600; }
+
+/* CM21 help guides */
+.guidestep { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+.guidedots { display: flex; gap: 6px; list-style: none; padding: 0; margin: 6px 0; }
+.guidedots li { width: 24px; height: 4px; border-radius: 4px; background: var(--line); }
+.guidedots li.on { background: var(--em); }
+.kbd { font: 600 11px/1 var(--font-sans, Inter), system-ui, sans-serif; color: var(--mut); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; white-space: nowrap; }
