@@ -23,6 +23,12 @@ export function tokenFromHash(hash: string): string | null {
 
 // Database errors are mapped to plain messages. Unknown errors never leak details.
 const known: Record<string, string> = {
+  calendar_range_invalid: 'Choose a period of up to two months.',
+  schedule_no_programme: 'Assign a programme first, then plan its sessions.',
+  schedule_date_invalid: 'The plan can start today or within the next 60 days.',
+  schedule_invalid: 'Check each row: a session from the current programme, a day and a time. Up to 14 a week.',
+  session_not_found: 'That session is no longer planned. Reload the calendar.',
+  move_invalid: 'Choose a day from today onwards, within four weeks of the planned date, and a time.',
   invitation_invalid: 'This invitation link is not valid any more. Ask your coach to send a new one.',
   already_member: "You're already a member of this coaching business.",
   adult_required: 'CoachMetric is for adults only.',
@@ -68,7 +74,7 @@ const known: Record<string, string> = {
   habit_not_found: "That habit isn't available.",
   habit_dates_invalid: 'Start within the last week or the next 60 days, and end on or after the start.',
   habit_already_assigned: 'This client already has that habit for those dates.',
-  habit_locked: 'This habit unlocks when the earlier tiers reach 75% over 30 days.',
+  habit_locked: 'This habit opens when every Foundation habit reaches 75% over the last 30 days.',
   habit_paused: 'Your coach has paused this habit for now.',
   habit_linked: 'This one fills in from what you already log.',
   habit_value_invalid: 'That value is not valid for this habit.',
