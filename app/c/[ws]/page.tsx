@@ -1,3 +1,7 @@
+import { loadHabits, lockedText } from '@/lib/app/habit-data'
+import { HabitWeek } from '@/components/HabitWeek'
+import { HabitControl } from '@/components/HabitControl'
+import { TIERS, ruleText } from '@/lib/app/habits'
 import Link from 'next/link'
 import { loadMyClient, isoDate } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
@@ -20,7 +24,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions, intake] = await Promise.all([
+  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions, intake, habits] = await Promise.all([
     supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
     supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', client.id).eq('local_date', date),
@@ -33,6 +37,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', client.id)
       .or(`completed_at.is.null,completed_at.gte.${addDays(today, -7)}`).order('due_on').limit(10),
     supabase.from('intake_submissions').select('id').eq('client_id', client.id).maybeSingle(),
+    loadHabits(supabase, client.id, today),
   ])
   if (defs.error || settings.error || obs.error) throw new Error('load_failed')
 
@@ -94,6 +99,25 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         <section className="card">
           <div className="spread"><h2 style={{ margin: 0 }}>Actions from your coach</h2><span className="pill">{actions.data.filter((a) => a.completed_at).length} of {actions.data.length} done</span></div>
           <ActionTicks ws={ws} items={actions.data} today={today} readOnly={archived} />
+        </section>
+      ) : null}
+
+      {habits.length ? (
+        <section className="card">
+          <h2 style={{ marginTop: 0 }}>Your habits</h2>
+          <div className="habitlist">{habits.map((h) => (
+            <div key={h.id} className="habitrow">
+              <span><strong>{h.name}</strong> <span className="small muted">{TIERS.find((t) => t.k === h.tier)?.label}</span></span>
+              {h.cue ? <span className="small">{h.cue}</span> : null}
+              <span className="small muted">{ruleText(h.rule)}</span>
+              <HabitWeek markers={h.week.markers} rule={h.rule} done={h.week.done} due={h.week.due} />
+              {h.starts_on > today ? <span className="small muted">Starts {new Date(h.starts_on + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })}.</span>
+                : h.paused ? <span className="small muted">Paused by your coach for now.</span>
+                : h.locked ? <span className="small"><span className="pill warn">Locked</span> {lockedText(habits, today)}</span>
+                : h.linked ? <span className="small muted">Fills in from your {h.linked === 'steps' ? 'steps' : 'sleep'}.</span>
+                : archived ? null : <HabitControl ws={ws} assignment={h.id} date={today} rule={h.rule} value={h.todayValue} name={h.name} />}
+            </div>
+          ))}</div>
         </section>
       ) : null}
 
