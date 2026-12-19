@@ -38,7 +38,7 @@ export type NewItem = { label: string; href: string; icon: IconName }
 // Tablet and desktop: a sidebar (full, or compact icons with tooltips) and, for coaches, a top bar with
 // search, "New", notifications and the account menu. Phone: a top bar and a bottom tab bar; coaches get a
 // "More" sheet for the rest. One <nav>, restyled by width, so links never appear twice.
-export function Shell({ title, role, person, sections, footer, brand, logo, alerts, messages, wide, client, ws, theme = 'system', workspaces = [], newItems = [], children }: {
+export function Shell({ title, role, person, sections, footer, brand, logo, alerts, messages, wide, client, ws, theme = 'system', workspaces = [], newItems = [], newLabel = 'New', children }: {
   // Client portal: the same frame as the coach's, without search, shortcuts or "New". Phone first.
   client?: boolean
   // The coach's own logo (CM19). Clients see it in place of the CoachMetric mark.
@@ -53,6 +53,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
   theme?: Theme
   workspaces?: WorkspaceLink[]
   newItems?: NewItem[]
+  newLabel?: string
   title: string
   role: string
   person: string
@@ -214,8 +215,8 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
             {client ? null : <button type="button" className="iconbtn tb-phone" onClick={openPalette} aria-label="Search"><Icon name="search" size={18} /></button>}
             {newItems.length ? (
               <>
-                <button type="button" className="btn small tb-new" popoverTarget="cm-new" aria-expanded="false"><Icon name="plus" size={15} /> New</button>
-                <div id="cm-new" popover="auto" className="pop" aria-label="Create">
+                <button type="button" className="btn small tb-new" popoverTarget="cm-new" aria-expanded="false"><Icon name="plus" size={15} /> {newLabel}</button>
+                <div id="cm-new" popover="auto" className="pop" aria-label={newLabel === 'New' ? 'Create' : newLabel}>
                   {newItems.map((n) => <Link key={n.href} className="mitem" href={n.href}><Icon name={n.icon} size={16} /> {n.label}</Link>)}
                 </div>
               </>

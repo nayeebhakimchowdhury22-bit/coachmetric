@@ -70,84 +70,97 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   return (
     <div className="ctoday">
       <section className="hero withphoto chero rise">
-        <Photo k="clientToday" className="herophoto" priority sizes="(min-width: 640px) 760px, 100vw" position="50% 45%" />
+        <Photo k="clientToday" className="herophoto" priority sizes="(min-width: 768px) 1200px, 100vw" position="50% 45%" />
         <div>
           <p className="eyebrow">{fmt(date)}</p>
           <h1>{isToday ? `${greeting(new Date(), workspace.time_zone)}, ${first}` : 'Looking back'}</h1>
           <p className="herosub">{days7 >= 5 ? 'Great consistency this week. Keep it going.' : 'Small entries every day add up. Log what you can.'}</p>
+          {isToday && !archived ? (
+            <div className="heroacts">
+              <a className="btn light" href="#daily" data-magnetic>Log today</a>
+              {next ? <Link className="btn ghostlight" href={`/c/${ws}/train?session=${next.id}`} data-magnetic>Start {next.name}</Link> : null}
+            </div>
+          ) : null}
         </div>
         <div className="stats3" aria-label="Your week">
-          <div className="stat"><b>{days7}/7</b><span>Days logged</span><span className="ring" style={{ ['--p' as string]: Math.round((days7 / 7) * 100) }}><i /></span></div>
-          <div className="stat"><b>{trained.count ?? 0}</b><span>Workouts this week</span></div>
-          <div className="stat"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Check-in due'}</span></div>
+          <div className="stat" data-tilt="10"><b>{days7}/7</b><span>Days logged</span><span className="ring" style={{ ['--p' as string]: Math.round((days7 / 7) * 100) }}><i /></span></div>
+          <div className="stat" data-tilt="10"><b>{trained.count ?? 0}</b><span>Workouts this week</span></div>
+          <div className="stat" data-tilt="10"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Check-in due'}</span></div>
         </div>
       </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
 
-      {(!intake.data && !archived) || unread.data?.length || newMsgs || (!lastCheckin.data && !archived) ? (
-        <div className="tasklist" aria-label="To do">
-          {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
-          {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
-          {unread.data?.length ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
-          {!lastCheckin.data && !archived ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
-        </div>
-      ) : null}
-
-      <section className="card dailycard" id="daily" aria-labelledby="daily-h">
-        <div className="dailytop">
-          <div>
-            <h2 id="daily-h">Daily check-in</h2>
-            <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
-          </div>
-        </div>
-        <DayPicker base={`/c/${ws}`} days={daily.strip} selected={date} today={today} />
-        <nav className="spread noprint daynav" aria-label="Choose a day">
-          {date > earliest ? <Link className="link small" href={`/c/${ws}?date=${addDays(date, -1)}#daily`}>← Previous day</Link> : <span />}
-          {date < today ? <Link className="link small" href={date === addDays(today, -1) ? `/c/${ws}#daily` : `/c/${ws}?date=${addDays(date, 1)}#daily`}>Next day →</Link> : null}
-        </nav>
-        <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
-        <div className="dayphotos">
-          <div className="spread"><h3>Progress photos <span className="small muted">optional</span></h3><Link className="link small" href={`/c/${ws}/photos`}>All photos</Link></div>
-          <p className="small muted" style={{ margin: '0 0 8px' }}>Only you and your coach can see them. Same light and spot each time makes changes easier to see.</p>
-          <PhotoPicker key={date} ws={ws} date={date} photos={(dayPhotos.data ?? []) as DayPhoto[]} readOnly={archived} />
-        </div>
-      </section>
-
-      {next && !archived ? (
-        <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession withcover" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-          <span className="nscover" aria-hidden="true"><Photo k="strength" sizes="96px" /></span>
-          <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
-          <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
-          <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
-          <span className="nsgo" aria-hidden="true"><Icon name="chevron" size={18} /></span>
-        </Link>
-      ) : null}
-
-      {actions.data?.length ? (
-        <section className="card">
-          <div className="spread"><h2 style={{ margin: 0 }}>Actions from your coach</h2><span className="pill">{actions.data.filter((a) => a.completed_at).length} of {actions.data.length} done</span></div>
-          <ActionTicks ws={ws} items={actions.data} today={today} readOnly={archived} />
-        </section>
-      ) : null}
-
-      {habits.length ? (
-        <section className="card">
-          <h2 style={{ marginTop: 0 }}>Your habits</h2>
-          <div className="habitlist">{habits.map((h) => (
-            <div key={h.id} className="habitrow">
-              <span><strong>{h.name}</strong> <span className="small muted">{TIERS.find((t) => t.k === h.tier)?.label}</span></span>
-              {h.cue ? <span className="small">{h.cue}</span> : null}
-              <span className="small muted">{ruleText(h.rule)}</span>
-              <HabitWeek markers={h.week.markers} rule={h.rule} done={h.week.done} due={h.week.due} />
-              {h.starts_on > today ? <span className="small muted">Starts {new Date(h.starts_on + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })}.</span>
-                : h.paused ? <span className="small muted">Paused by your coach for now.</span>
-                : h.locked ? <span className="small"><span className="pill warn">Locked</span> {lockedText(habits, today)}</span>
-                : h.linked ? <span className="small muted">Fills in from your {h.linked === 'steps' ? 'steps' : 'sleep'}.</span>
-                : archived ? null : <HabitControl ws={ws} assignment={h.id} date={today} rule={h.rule} value={h.todayValue} name={h.name} />}
+      {/* Desktop: the daily check-in on the left, to-dos and the rest beside it. Phones: one column, to-dos first. */}
+      <div className="cgrid">
+        <div className="cmain">
+          <section className="card dailycard" id="daily" aria-labelledby="daily-h">
+            <div className="dailytop">
+              <div>
+                <h2 id="daily-h">Daily check-in</h2>
+                <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
+              </div>
             </div>
-          ))}</div>
-        </section>
-      ) : null}
+            <DayPicker base={`/c/${ws}`} days={daily.strip} selected={date} today={today} />
+            <nav className="spread noprint daynav" aria-label="Choose a day">
+              {date > earliest ? <Link className="link small" href={`/c/${ws}?date=${addDays(date, -1)}#daily`}>← Previous day</Link> : <span />}
+              {date < today ? <Link className="link small" href={date === addDays(today, -1) ? `/c/${ws}#daily` : `/c/${ws}?date=${addDays(date, 1)}#daily`}>Next day →</Link> : null}
+            </nav>
+            <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
+            <div className="dayphotos">
+              <div className="spread"><h3>Progress photos <span className="small muted">optional</span></h3><Link className="link small" href={`/c/${ws}/photos`}>All photos</Link></div>
+              <p className="small muted" style={{ margin: '0 0 8px' }}>Only you and your coach can see them. Same light and spot each time makes changes easier to see.</p>
+              <PhotoPicker key={date} ws={ws} date={date} photos={(dayPhotos.data ?? []) as DayPhoto[]} readOnly={archived} />
+            </div>
+          </section>
+
+        </div>
+        <div className="cside">
+          {(!intake.data && !archived) || unread.data?.length || newMsgs || (!lastCheckin.data && !archived) ? (
+            <div className="tasklist" aria-label="To do">
+              {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
+              {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
+              {unread.data?.length ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
+              {!lastCheckin.data && !archived ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
+            </div>
+          ) : null}
+
+          {next && !archived ? (
+            <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession withcover" data-tilt="4" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+              <span className="nscover" aria-hidden="true"><Photo k="strength" sizes="96px" /></span>
+              <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
+              <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
+              <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
+              <span className="nsgo" aria-hidden="true"><Icon name="chevron" size={18} /></span>
+            </Link>
+          ) : null}
+
+          {actions.data?.length ? (
+            <section className="card">
+              <div className="spread"><h2 style={{ margin: 0 }}>Actions from your coach</h2><span className="pill">{actions.data.filter((a) => a.completed_at).length} of {actions.data.length} done</span></div>
+              <ActionTicks ws={ws} items={actions.data} today={today} readOnly={archived} />
+            </section>
+          ) : null}
+
+          {habits.length ? (
+            <section className="card">
+              <h2 style={{ marginTop: 0 }}>Your habits</h2>
+              <div className="habitlist">{habits.map((h) => (
+                <div key={h.id} className="habitrow">
+                  <span><strong>{h.name}</strong> <span className="small muted">{TIERS.find((t) => t.k === h.tier)?.label}</span></span>
+                  {h.cue ? <span className="small">{h.cue}</span> : null}
+                  <span className="small muted">{ruleText(h.rule)}</span>
+                  <HabitWeek markers={h.week.markers} rule={h.rule} done={h.week.done} due={h.week.due} />
+                  {h.starts_on > today ? <span className="small muted">Starts {new Date(h.starts_on + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })}.</span>
+                    : h.paused ? <span className="small muted">Paused by your coach for now.</span>
+                    : h.locked ? <span className="small"><span className="pill warn">Locked</span> {lockedText(habits, today)}</span>
+                    : h.linked ? <span className="small muted">Fills in from your {h.linked === 'steps' ? 'steps' : 'sleep'}.</span>
+                    : archived ? null : <HabitControl ws={ws} assignment={h.id} date={today} rule={h.rule} value={h.todayValue} name={h.name} />}
+                </div>
+              ))}</div>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </div>
   )
 }

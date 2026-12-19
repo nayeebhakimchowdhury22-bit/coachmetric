@@ -107,7 +107,9 @@ const d = await page('avery', { width: 1280, height: 860 })
 await go(d, '')
 ok('desktop shows the sidebar with every page', await d.locator('aside.side').isVisible() && await d.locator('aside.side').getByRole('link', { name: 'Board' }).isVisible())
 const w = await d.locator('main').evaluate((m) => m.getBoundingClientRect().width)
-ok('desktop content stays a readable width', w <= 780, `${Math.round(w)} px`)
+// Same full-width frame as the coach portal; Today splits into two columns instead of one narrow strip.
+ok('desktop content uses the full width, like the coach portal', w >= 960, `${Math.round(w)} px`)
+ok('desktop Today has two columns', await d.locator('.cside').evaluate((e) => getComputedStyle(e).display === 'grid'))
 await shot(d, 'c7-today-desktop', false)
 
 ok('no page errors', !errors.length, errors.slice(0, 3).join(' | '))

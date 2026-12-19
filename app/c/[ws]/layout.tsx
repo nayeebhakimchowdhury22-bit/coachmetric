@@ -9,6 +9,7 @@ import { unreadAlerts } from '@/lib/app/alert-data'
 import { myThread } from '@/lib/app/message-data'
 import { brandAssetPath, shellLogo } from '@/lib/app/logo-check'
 import type { Metadata } from 'next'
+import { Effects, BackToTop } from '@/components/Effects'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,8 +41,17 @@ export default async function ClientLayout({ children, params }: { children: Rea
   // a bottom tab bar with "More" on phones, the coach's brand colour and logo throughout.
   return (
     <Shell wide client ws={ws} theme={theme} title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts, thread ? thread.unread : null)} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}
-      messages={thread ? { href: `/c/${ws}/messages`, unread: thread.unread } : undefined}>
+      messages={thread ? { href: `/c/${ws}/messages`, unread: thread.unread } : undefined}
+      newLabel="Log" newItems={[
+        { label: 'Daily check-in', href: `/c/${ws}#daily`, icon: 'activity' },
+        { label: 'Start a workout', href: `/c/${ws}/train`, icon: 'dumbbell' },
+        { label: 'Progress photo', href: `/c/${ws}/photos`, icon: 'camera' },
+        { label: 'Weekly check-in', href: `/c/${ws}/checkin`, icon: 'clipboard' },
+        ...(thread?.enabled ? [{ label: 'Message your coach', href: `/c/${ws}/messages`, icon: 'message' as const }] : []),
+      ]}>
       {children}
+      <BackToTop />
+      <Effects scope="client" />
     </Shell>
   )
 }
