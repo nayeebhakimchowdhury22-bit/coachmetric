@@ -23,6 +23,8 @@ export function tokenFromHash(hash: string): string | null {
 
 // Database errors are mapped to plain messages. Unknown errors never leak details.
 const known: Record<string, string> = {
+  alternatives_invalid: 'Alternatives must be up to two other exercises from your library that are not archived.',
+  exercise_not_in_session: "That exercise isn't in this session. Reload the page to get your coach's latest plan.",
   calendar_range_invalid: 'Choose a period of up to two months.',
   schedule_no_programme: 'Assign a programme first, then plan its sessions.',
   schedule_date_invalid: 'The plan can start today or within the next 60 days.',

@@ -1,10 +1,12 @@
 // CM12 review drill-down. Pure functions over the plan and the logged workouts, so the numbers on
 // the review page can be checked by hand: sessions done out of planned, minutes, and records.
 import { addDays } from '../domain/dates.ts'
+import { rxParts, fromStoredKg, type LoadUnit, type EffortKind } from './plan.ts'
 
-export type PlanExercise = { exercise_id: string; name: string; equipment: string; sets: number; rep_low: number; rep_high: number; kg: number | null }
+export type PlanExercise = { exercise_id: string; name: string; equipment: string; sets: number; rep_low: number; rep_high: number; kg: number | null
+  load_unit?: LoadUnit; effort_kind?: EffortKind | null; effort?: number | null; rest_seconds?: number | null; tempo?: string | null }
 export type PlanSession = { id: string; name: string; position: number; exercises: PlanExercise[] }
-export type LoggedSet = { exercise_id: string; set_number: number; kg: number; reps: number; warmup: boolean }
+export type LoggedSet = { exercise_id: string; set_number: number; kg: number; reps: number; warmup: boolean; substitute_for?: string | null }
 export type Workout = { id: string; session_id: string; local_date: string; started_at: string | null; completed_at: string; sets: LoggedSet[] }
 
 export type SessionCard = { workout: Workout; session: PlanSession | null; minutes: number | null; done_sets: number; records: PR[] }
@@ -67,5 +69,10 @@ export function previousSets(history: Workout[], before: Workout, exerciseId: st
   return w ? { date: w.local_date, sets: w.sets.filter((s) => s.exercise_id === exerciseId).sort((a, b) => a.set_number - b.set_number) } : null
 }
 
-export const setText = (s: LoggedSet) => `${Number(s.kg)} kg × ${s.reps}${s.warmup ? ' (warm-up)' : ''}`
-export const prescribed = (x: PlanExercise) => `${x.sets} × ${x.rep_low === x.rep_high ? x.rep_low : `${x.rep_low}–${x.rep_high}`}${x.kg !== null ? ` at ${Number(x.kg)} kg` : ''}`
+export const setText = (s: LoggedSet, unit: LoadUnit = 'kg') => `${unit === 'lb' ? fromStoredKg(s.kg, 'lb') : Number(s.kg)} ${unit} × ${s.reps}${s.warmup ? ' (warm-up)' : ''}`
+export const prescribed = (x: PlanExercise) => {
+  const unit = x.load_unit ?? 'kg'
+  const extra = rxParts({ sets: x.sets, rep_low: x.rep_low, rep_high: x.rep_high, start_kg: null, load_unit: unit, effort_kind: x.effort_kind ?? null,
+    effort: x.effort ?? null, rest_seconds: x.rest_seconds ?? null, tempo: x.tempo ?? null }).slice(1)
+  return `${x.sets} × ${x.rep_low === x.rep_high ? x.rep_low : `${x.rep_low}–${x.rep_high}`}${x.kg !== null ? ` at ${unit === 'lb' ? `${fromStoredKg(x.kg, 'lb')} lb` : `${Number(x.kg)} kg`}` : ''}${extra.length ? ` · ${extra.join(' · ')}` : ''}`
+}

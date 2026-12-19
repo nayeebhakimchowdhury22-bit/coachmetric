@@ -41,11 +41,11 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     supabase.from('weekly_checkins').select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value)')
       .eq('client_id', c.client_id).lt('week_start', c.week_start).order('week_start', { ascending: false }).limit(1).maybeSingle(),
     // The programme version that covered this week, with its sessions and prescriptions.
-    supabase.from('programme_assignments').select('version_id, programme_versions(version, programmes(name), programme_sessions(id, name, position, session_exercises(position, exercise_id, sets, rep_low, rep_high, start_kg, exercises(name, equipment))))')
+    supabase.from('programme_assignments').select('version_id, programme_versions(version, programmes(name), programme_sessions(id, name, position, session_exercises(position, exercise_id, sets, rep_low, rep_high, start_kg, load_unit, effort_kind, effort, rest_seconds, tempo, exercises(name, equipment))))')
       .eq('client_id', c.client_id).lte('starts_on', addDays(c.week_start, 6)).or(`ends_on.is.null,ends_on.gte.${c.week_start}`)
       .order('starts_on', { ascending: false }).limit(1).maybeSingle(),
     // Workouts up to the end of this week (for records and "last time"), newest first, bounded.
-    supabase.from('workout_logs').select('id, session_id, local_date, started_at, completed_at, set_logs(exercise_id, set_number, kg, reps, warmup)')
+    supabase.from('workout_logs').select('id, session_id, local_date, started_at, completed_at, set_logs(exercise_id, set_number, kg, reps, warmup, substitute_for)')
       .eq('client_id', c.client_id).lte('local_date', addDays(c.week_start, 6)).order('local_date', { ascending: false }).limit(200),
   ])
   const [pq, po] = prior.data && prior.data.questionnaire_id !== c.questionnaire_id ? await Promise.all([
@@ -63,15 +63,24 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     baseline_kg: phaseRow.data.baseline_kg === null ? null : Number(phaseRow.data.baseline_kg) } : null
   const wf = weightOn ? weightFlag(days, c.week_start, phase) : null
   type PV = { version: number; programmes: { name: string }; programme_sessions: { id: string; name: string; position: number;
-    session_exercises: { position: number; exercise_id: string; sets: number; rep_low: number; rep_high: number; start_kg: number | null; exercises: { name: string; equipment: string } }[] }[] }
+    session_exercises: { position: number; exercise_id: string; sets: number; rep_low: number; rep_high: number; start_kg: number | null;
+      load_unit: string; effort_kind: string | null; effort: number | null; rest_seconds: number | null; tempo: string | null; exercises: { name: string; equipment: string } }[] }[] }
   const pv = (assignment.data?.programme_versions ?? null) as unknown as PV | null
   const plan: PlanSession[] = (pv?.programme_sessions ?? []).map((ps) => ({ id: ps.id, name: ps.name, position: ps.position,
     exercises: [...ps.session_exercises].sort((a, b) => a.position - b.position).map((x) => ({ exercise_id: x.exercise_id, name: x.exercises.name,
-      equipment: x.exercises.equipment, sets: x.sets, rep_low: x.rep_low, rep_high: x.rep_high, kg: x.start_kg === null ? null : Number(x.start_kg) })) }))
+      equipment: x.exercises.equipment, sets: x.sets, rep_low: x.rep_low, rep_high: x.rep_high, kg: x.start_kg === null ? null : Number(x.start_kg),
+      load_unit: x.load_unit === 'lb' ? 'lb' as const : 'kg' as const, effort_kind: x.effort_kind === 'rpe' || x.effort_kind === 'rir' ? x.effort_kind : null,
+      effort: x.effort === null ? null : Number(x.effort), rest_seconds: x.rest_seconds, tempo: x.tempo })) }))
   const history: Workout[] = (workouts.data ?? []).map((w) => ({ id: w.id, session_id: w.session_id, local_date: w.local_date, started_at: w.started_at,
     completed_at: w.completed_at, sets: w.set_logs.map((x) => ({ ...x, kg: Number(x.kg) })) }))
   const training = weekTraining(c.week_start, plan, history)
   const exName = new Map(plan.flatMap((p) => p.exercises.map((x) => [x.exercise_id, x.name] as [string, string])))
+  // Names for exercises logged outside the plan (a coach's alternative the client swapped in).
+  const unnamed = [...new Set(history.flatMap((w) => w.sets.map((x) => x.exercise_id)))].filter((x) => !exName.has(x))
+  if (unnamed.length) {
+    const { data: more } = await supabase.from('exercises').select('id, name').in('id', unnamed.slice(0, 200))
+    for (const e of more ?? []) exName.set(e.id, e.name)
+  }
   const imperial = workspace.units === 'imperial'
   const wu = imperial ? 'lb' : 'kg'
   const wv = (kg: number) => (imperial ? kg / KG_PER_LB : kg)
@@ -172,18 +181,19 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
                         <strong>{card.session?.name ?? 'Session from another programme'}</strong>
                         <span className="small muted">{due(card.workout.local_date)} · {card.minutes !== null ? `${card.minutes} min` : 'time not recorded'} · {card.done_sets} working {card.done_sets === 1 ? 'set' : 'sets'}</span>
                       </header>
-                      {card.records.length ? <p style={{ margin: '6px 0 0' }}>{card.records.map((r) => <span key={r.exercise_id + r.reps} className="pill pr" style={{ marginRight: 6 }}>Record: {r.name} {r.kg} kg × {r.reps} (was {r.previous_kg} kg)</span>)}</p> : null}
+                      {card.records.length ? <p style={{ margin: '6px 0 0' }}>{card.records.map((r) => <span key={r.exercise_id + r.reps} className="pill pr" style={{ marginRight: 6 }}>Record: {exName.get(r.exercise_id) ?? r.name} {r.kg} kg × {r.reps} (was {r.previous_kg} kg)</span>)}</p> : null}
                       {[...new Set(card.workout.sets.map((x) => x.exercise_id))].map((exId) => {
-                        const px = card.session?.exercises.find((x) => x.exercise_id === exId)
                         const done = card.workout.sets.filter((x) => x.exercise_id === exId).sort((a, b) => a.set_number - b.set_number)
+                        const insteadOf = done.find((x) => x.substitute_for)?.substitute_for ?? null
+                        const px = card.session?.exercises.find((x) => x.exercise_id === (insteadOf ?? exId))
                         const last = previousSets(history, card.workout, exId)
                         return (
                           <details key={exId}>
-                            <summary>{exName.get(exId) ?? 'Exercise'} <span className="small muted">{done.filter((x) => !x.warmup && x.reps > 0).length === 1 ? '1 set' : `${done.filter((x) => !x.warmup && x.reps > 0).length} sets`}</span></summary>
+                            <summary>{exName.get(exId) ?? 'Exercise'}{insteadOf ? <span className="pill grey" style={{ marginLeft: 6 }}>Instead of {exName.get(insteadOf) ?? 'the planned exercise'}</span> : null} <span className="small muted">{done.filter((x) => !x.warmup && x.reps > 0).length === 1 ? '1 set' : `${done.filter((x) => !x.warmup && x.reps > 0).length} sets`}</span></summary>
                             <div className="cmp">
                               <div><h4>Planned</h4>{px ? prescribed(px) : '–'}</div>
-                              <div><h4>Done</h4><ol>{done.map((x) => <li key={x.set_number}>{x.reps > 0 ? setText(x) : 'Skipped'}</li>)}</ol></div>
-                              <div><h4>Last time</h4>{last ? <><span className="muted">{label(last.date)}</span><ol>{last.sets.map((x) => <li key={x.set_number}>{setText(x)}</li>)}</ol></> : '–'}</div>
+                              <div><h4>Done</h4><ol>{done.map((x) => <li key={x.set_number}>{x.reps > 0 ? setText(x, px?.load_unit) : 'Skipped'}</li>)}</ol></div>
+                              <div><h4>Last time</h4>{last ? <><span className="muted">{label(last.date)}</span><ol>{last.sets.map((x) => <li key={x.set_number}>{setText(x, px?.load_unit)}</li>)}</ol></> : '–'}</div>
                             </div>
                           </details>
                         )

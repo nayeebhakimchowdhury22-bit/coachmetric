@@ -75,7 +75,16 @@ export async function setArchived(ws: string, clientId: string, archived: boolea
 const exerciseSchema = z.object({
   exercise_id: uuid, sets: z.number().int().min(1).max(10), rep_low: z.number().int().min(1).max(100),
   rep_high: z.number().int().min(1).max(100), start_kg: z.number().min(0).max(1000).nullable(),
+  load_unit: z.enum(['kg', 'lb']).default('kg'),
+  effort_kind: z.enum(['rpe', 'rir']).nullable().default(null),
+  effort: z.number().min(0, 'Effort must be from 0 to 10.').max(10, 'Effort must be from 0 to 10.').multipleOf(0.5, 'Effort goes up in halves, such as 7.5.').nullable().default(null),
+  rest_seconds: z.number().int().min(0).max(900).nullable().default(null),
+  tempo: z.string().trim().toUpperCase().regex(/^[0-9X]-[0-9X]-[0-9X]-[0-9X]$/, 'Write tempo as four parts, such as 3-1-X-0.').nullable().default(null),
+  alternatives: z.array(uuid).max(2, 'Choose up to two alternatives.').default([]),
+  note: z.string().trim().max(200, 'Keep each note to 200 characters.').nullable().default(null),
 }).refine((e) => e.rep_low <= e.rep_high, { message: 'Lowest reps must not be above highest reps.' })
+  .refine((e) => (e.effort_kind === null) === (e.effort === null), { message: 'Give an effort number with RPE or reps in reserve, or choose no effort target.' })
+  .refine((e) => !e.alternatives.includes(e.exercise_id) && new Set(e.alternatives).size === e.alternatives.length, { message: 'An alternative must be a different exercise.' })
 const sessionSchema = z.object({ name: z.string().trim().min(1, 'Name every session.').max(40), exercises: z.array(exerciseSchema).min(1, 'Each session needs an exercise.').max(12) })
 
 export async function saveProgramme(ws: string, programmeId: string | null, name: string, sessions: unknown, publish: boolean):
@@ -89,6 +98,17 @@ export async function saveProgramme(ws: string, programmeId: string | null, name
   const { data: v } = await supabase.from('programme_versions').select('programme_id').eq('id', data as string).single()
   revalidatePath(`/coach/${p.data.ws}/programmes`, 'layout')
   return { ok: true, programmeId: v!.programme_id }
+}
+
+// Copies the newest version of a programme into a new draft programme, then opens it.
+export async function duplicateProgramme(ws: string, programmeId: string): Promise<{ ok: true; programmeId: string } | { ok: false; error: string }> {
+  const p = z.object({ ws: uuid, id: uuid }).safeParse({ ws, id: programmeId })
+  if (!p.success) return { ok: false, error: friendlyError(undefined) }
+  const supabase = await userClient()
+  const { data, error } = await supabase.rpc('duplicate_programme', { ws: p.data.ws, programme: p.data.id })
+  if (error) return { ok: false, error: /\bnot_found\b/.test(error.message) ? "That programme isn't available any more." : friendlyError(error.message) }
+  revalidatePath(`/coach/${p.data.ws}/programmes`, 'layout')
+  return { ok: true, programmeId: data as string }
 }
 
 export async function decideSkip(ws: string, requestId: string, approve: boolean): Promise<R> {

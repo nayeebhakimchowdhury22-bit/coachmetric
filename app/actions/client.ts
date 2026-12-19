@@ -84,13 +84,15 @@ const setSchema = z.object({
   kg: z.number().min(0).max(1000),
   reps: z.number().int().min(0).max(200),
   warmup: z.boolean().optional(),
+  // Set when the client swapped the prescribed exercise for one of the coach's alternatives.
+  substitute_for: z.uuid().optional(),
 })
 
 // request_id is created once on the phone and reused for every retry, so a workout
 // sent twice (for example after losing signal) is stored once.
 export async function logWorkout(ws: string, requestId: string, sessionId: string, date: string, sets: unknown, startedAt: string | null = null):
   Promise<{ ok: true; id: string } | { ok: false; error: string; retry?: boolean }> {
-  const p = z.object({ ws: uuid, requestId: uuid, sessionId: uuid, date: isoDate, sets: z.array(setSchema).min(1).max(100), started: z.iso.datetime().nullable() })
+  const p = z.object({ ws: uuid, requestId: uuid, sessionId: uuid, date: isoDate, sets: z.array(setSchema).min(1).max(100).refine((a) => new Set(a.map((x) => `${x.exercise_id}|${x.set_number}`)).size === a.length), started: z.iso.datetime().nullable() })
     .safeParse({ ws, requestId, sessionId, date, sets, started: startedAt })
   if (!p.success) return { ok: false, error: friendlyError('sets_invalid') }
   const supabase = await userClient()

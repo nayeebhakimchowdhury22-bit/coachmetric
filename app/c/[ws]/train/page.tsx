@@ -2,13 +2,15 @@ import { loadMyClient } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
 import { sessionItems, STATUS_TEXT, type Planned } from '@/lib/app/calendar'
 import { WorkoutLogger, type Session } from './WorkoutLogger'
+import { toEditorExercise } from '@/lib/app/plan-rows'
 
 export const dynamic = 'force-dynamic'
 
 const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export default async function ClientTrain({ params }: { params: Promise<{ ws: string }> }) {
+export default async function ClientTrain({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ session?: string }> }) {
   const { ws } = await params
+  const { session: chosen } = await searchParams
   const { supabase, today, client } = await loadMyClient(ws)
 
   const { data: assignment } = await supabase.from('programme_assignments')
@@ -17,8 +19,8 @@ export default async function ClientTrain({ params }: { params: Promise<{ ws: st
     .order('starts_on', { ascending: false }).limit(1).maybeSingle()
 
   const { data: logs, error } = await supabase.from('workout_logs')
-    .select('id, local_date, session_id, version_id, programme_sessions(name), set_logs(exercise_id, set_number, kg, reps)')
-    .eq('client_id', client.id).order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(10)
+    .select('id, local_date, session_id, version_id, programme_sessions(name), set_logs(exercise_id, set_number, kg, reps, warmup, substitute_for)')
+    .eq('client_id', client.id).order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(30)
   if (error) throw new Error('load_failed')
   const mon = weekStart(today)
   const [{ data: exercises }, planned, weekLogs] = await Promise.all([
@@ -34,7 +36,7 @@ export default async function ClientTrain({ params }: { params: Promise<{ ws: st
   let suggested = ''
   if (assignment) {
     const { data: s } = await supabase.from('programme_sessions')
-      .select('id, name, position, session_exercises(exercise_id, position, sets, rep_low, rep_high, start_kg)')
+      .select('id, name, position, session_exercises(exercise_id, position, sets, rep_low, rep_high, start_kg, load_unit, effort_kind, effort, rest_seconds, tempo, alternatives, note)')
       .eq('version_id', assignment.version_id).order('position')
     // Pre-fill each exercise with the last weight used for it, otherwise the coach's starting weight.
     const lastKg = (exId: string) => {
@@ -44,13 +46,25 @@ export default async function ClientTrain({ params }: { params: Promise<{ ws: st
       }
       return null
     }
+    // The previous result: the working sets from the newest workout with this exercise.
+    const lastResult = (exId: string) => {
+      for (const l of logs ?? []) {
+        const sets = l.set_logs.filter((x) => x.exercise_id === exId && !x.warmup && x.reps > 0).sort((a, b) => a.set_number - b.set_number)
+        if (sets.length) return { date: l.local_date as string, sets: sets.map((x) => ({ kg: Number(x.kg), reps: x.reps })) }
+      }
+      return null
+    }
+    const info = (id: string) => exercises?.find((x) => x.id === id)
     sessions = (s ?? []).map((x) => ({
       id: x.id, name: x.name,
-      exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((e) => ({
-        exercise_id: e.exercise_id, name: exName(e.exercise_id), sets: e.sets, rep_low: e.rep_low, rep_high: e.rep_high,
-        cues: exercises?.find((x) => x.id === e.exercise_id)?.cues ?? null, video: exercises?.find((x) => x.id === e.exercise_id)?.video_url ?? null,
-        kg: lastKg(e.exercise_id) ?? (e.start_kg === null ? null : Number(e.start_kg)),
-      })),
+      exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((row) => {
+        const e = toEditorExercise(row)
+        return {
+          ...e, name: exName(e.exercise_id), cues: info(e.exercise_id)?.cues ?? null, video: info(e.exercise_id)?.video_url ?? null,
+          kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id),
+          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), cues: info(a)?.cues ?? null, video: info(a)?.video_url ?? null, kg: lastKg(a), last: lastResult(a) })),
+        }
+      }),
     }))
     const last = logs?.find((l) => l.version_id === assignment.version_id)
     const idx = last ? (s ?? []).findIndex((x) => x.id === last.session_id) : -1
@@ -79,20 +93,21 @@ export default async function ClientTrain({ params }: { params: Promise<{ ws: st
       ) : (
         <>
           <p>{pv?.programmes.name} <span className="pill grey">version {pv?.version}</span></p>
-          <WorkoutLogger ws={ws} today={today} sessions={sessions} suggested={suggested} />
+          <WorkoutLogger ws={ws} today={today} sessions={sessions} suggested={suggested} chosen={chosen} />
         </>
       )}
       <h2>Recent workouts</h2>
       {!logs?.length ? <p className="empty">Your logged workouts will appear here.</p> : null}
-      {logs?.map((l) => {
+      {logs?.slice(0, 10).map((l) => {
         const byEx = new Map<string, { set_number: number; kg: number; reps: number }[]>()
+        const insteadOf = new Map(l.set_logs.filter((s) => s.substitute_for).map((s) => [s.exercise_id, s.substitute_for as string]))
         for (const s of l.set_logs) byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), { set_number: s.set_number, kg: Number(s.kg), reps: s.reps }])
         return (
           <details className="card" key={l.id}>
             <summary>{label(l.local_date)} · {(l.programme_sessions as unknown as { name: string } | null)?.name}</summary>
             <table><tbody>
               {[...byEx].map(([ex, sets]) => (
-                <tr key={ex}><th scope="row">{exName(ex)}</th><td>{sets.sort((a, b) => a.set_number - b.set_number).map((s) => `${s.kg}×${s.reps}`).join(', ')}</td></tr>
+                <tr key={ex}><th scope="row">{exName(ex)}{insteadOf.has(ex) ? <span className="small muted"> (instead of {exName(insteadOf.get(ex)!)})</span> : null}</th><td>{sets.sort((a, b) => a.set_number - b.set_number).map((s) => `${s.kg}×${s.reps}`).join(', ')}</td></tr>
               ))}
             </tbody></table>
           </details>
