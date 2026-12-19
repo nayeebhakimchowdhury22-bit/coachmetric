@@ -25,6 +25,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true },
       { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined },
       { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true },
+      { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar' },
       { href: `/coach/${ws}/requests`, label: 'Data requests', icon: 'shield', badge: badges.requests },
     ],
   },

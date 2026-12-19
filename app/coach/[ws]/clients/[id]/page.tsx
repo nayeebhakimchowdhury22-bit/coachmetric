@@ -11,6 +11,8 @@ import { HabitWeek } from '@/components/HabitWeek'
 import { loadHabits, lockedText } from '@/lib/app/habit-data'
 import { TIERS, ruleText } from '@/lib/app/habits'
 import { AssignHabit, AssignmentButtons } from './HabitControls'
+import { ScheduleForm } from './ScheduleForm'
+import { DAYS } from '@/lib/app/calendar'
 import { EraseClient } from '@/components/PrivacyRequests'
 
 export const dynamic = 'force-dynamic'
@@ -24,10 +26,10 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
   const { data: client } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', id).maybeSingle()
   if (!client) notFound()
 
-  const [progress, targets, assignments, versions, checkins, settings, actions, intake, phases, weights, habitCards, habitLib] = await Promise.all([
+  const [progress, targets, assignments, versions, checkins, settings, actions, intake, phases, weights, habitCards, habitLib, rules] = await Promise.all([
     loadProgress(supabase, id, today, 6),
     supabase.from('client_targets').select('metric_key, target, starts_on').eq('client_id', id).is('ends_on', null),
-    supabase.from('programme_assignments').select('id, starts_on, ends_on, programme_versions(version, programmes(name))').eq('client_id', id).order('starts_on', { ascending: false }).limit(5),
+    supabase.from('programme_assignments').select('id, version_id, starts_on, ends_on, programme_versions(version, programmes(name))').eq('client_id', id).order('starts_on', { ascending: false }).limit(5),
     supabase.from('programme_versions').select('id, version, programmes!inner(name, archived_at)').eq('workspace_id', ws).not('published_at', 'is', null).is('programmes.archived_at', null).order('created_at', { ascending: false }).limit(50),
     supabase.from('weekly_checkins').select('id, week_start, checkin_reviews(reviewed_at, acknowledged_at)').eq('client_id', id).order('week_start', { ascending: false }).limit(6),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', id),
@@ -37,7 +39,14 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
     supabase.from('metric_observations').select('local_date, value').eq('client_id', id).eq('metric_key', 'weight').order('local_date').limit(800),
     loadHabits(supabase, id, today),
     supabase.from('habits').select('id, name, tier').eq('workspace_id', ws).is('archived_at', null).order('name').limit(300),
+    supabase.from('session_rules').select('session_id, weekday, local_time, valid_from, valid_to').eq('client_id', id).or(`valid_to.is.null,valid_to.gte.${today}`).order('valid_from').order('weekday').order('local_time').limit(50),
   ])
+  const openAssignment = assignments.data?.find((a) => a.ends_on === null) ?? null
+  const { data: planSessions } = openAssignment ? await supabase.from('programme_sessions').select('id, name').eq('version_id', openAssignment.version_id).order('position') : { data: null }
+  // The plan going forward: every open-ended rule (a "this and later" move starts a new one on its own date).
+  const plan = (rules.data ?? []).filter((r) => r.valid_to === null).sort((a, b) => a.weekday - b.weekday || a.local_time.localeCompare(b.local_time))
+  const planKey = plan.map((r) => `${r.session_id}${r.weekday}${r.local_time}${r.valid_from}`).join('|') || 'new'
+  const sName = (sid: string) => planSessions?.find((x) => x.id === sid)?.name ?? 'Session'
   const [iq, io] = intake.data ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', intake.data.questionnaire_id),
     supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', intake.data.questionnaire_id),
@@ -137,6 +146,15 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
             ) : <p className="muted">No programme yet.</p>}
             <AssignForm ws={ws} clientId={id} today={today}
               versions={(versions.data ?? []).map((v) => ({ id: v.id, label: vName(v) }))} />
+          </section>
+          <section className="card" id="plan">
+            <div className="spread"><h2 style={{ marginTop: 0 }}>Weekly plan</h2>{plan.length ? <Link className="small" href={`/coach/${ws}/calendar?client=${id}`}>Open in calendar</Link> : null}</div>
+            {!openAssignment || !planSessions?.length ? <p className="muted">Assign a programme first, then plan which day each session falls on.</p> : (
+              <>
+                <p className="small">{plan.length ? <>Planned: {plan.map((r) => `${sName(r.session_id)} ${DAYS[r.weekday - 1]} ${r.local_time.slice(0, 5)}${r.valid_from > today ? ` (from ${label(r.valid_from)})` : ''}`).join(' · ')}</> : 'No days planned yet. Sessions show on the calendar and on their Train page once planned.'}</p>
+                <ScheduleForm key={planKey} ws={ws} clientId={id} today={today} sessions={planSessions} current={plan.map((r) => ({ session: r.session_id, weekday: r.weekday, time: r.local_time.slice(0, 5) }))} />
+              </>
+            )}
           </section>
           <section className="card">
             <h2 style={{ marginTop: 0 }}>Phase</h2>
