@@ -21,6 +21,8 @@ function verify(token) {
 }
 
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: process.env.E2E_DB || 'cm_e2e', max: 2 })
+// reset.sh ends every connection to the test database; drop the idle one quietly and reconnect next time.
+db.on('error', () => {})
 const readBody = (req) => new Promise((r) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => r(Buffer.concat(b))) })
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
 // Email codes: the stub accepts the fixed test code 123456 for any invented address and makes the user
