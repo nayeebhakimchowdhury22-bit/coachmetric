@@ -26,6 +26,7 @@ const known: Record<string, string> = {
   alert_kind_invalid: "That kind of alert can't be changed here.",
   branding_conflict: 'Branding was changed in another tab or window. Reload this page to see the latest, then try again.',
   branding_invalid: 'Use a hex colour such as #1e3a8a.',
+  logo_invalid: 'That logo could not be used. Try a PNG, JPEG or WebP file under 2 MB.',
   display_name_invalid: 'Enter your name, up to 80 characters.',
   business_name_invalid: 'Use 80 characters or fewer for the business name.',
   preferences_invalid: 'Choose metric or imperial units.',
