@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { z } from 'zod'
 import { currentUserId, userClient } from '@/lib/supabase/server'
@@ -13,7 +14,8 @@ export type Workspace = {
 
 // Loads a workspace the signed-in person belongs to. Row-level security decides:
 // an id the person has no membership for simply returns nothing, and we show "not found".
-export async function loadWorkspace(ws: string) {
+// cache(): the layout and the page of one request share a single read instead of each making their own.
+export const loadWorkspace = cache(async (ws: string) => {
   if (!z.uuid().safeParse(ws).success) notFound()
   if (!(await currentUserId())) redirect('/sign-in')
   const supabase = await userClient()
@@ -21,19 +23,26 @@ export async function loadWorkspace(ws: string) {
   if (!data) notFound()
   const workspace = data as Workspace
   return { supabase, workspace, today: localDate(new Date(), workspace.time_zone) }
-}
+})
 
 // The caller's own client profile in this workspace, or null for a coach.
-export async function loadMyClient(ws: string) {
-  const ctx = await loadWorkspace(ws)
-  const { data } = await ctx.supabase.rpc('my_memberships')
-  const me = (data as { workspace_id: string; role: string }[] | null)?.find((m) => m.workspace_id === ws && m.role === 'client')
+// The three reads run side by side (one round trip, not three), and once per request.
+export const loadMyClient = cache(async (ws: string) => {
+  if (!z.uuid().safeParse(ws).success) notFound()
+  if (!(await currentUserId())) redirect('/sign-in')
+  const supabase = await userClient()
+  const [ctx, mine, profile] = await Promise.all([
+    loadWorkspace(ws),
+    supabase.rpc('my_memberships'),
+    // The client can read only their own profile, so this is theirs.
+    supabase.from('client_profiles').select('id, display_name, archived_at, goal').eq('workspace_id', ws).maybeSingle(),
+  ])
+  const me = (mine.data as { workspace_id: string; role: string }[] | null)?.find((m) => m.workspace_id === ws && m.role === 'client')
   if (!me) redirect('/home')
-  // The client can read only their own profile, so this is theirs.
-  const { data: client } = await ctx.supabase.from('client_profiles').select('id, display_name, archived_at, goal').eq('workspace_id', ws).maybeSingle()
+  const client = profile.data
   if (!client) redirect('/home')
   return { ...ctx, client }
-}
+})
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const uuid = z.uuid()

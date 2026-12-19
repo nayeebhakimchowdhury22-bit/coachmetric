@@ -1,5 +1,6 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { saveMetric } from '@/app/actions/client'
 
 export type MetricRow = {
@@ -16,6 +17,15 @@ const storeKey = (ws: string, date: string) => `cm-pending:${ws}:${date}`
 export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: string; rows: MetricRow[]; readOnly: boolean }) {
   const [state, setState] = useState(() => Object.fromEntries(rows.map((r) => [r.key, { text: r.value === null ? '' : String(r.value), version: r.version, saved: r.value }])))
   const [status, setStatus] = useState<Record<string, string>>({})
+  const router = useRouter()
+  const [, startRefresh] = useTransition()
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The rest of the page (day strip, week figures) catches up once the taps stop, in the background.
+  const refreshSoon = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => startRefresh(() => router.refresh()), 1200)
+  }, [router])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   const send = useCallback(async (key: string, value: number | null, version: number | null) => {
     setStatus((s) => ({ ...s, [key]: 'Saving…' }))
@@ -27,6 +37,7 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
       if (r.ok) {
         setState((s) => ({ ...s, [key]: { text: value === null ? '' : String(value), version: r.version, saved: value } }))
         setStatus((s) => ({ ...s, [key]: r.outcome === 'cleared' ? 'Cleared' : 'Saved' }))
+        if (r.outcome !== 'unchanged') refreshSoon()
       } else {
         if (r.latest) setState((s) => ({ ...s, [key]: { text: r.latest!.value === null ? '' : String(r.latest!.value), version: r.latest!.version, saved: r.latest!.value } }))
         setStatus((s) => ({ ...s, [key]: r.error }))
@@ -38,7 +49,7 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
       localStorage.setItem(storeKey(ws, date), JSON.stringify(pending))
       setStatus((s) => ({ ...s, [key]: 'Not sent yet. We will try again when you are back online.' }))
     }
-  }, [ws, date])
+  }, [ws, date, refreshSoon])
 
   const flush = useCallback(() => {
     const pending = JSON.parse(localStorage.getItem(storeKey(ws, date)) || '{}') as Record<string, Pending>

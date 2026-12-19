@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { env } from '@/lib/env'
@@ -23,9 +24,10 @@ export async function userClient() {
 }
 
 // Verified user id, or null. Uses getClaims, which validates the token signature.
-export async function currentUserId(): Promise<string | null> {
+// Checked once per page render: the layout and the page share the answer.
+export const currentUserId = cache(async (): Promise<string | null> => {
   const supabase = await userClient()
   const { data, error } = await supabase.auth.getClaims()
   if (error || !data?.claims?.sub) return null
   return data.claims.sub
-}
+})
