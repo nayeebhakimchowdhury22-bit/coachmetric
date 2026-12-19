@@ -15,7 +15,7 @@ export const clientTabs = (ws: string): NavSection[] => [
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
     ],
   },
-  { title: 'Account', tabs: [{ href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }] },
+  { title: 'Account', tabs: [{ href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]
 
 export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; imports?: boolean } = {}): NavSection[] => [
@@ -41,5 +41,5 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       ...(badges.imports ? [{ href: `/coach/${ws}/import`, label: 'Import a list', icon: 'upload' as const }] : []),
     ],
   },
-  { title: 'Manage', tabs: [{ href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card' }] },
+  { title: 'Manage', tabs: [{ href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card' }, { href: `/coach/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]

@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { SearchShortcut } from './SearchShortcut'
 import { Icon, Logo } from './Icon'
 import type { NavSection, Tab } from './tabs'
 
@@ -31,7 +32,9 @@ export function Shell({ title, role, person, sections, footer, search, children 
         {search ? (
           <form className="navsearch" role="search" action={search.action} method="get">
             <Icon name="users" size={16} />
-            <input name="q" type="search" placeholder={search.label} aria-label={search.label} maxLength={80} autoComplete="off" />
+            <input name="q" type="search" placeholder={search.label} aria-label={search.label} aria-keyshortcuts="Control+K Meta+K" maxLength={80} autoComplete="off" />
+            <kbd className="kbd" aria-hidden="true">Ctrl K</kbd>
+            <SearchShortcut />
           </form>
         ) : null}
         <nav aria-label="Main" className="nav">
