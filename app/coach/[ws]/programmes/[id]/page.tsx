@@ -15,7 +15,7 @@ export default async function EditProgramme({ params }: { params: Promise<{ ws: 
   const start = versions[0] // the draft if there is one, otherwise the newest published version
   const live = versions.find((v) => v.published_at)
   const [{ data: library }, { data: sessions }] = await Promise.all([
-    supabase.from('exercises').select('id, name, muscle_group').order('name'),
+    supabase.from('exercises').select('id, name, muscle_group, archived_at').order('name').limit(1000),
     supabase.from('programme_sessions').select('name, position, session_exercises(exercise_id, position, sets, rep_low, rep_high, start_kg)').eq('version_id', start.id).order('position'),
   ])
   return (
