@@ -23,7 +23,7 @@ export default async function Habits({ params, searchParams }: { params: Promise
   const archived = (habits.data ?? []).filter((h) => h.archived_at)
   return (
     <>
-      <PageHeader title="Habits" sub="Small daily behaviours your clients tick off on their Today page. Assign them from a client's page." />
+      <PageHeader title="Habits" sub="Assign habits from a client's Habits tab." />
       <section className="card">
         <h2 style={{ marginTop: 0 }}>{editing ? `Edit ${editing.name}` : 'New habit'}</h2>
         <HabitBuilder key={editing?.id ?? 'new'} ws={ws} today={today} initial={editing ? { id: editing.id, name: editing.name, kind: editing.kind, unit: editing.unit ?? '',

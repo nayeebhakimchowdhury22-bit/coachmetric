@@ -41,7 +41,7 @@ export default async function Forms({ params, searchParams }: { params: Promise<
 
   return (
     <>
-      <PageHeader title="Forms" sub="The questions clients answer: once when they join, then every week." />
+      <PageHeader title="Forms" />
       <nav className="segtabs" aria-label="Which form">
         <Link href={`/coach/${ws}/forms`} aria-current={purpose === 'checkin' ? 'page' : undefined}>Weekly check-in</Link>
         <Link href={`/coach/${ws}/forms?form=intake`} aria-current={purpose === 'intake' ? 'page' : undefined}>New client intake</Link>

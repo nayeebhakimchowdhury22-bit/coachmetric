@@ -110,7 +110,7 @@ kbd, .kbd { display: inline-grid; place-items: center; min-width: 20px; height: 
   .nav a:hover .icon { color: var(--ink); }
   .nav a[aria-current=page] { background: var(--sel); color: var(--ink); font-weight: 600; }
   .nav a[aria-current=page] .icon { color: var(--brand); background: none; padding: 0; margin: 0; }
-  .nav a .badge { position: static; margin-left: auto; height: 18px; min-width: 18px; font-size: 11px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--em); }
+  .nav a .badge { position: static; margin-left: auto; height: 18px; min-width: 18px; font-size: 11px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--em-ink); }
   .nav a:active { scale: 1; }
   .me { flex: none; padding: 8px; border-top: 1px solid var(--line); }
   .mebtn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
@@ -387,7 +387,7 @@ dialog.dlg::backdrop { background: rgb(2 6 23 / .45); }
 .app.wide .stabs a { padding: 8px 10px; font-size: 13.5px; font-weight: 500; border-radius: var(--r-sm) var(--r-sm) 0 0; gap: 6px; }
 .app.wide .stabs a[aria-current=page] { color: var(--ink); border-bottom-color: var(--brand); }
 .app.wide .tcount { height: 18px; min-width: 18px; font-size: 11px; font-weight: 600; border-radius: 9px; }
-.app.wide .stabs a[aria-current=page] .tcount { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--em); }
+.app.wide .stabs a[aria-current=page] .tcount { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--em-ink); }
 .app.wide .subnav a { padding: 8px 10px; font-size: 13.5px; font-weight: 500; }
 .app.wide .subnav a[aria-current=page] { color: var(--ink); border-bottom-color: var(--brand); }
 .app.wide .tablecard { border-radius: var(--r-md); }
@@ -565,7 +565,7 @@ dialog.dlg::backdrop { background: rgb(2 6 23 / .45); }
 .dsday { display: grid; justify-items: center; gap: 3px; }
 .dsday .dg { width: 100%; height: 18px; border-radius: 3px; }
 .dsl { font-size: 10.5px; color: var(--mut); }
-.sbadge.attn { --c: var(--t-amber); }
+.sbadge.attn { --c: var(--t-amber); color: var(--amber-ink); }
 .dirtable abbr, .ccfacts abbr { text-decoration: underline dotted var(--line2); text-underline-offset: 3px; cursor: help; }
 .dirtable td[data-label="Next check-in"], .dirtable td[data-label="Last logged"] { white-space: nowrap; }
 .ccstatus { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: -4px; }
@@ -707,7 +707,7 @@ dialog.dlg::backdrop { background: rgb(2 6 23 / .45); }
 .answers tbody th { font-weight: 500; color: var(--ink); width: 44%; }
 .answers tbody tr:last-child > * { border-bottom: 0; }
 .answers tr.moved td:nth-child(2) { font-weight: 600; }
-.chg { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--mut); padding: 0 5px; border-radius: var(--r-xs); background: var(--raise); vertical-align: 1px; }
+.chg { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--mut-ink); padding: 0 5px; border-radius: var(--r-xs); background: var(--raise); vertical-align: 1px; }
 .app.wide .anchorrow:target, .app.wide .anchorrow:focus { outline: 2px solid var(--em-hi); outline-offset: -2px; background: var(--sel); }
 .weekgrid th, .weekgrid td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 .weekgrid thead th { font-size: 12px; font-weight: 500; color: var(--mut); background: color-mix(in srgb, var(--raise) 55%, var(--card)); }
@@ -797,3 +797,82 @@ dialog.dlg::backdrop { background: rgb(2 6 23 / .45); }
 .app.wide .dtable [data-primary]:focus-visible { outline: 2px solid var(--em-hi); outline-offset: 2px; border-radius: var(--r-xs); }
 .dtable .rowacts .btn { margin: 0; }
 @media (max-width: 767px) { .app.wide .jumpnav { top: 56px; } }
+
+/* ---------- remaining pages: one bordered list per panel, underline tabs, flat cards ---------- */
+.app.wide .list { margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); overflow: hidden; }
+.app.wide .list li { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 10px 16px; font-size: 13.5px; transition: background var(--d1); }
+.app.wide .list li:last-child { border-bottom: 0; }
+.app.wide .list li:hover { background: var(--hover); }
+.app.wide .card .list { border: 0; border-radius: 0; background: none; margin: 0 -16px; }
+.app.wide .card .list li { padding-left: 16px; padding-right: 16px; }
+.app.wide .pill { border-radius: var(--r-xs); font-size: 12px; font-weight: 500; padding: 1px 7px; }
+.app.wide .empty.card, .app.wide .card.empty { padding: 20px 16px; font-size: 13.5px; text-align: left; }
+.app.wide .empty.card p, .app.wide .card.empty p { margin: 0 0 4px; }
+.app.wide .sechead { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+
+/* programmes */
+.app.wide .proglist li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 150px auto; align-items: center; gap: 4px 16px; }
+.proglist .progname a { color: var(--ink); text-decoration: none; }
+.proglist .progname a:hover strong { text-decoration: underline; }
+.proglist .progstate { display: flex; gap: 4px; flex-wrap: wrap; }
+.proglist .dupbtn .btn { margin: 0; }
+@media (max-width: 640px) { .app.wide .proglist li { grid-template-columns: minmax(0, 1fr) auto; } .proglist .progclients, .proglist .progstate { grid-column: 1; } .proglist .dupbtn { grid-column: 2; grid-row: 1 / span 3; } }
+
+/* segmented tabs become underline tabs, like the status tabs */
+.app.wide .segtabs { background: none; padding: 0; border-radius: 0; gap: 2px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.app.wide .segtabs a, .app.wide .segtabs button { border-radius: var(--r-sm) var(--r-sm) 0 0; padding: 8px 10px; min-height: 0; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 13.5px; font-weight: 500; color: var(--mut); background: none; box-shadow: none; }
+.app.wide .segtabs a:hover, .app.wide .segtabs button:hover { color: var(--ink); background: var(--hover); }
+.app.wide .segtabs a[aria-current=page], .app.wide .segtabs button[aria-pressed=true], .app.wide .segtabs [aria-selected=true] { color: var(--ink); background: none; box-shadow: none; border-bottom-color: var(--brand); }
+.app.wide .segtabs .count { height: 18px; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 18px; background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--em); }
+.app.wide .segtabs .count.zero { background: var(--raise); color: var(--mut); }
+
+/* exercises */
+.app.wide .exlist li { padding: 6px 0; font-size: 13.5px; }
+.app.wide .exlist li:hover { background: var(--hover); }
+.app.wide .exlist .star { color: var(--mut); }
+.app.wide .azhead { font-size: 12px; font-weight: 600; letter-spacing: 0; margin: 12px 0 2px; color: var(--mut); }
+
+/* forms: the three facts as one strip */
+.app.wide .formstatus { gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.app.wide .formstatus .card.mini { border: 0; border-radius: 0; box-shadow: none; padding: 12px 16px; margin: 0; }
+
+/* habits: the client preview is a plain bordered box, not a floating phone */
+.app.wide .phonepreview { border-radius: var(--r-md); box-shadow: none; background: var(--bg); padding: 12px 14px; }
+.app.wide .tierhead h2 { font-size: 14px; }
+
+/* calendar */
+.app.wide .seg { border-radius: var(--r-sm); background: var(--raise); border: 0; padding: 2px; gap: 2px; }
+.app.wide .seg a { min-height: 28px; padding: 3px 10px; border-radius: var(--r-xs); font-size: 13px; font-weight: 500; color: var(--mut); border: 0 !important; }
+.app.wide .seg a[aria-current] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(15 23 42 / .12); }
+.app.wide .seg a:hover:not([aria-current]) { background: none; color: var(--ink); }
+.app.wide .calrow { gap: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--line); column-gap: 1px; }
+.app.wide .calday { border: 0; border-radius: 0; box-shadow: none; padding: 8px 6px; min-height: 180px; }
+.app.wide .calday.today { box-shadow: inset 0 2px 0 var(--brand); }
+.app.wide .calcolh { background: var(--raise); color: var(--mut-ink); font-size: 12px; padding: 6px 8px; }
+.app.wide .calcell { border: 0; border-radius: 0; }
+.app.wide .calcell.out { opacity: 1; background: var(--raise); }
+.app.wide .calcell.out .calnum, .app.wide .calcell.out .calmini { color: var(--mut); }
+.app.wide .calitem { border-radius: var(--r-sm); border-left-width: 2px; font-size: 12.5px; padding: 5px 7px; }
+.app.wide .calitem .pill { font-size: 11px; padding: 0 5px; }
+.app.wide .calfilterbox { padding: 8px 14px; }
+
+/* alerts: one list, an unread dot, no icon tiles */
+.app.wide .alerts { gap: 0; margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); overflow: hidden; }
+.app.wide .alert { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 16px; gap: 12px; font-size: 13.5px; }
+.app.wide .alert:last-child { border-bottom: 0; }
+.app.wide .alert:hover { background: var(--hover); }
+.app.wide .alert.unread { border-left: 0; }
+.app.wide .alerticon { width: 20px; height: 20px; background: none; color: var(--mut); border-radius: 0; position: relative; }
+.app.wide .alert.unread .alerticon::after { content: ''; position: absolute; top: -2px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--card); }
+.app.wide .alert.unread .alerttext > span { font-weight: 500; }
+.app.wide .alerttext time { font-size: 12px; }
+
+/* help: the guides as one list */
+.guidelist { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); overflow: hidden; }
+.app.wide .guidelist > .card.guide { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); box-shadow: none; padding: 12px 16px; }
+.app.wide .guidelist > .card.guide:last-child { border-bottom: 0; }
+.app.wide .guide h2 { font-size: 14px; }
+.app.wide .guide > p.small { margin: 2px 0 8px; }
+
+/* settings: legends and fieldsets without the rounded inner boxes */
+.app.wide fieldset { border-radius: var(--r-md); }

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveBranding, type BrandPatch } from '@/app/actions/settings'
-import { brandTheme, normHex, ratioText, type Check } from '@/lib/app/brand'
+import { brandTheme, normHex, ratioText, type BrandTheme, type Check } from '@/lib/app/brand'
 import { inviteModel } from '@/lib/email/invite-model'
 
 type Brand = { brand_color: string; dark_accent: string | null; brand_on_dashboard: boolean; invite_theme: 'brand' | 'plain'; invite_reply_to: boolean }
@@ -139,8 +139,8 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress }: 
 
       <h3>Client app preview</h3>
       <div className="pvgrid">
-        <BrandPreview mode="light" css={theme.css} business={business} />
-        <BrandPreview mode="dark" css={theme.css} business={business} />
+        <BrandPreview mode="light" theme={theme} business={business} />
+        <BrandPreview mode="dark" theme={theme} business={business} />
       </div>
 
       <h3>Invitation email</h3>
@@ -160,10 +160,12 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress }: 
   )
 }
 
-function BrandPreview({ mode, css, business }: { mode: 'light' | 'dark'; css: Record<string, string>; business: string }) {
-  const style = { colorScheme: mode, ...css } as React.CSSProperties
+// Each preview gets its mode's own colours: light-dark() in the page tokens follows the coach's theme, not the figure.
+function BrandPreview({ mode, theme, business }: { mode: 'light' | 'dark'; theme: BrandTheme; business: string }) {
+  const c = theme[mode]
+  const style = { ...theme.css, '--em': c.link, '--onem': c.onLink, '--btn': c.button, '--onbtn': c.onButton } as React.CSSProperties
   return (
-    <figure className="bpv" style={style} aria-label={`${mode === 'light' ? 'Light' : 'Dark'} mode preview`}>
+    <figure className={`bpv ${mode === 'dark' ? 'dk' : 'lt'}`} style={style} aria-label={`${mode === 'light' ? 'Light' : 'Dark'} mode preview`}>
       <div className="bpv-side" aria-hidden="true">
         <div className="bpv-ws"><span className="bpv-mark">{business.slice(0, 1).toUpperCase()}</span><strong>{business}</strong></div>
         <span className="bpv-nav on">Today</span><span className="bpv-nav">Train</span><span className="bpv-nav">Check-in</span>
