@@ -67,3 +67,15 @@ test('reply-to is used only when the coach opts in', async () => {
   assert.equal(b.reply_to, 'coach@example.com')
   assert.match(b.text, /You can reply to this email to reach B\./)
 })
+
+test('a branded invite shows the coach logo over a brand line, with the business name as alt text', () => {
+  const logo = 'https://coachmetric-staging.vercel.app/brand/6509c4a7-db94-47a9-946b-b9602de4b95f/0123456789abcdef-logo.png'
+  const m = inviteEmail({ business: 'Peak <Form>', theme: 'brand', brand: '#1e3a8a', logo }, 'https://example.com/join#t')
+  assert.match(m.html, /<img src="https:\/\/coachmetric-staging\.vercel\.app\/brand\/[^"]+-logo\.png" alt="Peak &lt;Form&gt;"/)
+  assert.ok(!m.html.includes('<Form>'))
+  // The plain style and non-https addresses never show an image.
+  assert.ok(!inviteEmail({ business: 'Peak', theme: 'plain', logo }, 'https://example.com/join#t').html.includes('<img'))
+  assert.ok(!inviteEmail({ business: 'Peak', theme: 'brand', logo: 'javascript:alert(1)' }, 'https://example.com/join#t').html.includes('<img'))
+  // The plain-text version never mentions the image.
+  assert.ok(!m.text.includes('logo.png'))
+})

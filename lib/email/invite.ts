@@ -15,7 +15,11 @@ export function inviteEmail(look: InviteLook | string, link: string) {
     ...m.notes,
     ...(m.replyNote ? ['', m.replyNote] : []),
   ].join('\n')
-  const header = m.header
+  // With a logo: the logo on white over a line in the brand colour (logos are drawn for light backgrounds).
+  // Email apps often hold images back, so the alt text is the business name.
+  const header = m.header && m.logo && /^https:\/\//.test(m.logo)
+    ? `<div style="padding:16px 20px 12px;border-bottom:4px solid ${m.header.bg}"><img src="${esc(m.logo)}" alt="${esc(m.name)}" height="40" style="display:block;height:40px;width:auto;max-width:200px;border:0;font-weight:700;font-size:18px;color:#111"></div>`
+    : m.header
     ? `<div style="background:${m.header.bg};color:${m.header.ink};padding:16px 20px;border-radius:10px 10px 0 0;font-weight:700;font-size:18px">${esc(m.name)}</div>`
     : ''
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#111;line-height:1.5">
@@ -33,10 +37,10 @@ export type SendResult = { sent: true } | { sent: false; reason: 'not_configured
 // The idempotency key stops a retry sending twice.
 export async function sendInviteEmail(opts: {
   apiKey?: string; from?: string; to: string; business: string; link: string; idempotencyKey: string
-  theme?: 'brand' | 'plain'; brand?: string | null; replyTo?: string | null
+  theme?: 'brand' | 'plain'; brand?: string | null; replyTo?: string | null; logo?: string | null
   fetchImpl?: typeof fetch
 }): Promise<SendResult> {
-  const look: InviteLook = { business: opts.business, theme: opts.theme, brand: opts.brand, replyTo: !!opts.replyTo }
+  const look: InviteLook = { business: opts.business, theme: opts.theme, brand: opts.brand, replyTo: !!opts.replyTo, logo: opts.logo }
   const r = await sendViaResend({
     apiKey: opts.apiKey, from: opts.from, to: opts.to, ...inviteEmail(look, opts.link), replyTo: opts.replyTo ?? undefined,
     idempotencyKey: `invite-${opts.idempotencyKey}`, label: 'invite', fetchImpl: opts.fetchImpl,

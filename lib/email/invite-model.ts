@@ -3,12 +3,14 @@
 
 import { brandTheme, DEFAULT_BRAND, readable } from '../app/brand.ts'
 
-export type InviteLook = { business: string; theme?: 'brand' | 'plain'; brand?: string | null; replyTo?: boolean }
+// logo: the address of the coach's logo (absolute in emails), shown only in the branded style.
+export type InviteLook = { business: string; theme?: 'brand' | 'plain'; brand?: string | null; replyTo?: boolean; logo?: string | null }
 
 export type InviteModel = {
   subject: string
   name: string
   header: { bg: string; ink: string } | null
+  logo: string | null
   intro: string
   button: { label: string; bg: string; ink: string }
   notes: string[]
@@ -25,6 +27,7 @@ export function inviteModel(look: InviteLook): InviteModel {
     subject: `${name} invited you to CoachMetric`,
     name,
     header: branded ? { bg: band, ink: '#ffffff' } : null,
+    logo: branded && look.logo ? look.logo : null,
     intro: `${name} has invited you to CoachMetric, the app they use for coaching check-ins and training.`,
     button: { label: 'Accept your invitation', bg: t.light.button, ink: t.light.onButton },
     notes: ['The link works once and expires in 7 days. CoachMetric is for adults (18+).', "If you weren't expecting this, you can ignore this email."],

@@ -864,6 +864,18 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .mailhead dd { margin: 0; overflow-wrap: anywhere; }
 .mailbody { color-scheme: light; background: #fff; color: #111; border: 1px solid #dfe8e3; border-radius: 10px; overflow: hidden; font-size: 14px; }
 .mailband { padding: 14px 18px; font-weight: 700; font-size: 17px; }
+.mailband.logo { background: #fff; border-bottom: 4px solid; padding: 12px 18px 10px; }
+.mailband.logo img { display: block; height: 36px; width: auto; max-width: 180px; object-fit: contain; }
+.bpv-logo { flex: none; height: 22px; width: auto; max-width: 70px; object-fit: contain; }
+/* Logo and app icon (CM19) */
+.logoform { display: grid; gap: 12px; }
+.logorow { display: flex; gap: 20px; flex-wrap: wrap; align-items: end; }
+.logopv { margin: 0; display: grid; gap: 6px; justify-items: start; }
+.logopv > img:not(.appicon) { max-height: 56px; max-width: 240px; width: auto; object-fit: contain; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.logopv > span { display: grid; place-items: center; height: 56px; padding: 0 16px; border: 1px dashed var(--line); border-radius: 8px; }
+.appicon { border-radius: 16px; border: 1px solid var(--line); }
+.filebtn { position: relative; cursor: pointer; }
+.filebtn:has(input:focus-visible) { outline: 2px solid var(--em); outline-offset: 2px; }
 .mailtext { padding: 4px 18px 10px; }
 .mailtext p { color: #111; }
 .mailtext p.small { color: #555; }
