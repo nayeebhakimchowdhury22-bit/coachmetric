@@ -52,7 +52,7 @@ before(async () => {
   await su('insert into public.checkin_reviews (checkin_id, workspace_id, reviewer_id) values ($1,$2,$3)', [ck, WS, M.coach])
   await su('insert into public.checkin_review_items (workspace_id, checkin_id, position, template_id, body_snapshot) values ($1,$2,1,$3,$4)', [WS, ck, tpl.id, tpl.body])
   await su("insert into public.client_targets (workspace_id, client_id, metric_key, target, starts_on, set_by) values ($1,$2,'steps',8000,current_date - 10,$3)", [WS, C.p1, M.coach])
-  await su("insert into public.notifications (workspace_id, recipient_id, kind) values ($1,$2,'feedback_sent')", [WS, M.p1])
+  await su("insert into public.notifications (workspace_id, recipient_id, kind, event_key) values ($1,$2,'feedback_sent','test:pv-p1')", [WS, M.p1])
   await su("insert into public.invitations (workspace_id, email, token_digest, invited_by, expires_at, consumed_at, consumed_by) values ($1,'pv-p1@example.com',sha256('pv-p1'::bytea),$2,now() + interval '1 day',now(),$3)", [WS, M.coach, U.p1])
   await su("insert into public.email_outbox (user_id, workspace_id, kind, occurrence, status) values ($1,$2,'checkin_reminder',$3,'accepted')", [U.p1, WS, WEEK])
 })
