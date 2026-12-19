@@ -138,3 +138,27 @@ export async function discardCheckinFormDraft(ws: string, purpose: 'checkin' | '
   revalidatePath(`/coach/${ws}/forms`)
   return { ok: true }
 }
+
+// CM09 phases. Planned rate is percent of body weight per week; starting weight is in kilograms.
+export async function startPhase(ws: string, clientId: string, input: { name: string; goal: string; starts: string; rate: number | null; baselineKg: number | null }): Promise<R> {
+  const p = z.object({ ws: uuid, c: uuid, name: z.string().trim().min(1).max(60), goal: z.enum(['lose', 'gain', 'maintain']), starts: isoDate,
+    rate: z.number().positive().max(2).nullable(), base: z.number().min(30).max(300).nullable() })
+    .safeParse({ ws, c: clientId, name: input.name, goal: input.goal, starts: input.starts, rate: input.rate, base: input.baselineKg })
+  if (!p.success) return { ok: false, error: 'Check the phase name, goal, start date, rate (0–2%) and starting weight.' }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('start_client_phase', { client: p.data.c, name: p.data.name, goal: p.data.goal, starts: p.data.starts,
+    planned_rate: p.data.goal === 'maintain' ? null : p.data.rate, baseline: p.data.base })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/coach/${p.data.ws}/clients/${p.data.c}`)
+  return { ok: true }
+}
+
+export async function endPhase(ws: string, clientId: string, onDate: string): Promise<R> {
+  const p = z.object({ ws: uuid, c: uuid, d: isoDate }).safeParse({ ws, c: clientId, d: onDate })
+  if (!p.success) return { ok: false, error: 'Choose a date.' }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('end_client_phase', { client: p.data.c, on_date: p.data.d })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/coach/${p.data.ws}/clients/${p.data.c}`)
+  return { ok: true }
+}
