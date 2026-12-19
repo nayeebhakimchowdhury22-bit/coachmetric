@@ -66,7 +66,7 @@ export default async function Board({ params, searchParams }: { params: Promise<
       <section className="card tablecard" aria-label={VIEWS.find((v) => v.key === view)!.label}>
         {!rows.length ? (
           view === 'live' && !all.length ? (
-            <EmptyState icon="megaphone" title="Nothing on the board yet" action={<NewItemMenu ws={ws} />}>
+            <EmptyState photo="group" icon="megaphone" title="Nothing on the board yet" action={<NewItemMenu ws={ws} />}>
               <p>Post an update, keep a guide clients can come back to, set up an event they can reply to, or ask a quick poll. Everyone includes clients who join later.</p>
             </EmptyState>
           ) : <EmptyState icon="inbox" title={kind ? `No ${KINDS[kind].plural.toLowerCase()} here` : view === 'drafts' ? 'No drafts' : view === 'archived' ? 'Nothing archived' : 'Nothing live'}>

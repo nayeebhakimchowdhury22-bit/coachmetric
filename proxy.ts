@@ -48,6 +48,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Static files a signed-out browser must be able to fetch: the icon, the app manifest and its icons,
-  // and coach logos and Home Screen icons under /brand (their route checks the fingerprint itself).
-  matcher: ['/((?!_next/static|_next/image|favicon.svg|robots.txt|manifest.webmanifest|icons/|brand/).*)'],
+  // coach logos and Home Screen icons under /brand (their route checks the fingerprint itself),
+  // and the decorative photos under /photos.
+  matcher: ['/((?!_next/static|_next/image|favicon.svg|robots.txt|manifest.webmanifest|icons/|brand/|photos/).*)'],
 }

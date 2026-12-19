@@ -130,7 +130,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
       <>
         {header}
         <section className="card">
-          <EmptyState icon="users" title="No clients yet"
+          <EmptyState photo="together" icon="users" title="No clients yet"
             action={<><Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={18} /> Invite a client</Link>{formsLink}</>}>
             <p>Check-ins appear here once a client joins and sends their first weekly check-in.</p>
             {invites.count ? <p>{invites.count === 1 ? '1 invitation is' : `${invites.count} invitations are`} waiting to be accepted.</p> : null}

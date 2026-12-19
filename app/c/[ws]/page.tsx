@@ -11,6 +11,7 @@ import { greeting } from '@/lib/app/dashboard'
 import { nextSession } from '@/lib/app/plan'
 import { Icon } from '@/components/Icon'
 import { ActionTicks } from '@/components/ActionTicks'
+import { Photo } from '@/components/Photo'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,7 +80,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const first = client.display_name.split(/\s+/)[0]
   return (
     <>
-      <section className="hero rise" style={{ marginBottom: 16 }}>
+      <section className="hero withphoto rise" style={{ marginBottom: 16 }}>
+        <Photo k="clientToday" className="herophoto" priority sizes="(min-width: 640px) 640px, 100vw" position="50% 45%" />
         <div>
           <p className="eyebrow">{fmt(date)}</p>
           <h1>{date === today ? `${greeting(new Date(), workspace.time_zone)}, ${first}` : 'Looking back'}</h1>
@@ -90,9 +92,6 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           <div className="stat"><b>{trained.count ?? 0}</b><span>Workouts this week</span></div>
           <div className="stat"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Check-in due'}</span></div>
         </div>
-        <svg className="herodeco" viewBox="0 0 400 160" aria-hidden="true" focusable="false" preserveAspectRatio="none">
-          <path d="M0 130 C60 110 90 140 150 100 S260 60 300 70 S370 30 400 20" fill="none" stroke="currentColor" strokeWidth="2" opacity=".3" />
-        </svg>
       </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
       {!intake.data && !archived ? (
@@ -112,7 +111,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
       ) : null}
 
       {next && !archived ? (
-        <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+        <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession withcover" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+          <span className="nscover" aria-hidden="true"><Photo k="strength" sizes="96px" /></span>
           <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
           <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
           <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
