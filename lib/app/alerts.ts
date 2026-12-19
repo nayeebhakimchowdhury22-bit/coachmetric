@@ -14,13 +14,14 @@ export const KINDS: Record<string, { role: Role; icon: IconName; setting: string
   intake_completed: { role: 'coach', icon: 'check', setting: 'A client finishes their starting questions' },
   feedback_sent: { role: 'client', icon: 'mail', setting: 'Your coach sends feedback' },
   programme_assigned: { role: 'client', icon: 'dumbbell', setting: 'Your coach gives you a programme' },
+  board_posted: { role: 'client', icon: 'megaphone', setting: 'Your coach posts on the board' },
   reminder: { role: 'client', icon: 'bell', setting: 'Reminders' },
 }
 export const kindsFor = (role: Role) => Object.entries(KINDS).filter(([k, v]) => v.role === role && k !== 'reminder').map(([k]) => k)
 
 const weekText = (iso?: string) => iso ? ` for the week of ${new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : ''
 
-export function alertText(kind: string, name: string | null, week?: string): string {
+export function alertText(kind: string, name: string | null, week?: string, title?: string): string {
   const who = name ?? 'A client'
   switch (kind) {
     case 'checkin_submitted': return `${who} sent their check-in${weekText(week)}`
@@ -30,6 +31,7 @@ export function alertText(kind: string, name: string | null, week?: string): str
     case 'intake_completed': return `${who} finished their starting questions`
     case 'feedback_sent': return `Your coach sent feedback on your check-in${weekText(week)}`
     case 'programme_assigned': return 'Your coach gave you a programme'
+    case 'board_posted': return title ? `New on the board: ${title}` : 'Your coach posted on the board'
     case 'reminder': return 'Your weekly check-in is open'
     default: return 'Something changed'
   }
@@ -45,6 +47,7 @@ export function alertLink(ws: string, a: Pick<AlertRow, 'kind' | 'client_id' | '
     case 'intake_completed': return a.client_id ? `${coach}/clients/${a.client_id}#intake` : `${coach}/clients`
     case 'feedback_sent': return `${client}/checkin`
     case 'programme_assigned': return `${client}/train`
+    case 'board_posted': return a.subject_id ? `${client}/board/${a.subject_id}` : `${client}/board`
     case 'reminder': return `${client}/checkin`
     default: return KINDS[a.kind]?.role === 'client' ? client : coach
   }

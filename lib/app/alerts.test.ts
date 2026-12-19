@@ -20,12 +20,15 @@ test('each alert opens the record it is about', () => {
   assert.equal(alertLink(ws, { kind: 'intake_completed', client_id: 'c1', subject_id: 's1' }), `/coach/${ws}/clients/c1#intake`)
   assert.equal(alertLink(ws, { kind: 'feedback_sent', client_id: 'c1', subject_id: 's1' }), `/c/${ws}/checkin`)
   assert.equal(alertLink(ws, { kind: 'programme_assigned', client_id: 'c1', subject_id: 's1' }), `/c/${ws}/train`)
+  assert.equal(alertLink(ws, { kind: 'board_posted', client_id: 'c1', subject_id: 's1' }), `/c/${ws}/board/s1`)
 })
 
 test('text names the client for coaches and never for clients', () => {
   assert.equal(alertText('checkin_submitted', 'Uma Test', '2026-12-07'), 'Uma Test sent their check-in for the week of 7 December')
   assert.equal(alertText('client_joined', null), 'A client accepted your invitation')
   assert.equal(alertText('feedback_sent', 'Uma Test', '2026-12-07'), 'Your coach sent feedback on your check-in for the week of 7 December')
-  assert.deepEqual(kindsFor('client'), ['feedback_sent', 'programme_assigned'])
+  assert.deepEqual(kindsFor('client'), ['feedback_sent', 'programme_assigned', 'board_posted'])
+  assert.equal(alertText('board_posted', null, undefined, 'Park session'), 'New on the board: Park session')
+  assert.equal(alertText('board_posted', null), 'Your coach posted on the board')
   assert.equal(kindsFor('coach').length, 5)
 })

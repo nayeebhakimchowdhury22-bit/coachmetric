@@ -30,14 +30,19 @@ async function withNames(supabase: SupabaseClient, rows: AlertRow[], coach: bool
   const clientIds = [...new Set(rows.map((r) => r.client_id).filter((x): x is string => !!x))]
   const checkinIds = [...new Set(rows.filter((r) => r.kind === 'checkin_submitted' || r.kind === 'feedback_sent').map((r) => r.subject_id).filter((x): x is string => !!x))]
   const skipIds = [...new Set(rows.filter((r) => r.kind === 'skip_requested').map((r) => r.subject_id).filter((x): x is string => !!x))]
-  const [names, weeks, skips] = await Promise.all([
+  const boardIds = [...new Set(rows.filter((r) => r.kind === 'board_posted').map((r) => r.subject_id).filter((x): x is string => !!x))]
+  // Board titles come through row-level security: an item the reader can no longer see gives no title.
+  const [names, weeks, skips, board] = await Promise.all([
     coach && clientIds.length ? supabase.from('client_profiles').select('id, display_name').in('id', clientIds) : Promise.resolve({ data: [] as { id: string; display_name: string }[] }),
     checkinIds.length ? supabase.from('weekly_checkins').select('id, week_start').in('id', checkinIds) : Promise.resolve({ data: [] as { id: string; week_start: string }[] }),
     coach && skipIds.length ? supabase.from('checkin_skip_requests').select('id, week_start').in('id', skipIds) : Promise.resolve({ data: [] as { id: string; week_start: string }[] }),
+    boardIds.length ? supabase.from('board_items').select('id, title').in('id', boardIds) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
   ])
   const name = new Map((names.data ?? []).map((n) => [n.id, n.display_name]))
   const week = new Map([...(weeks.data ?? []), ...(skips.data ?? [])].map((w) => [w.id, w.week_start]))
-  return rows.map((r) => ({ ...r, name: r.client_id ? name.get(r.client_id) ?? null : null, week: r.subject_id ? week.get(r.subject_id) : undefined }))
+  const title = new Map((board.data ?? []).map((b) => [b.id as string, b.title as string]))
+  return rows.map((r) => ({ ...r, name: r.client_id ? name.get(r.client_id) ?? null : null, week: r.subject_id ? week.get(r.subject_id) : undefined,
+    title: r.kind === 'board_posted' && r.subject_id ? title.get(r.subject_id) : undefined }))
 }
 
 // The latest alerts for the notification panel, newest first, read or not.

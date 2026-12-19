@@ -52,6 +52,6 @@ export async function panelAlerts(ws: string): Promise<{ ok: true; items: PanelA
   if (!role) return { ok: false }
   try {
     const rows = await latestAlerts(supabase, ws, role === 'owner')
-    return { ok: true, items: rows.map((a) => ({ id: a.id, kind: a.kind, icon: KINDS[a.kind]?.icon ?? 'bell', text: alertText(a.kind, a.name, a.week), at: a.created_at, read: !!a.read_at })) }
+    return { ok: true, items: rows.map((a) => ({ id: a.id, kind: a.kind, icon: KINDS[a.kind]?.icon ?? 'bell', text: alertText(a.kind, a.name, a.week, a.title), at: a.created_at, read: !!a.read_at })) }
   } catch { return { ok: false } }
 }
