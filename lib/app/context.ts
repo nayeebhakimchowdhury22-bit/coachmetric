@@ -5,7 +5,10 @@ import { currentUserId, userClient } from '@/lib/supabase/server'
 import { localDate } from '@/lib/domain/dates'
 import type { Units } from '@/lib/domain/units'
 
-export type Workspace = { id: string; name: string; time_zone: string; units: Units }
+export type Workspace = {
+  id: string; name: string; time_zone: string; units: Units
+  business_name: string | null; brand_color: string; dark_accent: string | null; brand_on_dashboard: boolean
+}
 
 // Loads a workspace the signed-in person belongs to. Row-level security decides:
 // an id the person has no membership for simply returns nothing, and we show "not found".
@@ -13,7 +16,7 @@ export async function loadWorkspace(ws: string) {
   if (!z.uuid().safeParse(ws).success) notFound()
   if (!(await currentUserId())) redirect('/sign-in')
   const supabase = await userClient()
-  const { data } = await supabase.from('workspaces').select('id, name, time_zone, units').eq('id', ws).maybeSingle()
+  const { data } = await supabase.from('workspaces').select('id, name, time_zone, units, business_name, brand_color, dark_accent, brand_on_dashboard').eq('id', ws).maybeSingle()
   if (!data) notFound()
   const workspace = data as Workspace
   return { supabase, workspace, today: localDate(new Date(), workspace.time_zone) }

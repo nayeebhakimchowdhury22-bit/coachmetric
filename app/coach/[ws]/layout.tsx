@@ -3,6 +3,7 @@ import { SignOut } from '@/components/SignOut'
 import { coachTabs } from '@/components/tabs'
 import { loadCoach } from '@/lib/app/context'
 import { currentUserId } from '@/lib/supabase/server'
+import { brandStyle, businessIdentity } from '@/lib/app/brand'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export default async function CoachLayout({ children, params }: { children: Reac
   ])
   const sections = coachTabs(ws, { reviews: queue.data?.length ?? 0, skips: skips.count ?? 0, requests: requests.count ?? 0, imports: imports.data === true })
   return (
-    <Shell title={workspace.name} role="Coach, owner" person={me.data?.display_name ?? 'Coach'} sections={sections} footer={<SignOut />} search={{ action: `/coach/${ws}/clients`, label: 'Find a client' }}>
+    <Shell title={businessIdentity(workspace)} brand={workspace.brand_on_dashboard ? brandStyle(workspace) : undefined} role="Coach, owner" person={me.data?.display_name ?? 'Coach'} sections={sections} footer={<SignOut />} search={{ action: `/coach/${ws}/clients`, label: 'Find a client' }}>
       {children}
     </Shell>
   )
