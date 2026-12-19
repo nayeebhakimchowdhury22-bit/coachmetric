@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 export default async function NewProgramme({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
   const { supabase } = await loadCoach(ws)
-  const { data: library } = await supabase.from('exercises').select('id, name, muscle_group').order('name')
+  const { data: library } = await supabase.from('exercises').select('id, name, muscle_group, archived_at').order('name').limit(1000)
   return (
     <>
       <p className="small"><Link href={`/coach/${ws}/programmes`}>← Programmes</Link></p>

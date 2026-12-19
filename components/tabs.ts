@@ -33,6 +33,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
     title: 'Coaching',
     tabs: [
       { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', mobile: true },
+      { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity' },
       { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame' },
       { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check' },
       { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'mail', mobile: true },

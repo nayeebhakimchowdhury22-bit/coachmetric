@@ -1,0 +1,58 @@
+// CM10 catalogue: shared lists and the filtering used by the library page. Plain module (no React).
+export const MUSCLES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'cardio', 'mobility'] as const
+export const EQUIPMENT = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'other'] as const
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export type CatalogueRow = {
+  id: string; name: string; aliases: string[]; muscle_group: string; equipment: string; source: 'built_in' | 'workspace'
+  review_status: 'ok' | 'needs_review'; archived_at: string | null; video_url: string | null
+  favourite: boolean; recent: boolean; in_plan: boolean
+}
+export type View = 'all' | 'workspace' | 'built_in' | 'favourites' | 'review' | 'recent' | 'in_plan' | 'archived'
+export const VIEWS: { k: View; label: string }[] = [
+  { k: 'all', label: 'All' }, { k: 'workspace', label: 'Yours' }, { k: 'built_in', label: 'Built-in' }, { k: 'favourites', label: 'Favourites' },
+  { k: 'review', label: 'Needs review' }, { k: 'recent', label: 'Recently used' }, { k: 'in_plan', label: 'In a client plan' }, { k: 'archived', label: 'Archived' },
+]
+export type Filters = { q: string; muscle: string; equipment: string; video: 'any' | 'yes' | 'no' }
+
+export function inView(r: CatalogueRow, v: View): boolean {
+  if (v === 'archived') return r.archived_at !== null
+  if (r.archived_at !== null) return false
+  switch (v) {
+    case 'workspace': return r.source === 'workspace'
+    case 'built_in': return r.source === 'built_in'
+    case 'favourites': return r.favourite
+    case 'review': return r.review_status === 'needs_review'
+    case 'recent': return r.recent
+    case 'in_plan': return r.in_plan
+    default: return true
+  }
+}
+
+export function matches(r: CatalogueRow, f: Filters): boolean {
+  const q = f.q.trim().toLowerCase()
+  if (q && !r.name.toLowerCase().includes(q) && !r.aliases.some((a) => a.toLowerCase().includes(q))) return false
+  if (f.muscle && r.muscle_group !== f.muscle) return false
+  if (f.equipment && r.equipment !== f.equipment) return false
+  if (f.video === 'yes' && !r.video_url) return false
+  if (f.video === 'no' && r.video_url) return false
+  return true
+}
+
+// Counts follow the current search and filters, so a shortcut never promises rows it then hides.
+export function counts(rows: CatalogueRow[], f: Filters): Record<View, number> {
+  const seen = rows.filter((r) => matches(r, f))
+  return Object.fromEntries(VIEWS.map((v) => [v.k, seen.filter((r) => inView(r, v.k)).length])) as Record<View, number>
+}
+
+// A–Z groups; anything not starting with a letter goes under '#'.
+export function groupAZ(rows: CatalogueRow[]): [string, CatalogueRow[]][] {
+  const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' }))
+  const out = new Map<string, CatalogueRow[]>()
+  for (const r of sorted) {
+    const c = r.name.charAt(0).toUpperCase()
+    const k = /[A-Z]/.test(c) ? c : '#'
+    out.set(k, [...(out.get(k) ?? []), r])
+  }
+  return [...out]
+}
