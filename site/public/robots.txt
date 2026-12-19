@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://coachmetric.app/sitemap.xml
