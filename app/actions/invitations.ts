@@ -10,7 +10,9 @@ import { z } from 'zod'
 
 const uuid = z.uuid()
 
-export async function createInvitation(workspaceId: string, rawEmail: string):
+export type InviteReminders = { daily: boolean; weekly: boolean }
+
+export async function createInvitation(workspaceId: string, rawEmail: string, reminders: InviteReminders = { daily: false, weekly: true }):
   Promise<{ ok: true; link: string; emailed: boolean } | { ok: false; error: string }> {
   const ws = uuid.safeParse(workspaceId)
   const email = emailSchema.safeParse(rawEmail)
@@ -19,6 +21,16 @@ export async function createInvitation(workspaceId: string, rawEmail: string):
   // The database checks that the caller owns this workspace, has MFA and has a free place.
   const { data, error } = await supabase.rpc('create_invitation', { ws: ws.data, invitee_email: email.data })
   if (error || !data?.[0]) return { ok: false, error: friendlyError(error?.message) }
+  // Reminder emails the coach chose; copied onto the client when they join.
+  const daily = reminders?.daily === true, weekly = reminders?.weekly !== false
+  if (daily || !weekly) {
+    const { error: rErr } = await supabase.rpc('set_invitation_reminders', { ws: ws.data, invitation: data[0].invitation_id, p_daily: daily, p_weekly: weekly })
+    if (rErr) {
+      // Don't leave behind an invitation with the wrong reminders: withdraw it and let the coach retry.
+      await supabase.from('invitations').update({ revoked_at: new Date().toISOString() }).eq('id', data[0].invitation_id)
+      return { ok: false, error: friendlyError(rErr.message) }
+    }
+  }
   revalidatePath(`/coach/${ws.data}/invite`)
   // Token sits in the fragment, which browsers never send to servers or put in referrers.
   const link = `${env().APP_ORIGIN}/join#${data[0].token}`

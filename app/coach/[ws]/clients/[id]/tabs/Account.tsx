@@ -3,9 +3,14 @@ import { ArchiveButton } from '../ClientControls'
 import type { Ctx } from './ctx'
 import Link from 'next/link'
 import { MessagingSwitch } from '@/components/messages/MessagingControls'
+import { ClientReminders } from '@/components/ReminderChoices'
 
 export async function AccountTab({ supabase, ws, id, client }: Ctx) {
-  const { data: t } = await supabase.from('message_threads').select('enabled').eq('workspace_id', ws).eq('client_id', id).maybeSingle()
+  const [{ data: t }, { data: rem }] = await Promise.all([
+    supabase.from('message_threads').select('enabled').eq('workspace_id', ws).eq('client_id', id).maybeSingle(),
+    supabase.rpc('client_reminder_settings', { ws, client: id }),
+  ])
+  const r = rem?.[0] ?? { daily: false, weekly: true, client_opted_out: false }
   return (
     <div className="tabgrid one">
       <section className="card panel">
@@ -15,6 +20,10 @@ export async function AccountTab({ supabase, ws, id, client }: Ctx) {
       <section className="card panel" aria-labelledby="acc-msg">
         <div className="panelbar"><h2 id="acc-msg">Messages</h2><Link className="small" href={`/coach/${ws}/messages/${id}`}>Open conversation</Link></div>
         <div className="panelbody"><MessagingSwitch ws={ws} clientId={id} name={client.display_name} on={!!t?.enabled} archived={!!client.archived_at} /></div>
+      </section>
+      <section className="card panel" aria-labelledby="acc-rem">
+        <div className="panelbar"><h2 id="acc-rem">Reminder emails</h2></div>
+        <div className="panelbody"><ClientReminders ws={ws} clientId={id} name={client.display_name} daily={r.daily} weekly={r.weekly} optedOut={r.client_opted_out} archived={!!client.archived_at} /></div>
       </section>
       <section className="card panel">
         <div className="panelbar"><h2>Their data</h2></div>

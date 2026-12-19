@@ -29,6 +29,7 @@ const known: Record<string, string> = {
   photo_date: 'Photos can be added for today and the 30 days before.',
   photo_pose: 'Choose front, side or back.',
   photo_invalid: 'That photo could not be used. Try another one.',
+  reminders_invalid: 'Those reminder settings could not be saved. Reload the page and try again.',
   messaging_off: 'Messages are turned off for this conversation.',
   message_invalid: 'Write a message of up to 2,000 characters.',
   messaging_clients_invalid: 'Choose up to 500 active clients.',

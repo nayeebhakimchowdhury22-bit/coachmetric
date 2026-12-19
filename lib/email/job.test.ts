@@ -24,7 +24,7 @@ function fakeDb(rows: { outbox_id: string; email: string; kind: 'checkin_reminde
 }
 
 test('reminder emails are generic: no names, no measurements, link to sign-in only', () => {
-  for (const k of ['checkin_reminder', 'coach_missed_checkins'] as const) {
+  for (const k of ['checkin_reminder', 'coach_missed_checkins', 'daily_reminder'] as const) {
     const m = reminderEmail(k, 'https://staging.example.com/')
     assert.equal(m.subject, 'You have an update in CoachMetric')
     assert.match(m.text, /https:\/\/staging\.example\.com\/sign-in/)
