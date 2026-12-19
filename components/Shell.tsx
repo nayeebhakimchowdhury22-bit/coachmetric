@@ -38,12 +38,14 @@ export type NewItem = { label: string; href: string; icon: IconName }
 // Tablet and desktop: a sidebar (full, or compact icons with tooltips) and, for coaches, a top bar with
 // search, "New", notifications and the account menu. Phone: a top bar and a bottom tab bar; coaches get a
 // "More" sheet for the rest. One <nav>, restyled by width, so links never appear twice.
-export function Shell({ title, role, person, sections, footer, brand, logo, alerts, wide, client, ws, theme = 'system', workspaces = [], newItems = [], children }: {
+export function Shell({ title, role, person, sections, footer, brand, logo, alerts, messages, wide, client, ws, theme = 'system', workspaces = [], newItems = [], children }: {
   // Client portal: the same frame as the coach's, without search, shortcuts or "New". Phone first.
   client?: boolean
   // The coach's own logo (CM19). Clients see it in place of the CoachMetric mark.
   logo?: ShellLogo
   alerts?: { href: string; unread: number }
+  // Client portal: the conversation with the coach, when the coach has turned messages on.
+  messages?: { href: string; unread: number }
   brand?: Record<string, string>
   // Coach portal: full-width pages, top bar, command palette and shortcuts.
   wide?: boolean
@@ -217,6 +219,12 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
                   {newItems.map((n) => <Link key={n.href} className="mitem" href={n.href}><Icon name={n.icon} size={16} /> {n.label}</Link>)}
                 </div>
               </>
+            ) : null}
+            {messages ? (
+              <Link className="iconbtn tb-msg" href={messages.href} aria-current={under(messages.href) ? 'page' : undefined}>
+                <Icon name="message" size={18} />{messages.unread ? <span className="badge" aria-hidden="true">{count(messages.unread)}</span> : null}
+                <span className="sr">{messages.unread ? `Messages, ${messages.unread} new` : 'Messages'}</span>
+              </Link>
             ) : null}
             {alerts && ws ? <NotificationBell ws={ws} unread={alerts.unread} href={alerts.href} /> : null}
             {client ? null : <button type="button" className="iconbtn tb-keys" onClick={() => setKeys(true)} aria-label="Keyboard shortcuts" aria-keyshortcuts="Shift+?"><Icon name="keyboard" size={18} /></button>}

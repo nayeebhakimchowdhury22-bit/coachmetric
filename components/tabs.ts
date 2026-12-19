@@ -7,7 +7,8 @@ import type { IconName } from './Icon'
 export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string; also?: string[]; key?: string }
 export type NavSection = { title: string; tabs: Tab[] }
 
-export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
+// `messages` is the unread count when the coach has turned messages on for this client, otherwise null.
+export const clientTabs = (ws: string, alerts = 0, messages: number | null = null): NavSection[] => [
   {
     title: 'My coaching',
     tabs: [
@@ -15,6 +16,7 @@ export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
       { href: `/c/${ws}/train`, label: 'Train', icon: 'dumbbell', mobile: true },
       { href: `/c/${ws}/checkin`, label: 'Check-in', icon: 'check', mobile: true },
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
+      ...(messages === null ? [] : [{ href: `/c/${ws}/messages`, label: 'Messages', icon: 'message' as const, badge: messages || undefined }]),
       { href: `/c/${ws}/photos`, label: 'Photos', icon: 'image' },
       { href: `/c/${ws}/board`, label: 'Board', icon: 'megaphone' },
     ],
@@ -25,7 +27,7 @@ export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
 
 // Coach portal. Admin pages (billing, data requests, list import) live inside Settings, so the sidebar
 // stays short; Settings carries the data-request counter so an open request is never hidden.
-export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; alerts?: number } = {}): NavSection[] => [
+export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; alerts?: number; messages?: number } = {}): NavSection[] => [
   {
     title: 'Workspace',
     tabs: [
@@ -33,6 +35,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: badges.alerts || undefined, key: 'a' },
       { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined, also: [`/coach/${ws}/review`], key: 'k' },
       { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true, key: 'c' },
+      { href: `/coach/${ws}/messages`, label: 'Messages', icon: 'message', badge: badges.messages || undefined, key: 'm' },
       { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'userPlus', key: 'i' },
       { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar', mobile: true, key: 'l' },
     ],

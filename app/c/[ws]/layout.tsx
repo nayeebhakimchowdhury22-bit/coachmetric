@@ -6,6 +6,7 @@ import { loadWorkspace } from '@/lib/app/context'
 import { currentUserId } from '@/lib/supabase/server'
 import { brandStyle, businessIdentity } from '@/lib/app/brand'
 import { unreadAlerts } from '@/lib/app/alert-data'
+import { myThread } from '@/lib/app/message-data'
 import { brandAssetPath, shellLogo } from '@/lib/app/logo-check'
 import type { Metadata } from 'next'
 
@@ -27,9 +28,10 @@ export default async function ClientLayout({ children, params }: { children: Rea
   const { ws } = await params
   const { supabase, workspace } = await loadWorkspace(ws)
   const uid = await currentUserId()
-  const [{ data: me }, alerts, jar] = await Promise.all([
+  const [{ data: me }, alerts, thread, jar] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     unreadAlerts(supabase, ws),
+    myThread(supabase, ws),
     cookies(),
   ])
   const t = jar.get('cm-theme')?.value
@@ -37,7 +39,8 @@ export default async function ClientLayout({ children, params }: { children: Rea
   // The coach's frame (design tokens, top bar, account menu with light/dark), in its client form:
   // a bottom tab bar with "More" on phones, the coach's brand colour and logo throughout.
   return (
-    <Shell wide client ws={ws} theme={theme} title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts)} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}>
+    <Shell wide client ws={ws} theme={theme} title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts, thread ? thread.unread : null)} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}
+      messages={thread ? { href: `/c/${ws}/messages`, unread: thread.unread } : undefined}>
       {children}
     </Shell>
   )
