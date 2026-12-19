@@ -2,10 +2,11 @@
 // no measurement, no feedback and no business. The link goes to sign-in, never to a record.
 import { esc } from './resend.ts'
 
-export type ReminderKind = 'checkin_reminder' | 'coach_missed_checkins'
+export type ReminderKind = 'checkin_reminder' | 'coach_missed_checkins' | 'daily_reminder'
 
 const LINES: Record<ReminderKind, string> = {
   checkin_reminder: 'Your weekly check-in is ready. Sign in to CoachMetric to complete it.',
+  daily_reminder: "Today's check-in is still open. Sign in to CoachMetric to log it.",
   coach_missed_checkins: 'Some check-ins from last week are still outstanding. Sign in to CoachMetric to see them.',
 }
 

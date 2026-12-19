@@ -934,3 +934,8 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .settingsgrid fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 6px 14px 4px; margin: 0; }
 .settingsgrid legend { font-weight: 600; padding: 0 6px; }
 @media print { .app { background: none; } }
+/* Reminder email choices (invite form, client Account tab) */
+.reminderset { border: 0; padding: 0; margin: 8px 0 0; }
+.reminderset legend { font-weight: 600; padding: 0; margin-bottom: 2px; }
+.reminderset .check { margin: 8px 0; }
+.small.warn { color: var(--amber-ink); }

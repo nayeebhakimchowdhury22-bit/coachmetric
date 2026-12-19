@@ -1,18 +1,20 @@
 'use client'
 import { useState, useTransition } from 'react'
 import { createInvitation } from '@/app/actions/invitations'
+import { ReminderBoxes } from '@/components/ReminderChoices'
 
 export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: string; defaultEmail?: string }) {
   const [email, setEmail] = useState(defaultEmail)
   const [link, setLink] = useState<string | null>(null)
   const [emailed, setEmailed] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [rem, setRem] = useState({ daily: false, weekly: true })
   const [pending, start] = useTransition()
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault(); setMsg(null); setLink(null)
       start(async () => {
-        const r = await createInvitation(workspaceId, email)
+        const r = await createInvitation(workspaceId, email, rem)
         if (!r.ok) return setMsg(r.error)
         setLink(r.link); setEmailed(r.emailed); setEmail('')
       })
@@ -20,6 +22,7 @@ export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: st
       <label htmlFor="invite-email">Invite a client by email</label>
       <input id="invite-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
       <p className="small">Adults only. The link works once and expires in 7 days.</p>
+      <ReminderBoxes idp="invite" daily={rem.daily} weekly={rem.weekly} disabled={pending} onChange={setRem} />
       <p role="alert">{msg}</p>
       <button className="btn" disabled={pending} type="submit">{pending ? 'Creating…' : 'Create invitation'}</button>
       {link ? (
