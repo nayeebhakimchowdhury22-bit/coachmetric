@@ -76,7 +76,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--em); }
-.sets { display: grid; grid-template-columns: 2.5rem 1fr 1fr; gap: 8px; align-items: center; margin: 8px 0; }
+.sets { display: grid; grid-template-columns: 2.5rem 1fr 1fr 4.5rem; gap: 8px; align-items: center; margin: 8px 0; }
 .sets input { min-height: 44px; }
 .empty { text-align: center; padding: 24px 16px; color: var(--mut); }
 .notice { border-left: 4px solid var(--em); }
@@ -619,3 +619,17 @@ a.qrow:hover .qmain strong { color: var(--em); }
 .segtabs button[aria-pressed=true] { background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12); color: var(--em); }
 .segtabs button:disabled { opacity: .45; cursor: not-allowed; }
 tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
+.sets .wu { display: flex; justify-content: center; align-items: center; min-height: 44px; margin: 0; }
+.sets .wu input { width: 22px; height: 22px; min-height: 0; }
+
+/* CM12 training drill-down */
+.sessioncards { display: grid; gap: 10px; }
+.sessioncard { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.sessioncard header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.sessioncard details { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+.sessioncard summary { min-height: 36px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.cmp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 13.5px; margin: 6px 0 8px; }
+.cmp h4 { margin: 0 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mut); }
+.cmp ol { margin: 0; padding-left: 18px; }
+.pill.pr { background: color-mix(in srgb, var(--s2) 16%, transparent); color: var(--t-amber, var(--ink)); }
+@media (max-width: 480px) { .cmp { grid-template-columns: 1fr; } }

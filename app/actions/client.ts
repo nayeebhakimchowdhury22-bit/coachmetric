@@ -83,18 +83,20 @@ const setSchema = z.object({
   set_number: z.number().int().min(1).max(20),
   kg: z.number().min(0).max(1000),
   reps: z.number().int().min(0).max(200),
+  warmup: z.boolean().optional(),
 })
 
 // request_id is created once on the phone and reused for every retry, so a workout
 // sent twice (for example after losing signal) is stored once.
-export async function logWorkout(ws: string, requestId: string, sessionId: string, date: string, sets: unknown):
+export async function logWorkout(ws: string, requestId: string, sessionId: string, date: string, sets: unknown, startedAt: string | null = null):
   Promise<{ ok: true; id: string } | { ok: false; error: string; retry?: boolean }> {
-  const p = z.object({ ws: uuid, requestId: uuid, sessionId: uuid, date: isoDate, sets: z.array(setSchema).min(1).max(100) })
-    .safeParse({ ws, requestId, sessionId, date, sets })
+  const p = z.object({ ws: uuid, requestId: uuid, sessionId: uuid, date: isoDate, sets: z.array(setSchema).min(1).max(100), started: z.iso.datetime().nullable() })
+    .safeParse({ ws, requestId, sessionId, date, sets, started: startedAt })
   if (!p.success) return { ok: false, error: friendlyError('sets_invalid') }
   const supabase = await userClient()
-  const { data, error } = await supabase.rpc('log_workout', {
-    ws: p.data.ws, request_id: p.data.requestId, session: p.data.sessionId, on_date: p.data.date, sets: p.data.sets,
+  // The database keeps the start time only if it is within 6 hours before saving.
+  const { data, error } = await supabase.rpc('log_workout_timed', {
+    ws: p.data.ws, request_id: p.data.requestId, session: p.data.sessionId, on_date: p.data.date, sets: p.data.sets, started: p.data.started,
   })
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/c/${p.data.ws}`, 'layout')
