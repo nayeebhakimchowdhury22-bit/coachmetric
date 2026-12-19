@@ -38,7 +38,9 @@ export type NewItem = { label: string; href: string; icon: IconName }
 // Tablet and desktop: a sidebar (full, or compact icons with tooltips) and, for coaches, a top bar with
 // search, "New", notifications and the account menu. Phone: a top bar and a bottom tab bar; coaches get a
 // "More" sheet for the rest. One <nav>, restyled by width, so links never appear twice.
-export function Shell({ title, role, person, sections, footer, brand, logo, alerts, wide, ws, theme = 'system', workspaces = [], newItems = [], children }: {
+export function Shell({ title, role, person, sections, footer, brand, logo, alerts, wide, client, ws, theme = 'system', workspaces = [], newItems = [], children }: {
+  // Client portal: the same frame as the coach's, without search, shortcuts or "New". Phone first.
+  client?: boolean
   // The coach's own logo (CM19). Clients see it in place of the CoachMetric mark.
   logo?: ShellLogo
   alerts?: { href: string; unread: number }
@@ -101,7 +103,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
 
   // Keyboard: Ctrl/Cmd+K or / search, [ sidebar, ? shortcuts, G then a letter to go to a page.
   useEffect(() => {
-    if (!wide) return
+    if (!wide || client) return
     let g = 0
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
     const onKey = (e: KeyboardEvent) => {
@@ -119,7 +121,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [wide, tabs, router, openPalette, toggleMini])
+  }, [wide, client, tabs, router, openPalette, toggleMini])
 
   const paletteItems: PaletteItem[] = useMemo(() => [
     ...newItems.map((n) => ({ id: `new-${n.href}`, group: 'Actions' as const, label: n.label, icon: n.icon, href: n.href })),
@@ -128,14 +130,14 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
     ...tabs.map((t) => ({ id: `go-${t.href}`, group: 'Go to' as const, label: t.label, icon: t.icon, href: t.href, hint: t.badge ? `${t.badge} waiting` : undefined })),
   ], [newItems, tabs, mini, toggleMini])
 
-  const cls = ['app', wide ? 'wide' : '', pref === 'mini' ? 'nav-mini' : pref === 'full' ? 'nav-full' : ''].filter(Boolean).join(' ')
+  const cls = ['app', wide ? 'wide' : '', client ? 'client' : '', pref === 'mini' ? 'nav-mini' : pref === 'full' ? 'nav-full' : ''].filter(Boolean).join(' ')
   const more = tabs.filter((t) => !t.mobile)
   return (
     <div className={cls} style={brand as React.CSSProperties | undefined}>
       <a className="skiplink" href="#main">Skip to content</a>
       <aside className="side" aria-label="Sidebar">
         <div className="sidehead">
-          {logo && !wide ? (
+          {logo && (!wide || client) ? (
             <Link className="brand cobrand" href="/home" aria-label={`${title} home`}><img src={logo.src} alt="" width={logo.width} height={logo.height} /></Link>
           ) : (
             <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={26} /> <span>CoachMetric</span></Link>
@@ -196,14 +198,18 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
 
       {wide ? (
         <header className="topbar">
-          <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={24} /></Link>
-          {logo ? <img className="tb-logo" src={logo.src} alt="" width={logo.width} height={logo.height} /> : null}
+          {client && logo ? (
+            <Link className="brand cobrand tb-co" href="/home" aria-label={`${title} home`}><img src={logo.src} alt="" width={logo.width} height={logo.height} /></Link>
+          ) : <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={24} /></Link>}
+          {logo && !client ? <img className="tb-logo" src={logo.src} alt="" width={logo.width} height={logo.height} /> : null}
           <span className="tb-title">{title}</span>
-          <button type="button" className="tsearch" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">
-            <Icon name="search" size={15} /> <span>Search clients, pages and actions</span> <kbd aria-hidden="true">Ctrl K</kbd>
-          </button>
+          {client ? <span className="tb-fill" /> : (
+            <button type="button" className="tsearch" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">
+              <Icon name="search" size={15} /> <span>Search clients, pages and actions</span> <kbd aria-hidden="true">Ctrl K</kbd>
+            </button>
+          )}
           <div className="tb-acts">
-            <button type="button" className="iconbtn tb-phone" onClick={openPalette} aria-label="Search"><Icon name="search" size={18} /></button>
+            {client ? null : <button type="button" className="iconbtn tb-phone" onClick={openPalette} aria-label="Search"><Icon name="search" size={18} /></button>}
             {newItems.length ? (
               <>
                 <button type="button" className="btn small tb-new" popoverTarget="cm-new" aria-expanded="false"><Icon name="plus" size={15} /> New</button>
@@ -213,8 +219,8 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
               </>
             ) : null}
             {alerts && ws ? <NotificationBell ws={ws} unread={alerts.unread} href={alerts.href} /> : null}
-            <button type="button" className="iconbtn tb-keys" onClick={() => setKeys(true)} aria-label="Keyboard shortcuts" aria-keyshortcuts="Shift+?"><Icon name="keyboard" size={18} /></button>
-            <button type="button" className="iconbtn tb-phone" popoverTarget="cm-account" aria-expanded="false" aria-label={`Account menu, ${person}`}><span className="avatar sm" aria-hidden="true">{initials}</span></button>
+            {client ? null : <button type="button" className="iconbtn tb-keys" onClick={() => setKeys(true)} aria-label="Keyboard shortcuts" aria-keyshortcuts="Shift+?"><Icon name="keyboard" size={18} /></button>}
+            <button type="button" className="iconbtn tb-phone" popoverTarget="cm-account" aria-expanded="false"><span className="avatar sm" aria-hidden="true">{initials}</span><span className="sr">Account menu, {person}</span></button>
           </div>
         </header>
       ) : (
@@ -259,7 +265,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
             ))}
           </div>
           <AccountMenu person={person} business={title} role={role} initials={initials} theme={theme} workspaces={workspaces}
-            settingsHref={settings} helpHref={help} onShortcuts={() => setKeys(true)} />
+            settingsHref={settings} helpHref={help} onShortcuts={client ? undefined : () => setKeys(true)} />
           {paletteLoaded && ws ? <CommandPalette ws={ws} open={palette} nonce={nonce} onClose={() => setPalette(false)} items={paletteItems} remote /> : null}
           <ShortcutsDialog open={keys} onClose={() => setKeys(false)} items={shortcuts} />
         </>

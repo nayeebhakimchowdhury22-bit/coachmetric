@@ -116,7 +116,7 @@ for (const scheme of ['light', 'dark']) {
   const c = await open('avery', { width: 390, height: 844 }, { scale: 2, scheme })
   await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
   await c.reload({ waitUntil: 'networkidle' })
-  ok(`client ${scheme}: business name in the top bar`, (await c.locator('.mtop .ws').innerText()) === 'Northside Strength')
+  ok(`client ${scheme}: business name in the top bar`, (await c.locator('.topbar .tb-title').innerText()) === 'Northside Strength')
   ok(`client ${scheme}: accent follows the brand`, (await accent(c)) === rgb(scheme === 'light' ? th.light.link : th.dark.link), await accent(c))
   ok(`client ${scheme}: page fits the phone`, await c.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await c.screenshot({ path: `${shots}/${scheme === 'light' ? 42 : 43}-client-branded-${scheme}.png` })

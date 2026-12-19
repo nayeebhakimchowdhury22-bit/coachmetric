@@ -64,40 +64,54 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
 
   if (!rows.length) return <p className="empty">All measurements are switched off. You can turn them on in Settings.</p>
 
+  const done = rows.filter((r) => state[r.key]?.saved !== null).length
   return (
-    <div className="card">
+    <div className="dci">
+      <div className="dcihead" aria-live="polite">
+        <span className="dcicount"><b>{done}</b> of {rows.length} logged</span>
+        <span className="dcibar" aria-hidden="true"><i style={{ width: `${Math.round((done / rows.length) * 100)}%` }} /></span>
+        {done === rows.length ? <span className="sbadge reviewed">Done</span> : null}
+      </div>
       {rows.map((r) => {
         const s = state[r.key]
         const scale = r.min === 1 && r.max === 5
+        const msg = status[r.key] ?? (s.saved === null ? 'Not recorded' : '')
+        const bad = !!status[r.key] && !/^(Saving…|Saved|Cleared)$/.test(status[r.key]!)
         return (
-          <div className="metric" key={r.key}>
+          <div className={`dmetric${s.saved !== null ? ' filled' : ''}`} key={r.key}>
             {scale ? (
-              <fieldset className="choices" style={{ gridColumn: '1 / -1', margin: 0 }} disabled={readOnly}>
-                <legend>{r.label} <span className="small muted">(1 low, 5 high)</span></legend>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <label key={n}>
-                    <input type="radio" name={r.key} value={n} checked={s.text === String(n)}
-                      onChange={() => { setState((st) => ({ ...st, [r.key]: { ...st[r.key], text: String(n) } })); commit(r, String(n)) }} />
-                    <span>{n}</span>
-                  </label>
-                ))}
+              <fieldset className="scale5" disabled={readOnly}>
+                <legend>{r.label}</legend>
+                <div className="scalebtns">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <label key={n}>
+                      <input type="radio" name={r.key} value={n} checked={s.text === String(n)}
+                        onChange={() => { setState((st) => ({ ...st, [r.key]: { ...st[r.key], text: String(n) } })); commit(r, String(n)) }} />
+                      <span>{n}</span>
+                    </label>
+                  ))}
+                </div>
+                <span className="scaleends small muted" aria-hidden="true"><span>Low</span><span>High</span></span>
               </fieldset>
             ) : (
-              <>
-                <label htmlFor={`m-${r.key}`} style={{ margin: 0 }}>
-                  {r.label} <span className="small muted">{r.unit}</span>
-                  {r.target !== null ? <span className="small muted" style={{ display: 'block', fontWeight: 400 }}>Target {r.target.toLocaleString('en-GB')}</span> : null}
+              <div className="numrow">
+                <label htmlFor={`m-${r.key}`}>
+                  {r.label}
+                  {r.target !== null ? <span className="small muted mtarget">Target {r.target.toLocaleString('en-GB')}{r.unit ? ` ${r.unit}` : ''}</span> : null}
                 </label>
-                <input id={`m-${r.key}`} inputMode="decimal" type="number" step={r.step} min={r.min} max={r.max} disabled={readOnly}
-                  value={s.text} onChange={(e) => setState((st) => ({ ...st, [r.key]: { ...st[r.key], text: e.target.value } }))}
-                  onBlur={(e) => commit(r, e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-              </>
+                <span className="numfield">
+                  <input id={`m-${r.key}`} inputMode="decimal" type="number" step={r.step} min={r.min} max={r.max} disabled={readOnly} placeholder="–"
+                    enterKeyHint="next" value={s.text} onChange={(e) => setState((st) => ({ ...st, [r.key]: { ...st[r.key], text: e.target.value } }))}
+                    onBlur={(e) => commit(r, e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+                  {r.unit ? <span className="numunit" aria-hidden="true">{r.unit}</span> : null}
+                </span>
+              </div>
             )}
-            <div className="status spread" aria-live="polite">
-              <span>{status[r.key] ?? (s.saved === null ? 'Not recorded' : '')}</span>
+            <div className={`status spread${bad ? ' bad' : ''}`} aria-live="polite">
+              <span>{msg}</span>
               {s.saved !== null && !readOnly ? (
-                <button type="button" className="link small" onClick={() => void send(r.key, null, s.version)}>Clear</button>
+                <button type="button" className="link small" onClick={() => void send(r.key, null, s.version)} aria-label={`Clear ${r.label}`}>Clear</button>
               ) : null}
             </div>
           </div>

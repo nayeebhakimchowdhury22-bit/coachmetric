@@ -5,8 +5,10 @@ import { TIERS, ruleText } from '@/lib/app/habits'
 import Link from 'next/link'
 import { loadMyClient, isoDate } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
-import { fromKg, weightUnit } from '@/lib/domain/units'
-import { MetricDay, type MetricRow } from './MetricDay'
+import { MetricDay } from './MetricDay'
+import { loadDailyCheckin } from '@/lib/app/daily-checkin'
+import { DayPicker } from '@/components/client/DayPicker'
+import { TaskRow } from '@/components/client/TaskRow'
 import { greeting } from '@/lib/app/dashboard'
 import { nextSession } from '@/lib/app/plan'
 import { Icon } from '@/components/Icon'
@@ -26,11 +28,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan] = await Promise.all([
-    supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
-    supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
-    supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', client.id).eq('local_date', date),
-    supabase.from('client_targets').select('metric_key, target').eq('client_id', client.id).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`),
+  const [daily, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan] = await Promise.all([
+    loadDailyCheckin(supabase, client.id, workspace.units, today, date),
     supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', lastWeek).maybeSingle(),
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
     supabase.from('metric_observations').select('local_date').eq('client_id', client.id).gte('local_date', addDays(today, -6)).lte('local_date', today).limit(500),
@@ -48,24 +47,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     // A session the coach planned for today on the calendar comes first.
     supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: today, to_d: today }),
   ])
-  if (defs.error || settings.error || obs.error) throw new Error('load_failed')
-
-  const off = new Set((settings.data ?? []).filter((s) => !s.enabled).map((s) => s.metric_key))
-  const order = ['weight', 'steps', 'sleep_hours', 'energy', 'hunger']
-  const rows: MetricRow[] = (defs.data ?? [])
-    .filter((d) => !off.has(d.key))
-    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
-    .map((d) => {
-      const o = obs.data?.find((x) => x.metric_key === d.key)
-      const t = targets.data?.find((x) => x.metric_key === d.key)
-      const isW = d.key === 'weight'
-      const conv = (v: number) => (isW ? fromKg(v, workspace.units) : v)
-      return {
-        key: d.key, label: d.label, unit: isW ? weightUnit(workspace.units) : d.unit === '1–5' || d.unit === 'steps' ? '' : d.unit ?? '',
-        min: conv(Number(d.min_value)), max: conv(Number(d.max_value)), step: Number(d.step),
-        value: o ? conv(Number(o.value)) : null, version: o?.version ?? null, target: t ? Number(t.target) : null,
-      }
-    })
+  const rows = daily.rows
 
   type PlanSessions = { programme_sessions: { id: string; name: string; position: number; session_exercises: { count: number }[] }[] } | null
   const planSessions = [...((plan.data?.programme_versions as unknown as PlanSessions)?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
@@ -78,13 +60,15 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const archived = !!client.archived_at
   const days7 = new Set((recent.data ?? []).map((r) => r.local_date)).size
   const first = client.display_name.split(/\s+/)[0]
+  const isToday = date === today
+  const dayName = isToday ? 'Today' : new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
   return (
-    <>
-      <section className="hero withphoto rise" style={{ marginBottom: 16 }}>
-        <Photo k="clientToday" className="herophoto" priority sizes="(min-width: 640px) 640px, 100vw" position="50% 45%" />
+    <div className="ctoday">
+      <section className="hero withphoto chero rise">
+        <Photo k="clientToday" className="herophoto" priority sizes="(min-width: 640px) 760px, 100vw" position="50% 45%" />
         <div>
           <p className="eyebrow">{fmt(date)}</p>
-          <h1>{date === today ? `${greeting(new Date(), workspace.time_zone)}, ${first}` : 'Looking back'}</h1>
+          <h1>{isToday ? `${greeting(new Date(), workspace.time_zone)}, ${first}` : 'Looking back'}</h1>
           <p className="herosub">{days7 >= 5 ? 'Great consistency this week. Keep it going.' : 'Small entries every day add up. Log what you can.'}</p>
         </div>
         <div className="stats3" aria-label="Your week">
@@ -94,21 +78,29 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         </div>
       </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
-      {!intake.data && !archived ? (
-        <Link href={`/c/${ws}/intake`} className="card notice intakecta" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-          <strong>Tell your coach about you.</strong> <span className="muted">A few quick starting questions, about two minutes.</span>
-        </Link>
+
+      {(!intake.data && !archived) || unread.data?.length || (!lastCheckin.data && !archived) ? (
+        <div className="tasklist" aria-label="To do">
+          {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
+          {unread.data?.length ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
+          {!lastCheckin.data && !archived ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
+        </div>
       ) : null}
-      {unread.data?.length ? (
-        <Link href={`/c/${ws}/checkin`} className="card notice" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-          <strong>Your coach sent feedback.</strong> <span className="muted">Tap to read it.</span>
-        </Link>
-      ) : null}
-      {!lastCheckin.data && !archived ? (
-        <Link href={`/c/${ws}/checkin`} className="card notice" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-          <strong>Last week's check-in is ready.</strong> <span className="muted">It takes about a minute.</span>
-        </Link>
-      ) : null}
+
+      <section className="card dailycard" id="daily" aria-labelledby="daily-h">
+        <div className="dailytop">
+          <div>
+            <h2 id="daily-h">Daily check-in</h2>
+            <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
+          </div>
+        </div>
+        <DayPicker base={`/c/${ws}`} days={daily.strip} selected={date} today={today} />
+        <nav className="spread noprint daynav" aria-label="Choose a day">
+          {date > earliest ? <Link className="link small" href={`/c/${ws}?date=${addDays(date, -1)}#daily`}>← Previous day</Link> : <span />}
+          {date < today ? <Link className="link small" href={date === addDays(today, -1) ? `/c/${ws}#daily` : `/c/${ws}?date=${addDays(date, 1)}#daily`}>Next day →</Link> : null}
+        </nav>
+        <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
+      </section>
 
       {next && !archived ? (
         <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession withcover" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
@@ -116,6 +108,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
           <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
           <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
+          <span className="nsgo" aria-hidden="true"><Icon name="chevron" size={18} /></span>
         </Link>
       ) : null}
 
@@ -144,13 +137,6 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           ))}</div>
         </section>
       ) : null}
-
-      <nav className="spread noprint" aria-label="Choose a day">
-        {date > earliest ? <Link className="link" href={`/c/${ws}?date=${addDays(date, -1)}`}>← Previous day</Link> : <span />}
-        {date < today ? <Link className="link" href={date === addDays(today, -1) ? `/c/${ws}` : `/c/${ws}?date=${addDays(date, 1)}`}>Next day →</Link> : null}
-      </nav>
-      <p className="small">Fill in what you have. Leave anything you didn't measure empty.</p>
-      <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
-    </>
+    </div>
   )
 }

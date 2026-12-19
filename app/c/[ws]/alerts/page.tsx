@@ -3,6 +3,7 @@ import { loadAlerts } from '@/lib/app/alert-data'
 import { kindsFor } from '@/lib/app/alerts'
 import { AlertList } from '@/components/AlertList'
 import { AlertSettings } from '@/components/AlertSettings'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,8 +13,7 @@ export default async function ClientAlerts({ params }: { params: Promise<{ ws: s
   const { items, more, muted } = await loadAlerts(supabase, ws, false)
   return (
     <>
-      <h1>Alerts</h1>
-      <p className="muted">News from your coach, oldest first. Shown here in the app only.</p>
+      <PageHeader title="Alerts" sub="News from your coach, oldest first. Shown here in the app only." />
       <AlertList ws={ws} role="client" rows={items} tz={workspace.time_zone} more={more} />
       <AlertSettings ws={ws} kinds={kindsFor('client')} muted={muted} />
     </>

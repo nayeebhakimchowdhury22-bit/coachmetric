@@ -3,6 +3,7 @@ import { SignOut } from '@/components/SignOut'
 import { Toggles } from './Toggles'
 import { EmailReminders } from '@/components/EmailReminders'
 import { ClientRequests, type Req } from '@/components/PrivacyRequests'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,18 +31,25 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
   }))
   return (
     <>
-      <h1>Settings</h1>
-      <h2>What you track</h2>
-      <p>Switch off anything you'd rather not record. Past entries stay in your history.</p>
-      {client.archived_at ? <p className="card notice">Settings are paused for your account.</p> : <Toggles ws={ws} items={items} />}
-      <h2>Emails</h2>
-      <EmailReminders initial={reminders.data !== false} label="Check-in reminders"
-        hint="One email on Monday if last week's check-in is still to do. It never includes your answers or measurements." />
-      <h2>Your data</h2>
-      <ClientRequests ws={ws} requests={(requests.data ?? []) as Req[]} archived={!!client.archived_at} />
-      <h2>Account</h2>
-      <p>Signed in as {client.display_name}.</p>
-      <SignOut />
+      <PageHeader title="Settings" sub="What you track, emails and your data. Light or dark mode is in the menu under your initials." />
+      <section className="setgroup">
+        <h2>What you track</h2>
+        <p className="small muted" style={{ margin: '0 4px 8px' }}>Switch off anything you'd rather not record. Past entries stay in your history.</p>
+        {client.archived_at ? <p className="card notice">Settings are paused for your account.</p> : <Toggles ws={ws} items={items} />}
+      </section>
+      <section className="setgroup">
+        <h2>Emails</h2>
+        <EmailReminders initial={reminders.data !== false} label="Check-in reminders"
+          hint="One email on Monday if last week's check-in is still to do. It never includes your answers or measurements." />
+      </section>
+      <section className="setgroup">
+        <h2>Your data</h2>
+        <ClientRequests ws={ws} requests={(requests.data ?? []) as Req[]} archived={!!client.archived_at} />
+      </section>
+      <section className="setgroup">
+        <h2>Account</h2>
+        <div className="card spread"><span>Signed in as <strong>{client.display_name}</strong>.</span><SignOut /></div>
+      </section>
     </>
   )
 }
