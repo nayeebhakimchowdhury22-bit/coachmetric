@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
 import { DuplicateButton } from './DuplicateButton'
-import { PageHeader } from '@/components/PageHeader'
+import { PageHeader, EmptyState } from '@/components/PageHeader'
+import { Photo } from '@/components/Photo'
+import { programmePhoto } from '@/lib/photos'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +32,11 @@ export default async function Programmes({ params }: { params: Promise<{ ws: str
           <Link className="btn secondary" href={`/coach/${ws}/programmes/new?starter=upper-lower`}>Upper/lower starter</Link>
           <Link className="btn" href={`/coach/${ws}/programmes/new`}>New programme</Link>
         </>} />
-      {!data?.length ? <p className="empty card">No programmes yet. Start blank or from the upper/lower starter, publish it, then assign it to a client.</p> : (
+      {!data?.length ? (
+        <div className="card"><EmptyState photo="strength" title="No programmes yet" action={<Link className="btn" href={`/coach/${ws}/programmes/new`}>New programme</Link>}>
+          <p>Start blank or from the upper/lower starter, publish it, then assign it to a client.</p>
+        </EmptyState></div>
+      ) : (
         <ul className="list proglist">
           {data.map((p) => {
             const pub = p.programme_versions.filter((v) => v.published_at).map((v) => v.version)
@@ -40,7 +46,8 @@ export default async function Programmes({ params }: { params: Promise<{ ws: str
             const labels = [...(shown?.programme_sessions ?? [])].sort((a, b) => a.position - b.position).map((s) => s.name)
             const n = clients.get(p.id)?.size ?? 0
             return (
-              <li key={p.id}>
+              <li key={p.id} className="withcover">
+                <span className="progcover" aria-hidden="true"><Photo k={programmePhoto(p.name, p.id)} sizes="56px" /></span>
                 <div className="progname">
                   <Link href={`/coach/${ws}/programmes/${p.id}`}><strong>{p.name}</strong></Link>
                   <div className="small muted">{labels.length} {labels.length === 1 ? 'session' : 'sessions'}{labels.length ? `: ${labels.join(', ')}` : ''}</div>

@@ -64,7 +64,7 @@ export default async function Clients({ params, searchParams }: { params: Promis
       <>
         {header}
         <section className="card">
-          <EmptyState icon="users" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite your first client</Link>}>
+          <EmptyState photo="together" icon="users" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite your first client</Link>}>
             <p>Once a client accepts an invitation, their logging, check-ins and workouts show here.</p>
           </EmptyState>
         </section>

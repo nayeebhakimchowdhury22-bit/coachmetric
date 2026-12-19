@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 import './ds.css'
+import './look.css'
 import { cookies } from 'next/headers'
 
 // Self-hosted at build time (served from our own domain, so the CSP's font-src 'self' holds).

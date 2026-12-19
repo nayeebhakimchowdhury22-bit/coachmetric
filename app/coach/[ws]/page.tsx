@@ -11,8 +11,11 @@ import { alertText, KINDS } from '@/lib/app/alerts'
 import { OVERDUE_DAYS, hoursSince } from '@/lib/app/queue'
 import { Icon, type IconName } from '@/components/Icon'
 import { Kpi } from '@/components/Kpi'
-import { PageHeader, EmptyState } from '@/components/PageHeader'
+import { EmptyState } from '@/components/PageHeader'
 import { AdherenceChart } from '@/components/AdherenceChart'
+import { Photo } from '@/components/Photo'
+import { greeting } from '@/lib/app/dashboard'
+import { currentUserId } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,6 +61,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   const starts = weekStarts(last, WEEKS)
   const from = starts[0]!
 
+  // The coach's own name, for the greeting. Started first so it runs beside the reads below.
+  const mePromise = currentUserId().then((uid) => uid ? supabase.from('profiles').select('display_name').eq('user_id', uid).maybeSingle() : null)
   const [queue, list, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, approvedSkips, intakes, lateActions, sessions, activity] = await Promise.all([
     supabase.rpc('review_queue', { ws, max_rows: 99 }),
     allClients(supabase, ws),
@@ -86,6 +91,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     supabase.rpc('calendar_sessions', { ws, client: null, from_d: today, to_d: addDays(today, 6) }),
     latestAlerts(supabase, ws, true, 8).catch(() => []),
   ])
+  const me = await mePromise
+  const firstName = (me?.data?.display_name as string | undefined)?.split(/\s+/)[0] ?? null
   if (queue.error) throw new Error('load_failed')
 
   const reviews = (queue.data ?? []) as { checkin_id: string; client_id: string; display_name: string; week_start: string; submitted_at: string }[]
@@ -143,10 +150,18 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
 
   return (
     <div className="today">
-      <PageHeader title="Today" sub={subline} actions={<>
-        {firstReview ? <Link className="btn" href={`/coach/${ws}/review/${firstReview.checkin_id}`}><Icon name="check" size={15} /> Start reviewing</Link> : null}
-        <Link className="btn secondary" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite client</Link>
-      </>} />
+      <section className="welcome" aria-labelledby="today-h">
+        <div className="wtext">
+          <p className="wgreet">{greeting(now, tz)}{firstName ? `, ${firstName}` : ''}</p>
+          <h1 id="today-h">Today</h1>
+          <p className="wsub">{subline}</p>
+          <div className="wacts">
+            {firstReview ? <Link className="btn" href={`/coach/${ws}/review/${firstReview.checkin_id}`}><Icon name="check" size={15} /> Start reviewing</Link> : null}
+            <Link className="btn secondary" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite client</Link>
+          </div>
+        </div>
+        <div className="wart" aria-hidden="true"><Photo k="todayCoach" sizes="(min-width: 768px) 45vw, 100vw" position="55% 40%" /></div>
+      </section>
 
       {requests.count ? (
         <p className="card notice"><strong>{requests.count === 1 ? '1 data request' : `${requests.count} data requests`}</strong> from clients need a reply within one month. <Link href={`/coach/${ws}/requests`}>See requests</Link></p>
@@ -178,7 +193,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
               <Link className="small" href={`/coach/${ws}/clients`}>All clients</Link>
             </header>
             {!list.length ? (
-              <EmptyState icon="userPlus" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}>Invite your first client</Link>}>
+              <EmptyState photo="together" icon="userPlus" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}>Invite your first client</Link>}>
                 <p>Clients you invite show up here when a check-in is waiting or they go quiet.</p>
               </EmptyState>
             ) : !attention.length ? (
