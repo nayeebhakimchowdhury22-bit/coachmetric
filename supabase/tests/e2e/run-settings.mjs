@@ -31,7 +31,7 @@ const q = await open('coach', { width: 1280, height: 900 }, { scale: 2 })
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 await q.getByRole('link', { name: 'Settings' }).click()
 await q.waitForURL(/\/settings$/); await q.locator('main h2').first().waitFor()
-ok('Settings page has Profile, Preferences, Emails, Logo and Branding', (await q.locator('main h2').allInnerTexts()).join('|') === 'Profile|Preferences|Emails to you|Logo and app icon|Branding', (await q.locator('main h2').allInnerTexts()).join('|'))
+ok('Settings page has Profile, Preferences, Emails, Messages, Logo and Branding', (await q.locator('main h2').allInnerTexts()).join('|') === 'Profile|Preferences|Emails to you|Messages|Logo and app icon|Branding', (await q.locator('main h2').allInnerTexts()).join('|'))
 
 // 2. Profile saves only on Save, and the business name appears in the frame.
 await q.getByRole('textbox', { name: 'Business name (optional)' }).fill('Northside Strength')

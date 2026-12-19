@@ -9,6 +9,7 @@ import { MetricDay } from './MetricDay'
 import { loadDailyCheckin } from '@/lib/app/daily-checkin'
 import { DayPicker } from '@/components/client/DayPicker'
 import { TaskRow } from '@/components/client/TaskRow'
+import { myThread } from '@/lib/app/message-data'
 import { PhotoPicker, type DayPhoto } from '@/components/client/PhotoPicker'
 import { greeting } from '@/lib/app/dashboard'
 import { nextSession } from '@/lib/app/plan'
@@ -29,7 +30,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan] = await Promise.all([
+  const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan, thread] = await Promise.all([
     loadDailyCheckin(supabase, client.id, workspace.units, today, date),
     supabase.from('progress_photos').select('id, pose').eq('client_id', client.id).eq('local_date', date),
     supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', lastWeek).maybeSingle(),
@@ -48,7 +49,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
       .order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(1).maybeSingle(),
     // A session the coach planned for today on the calendar comes first.
     supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: today, to_d: today }),
+    myThread(supabase, ws),
   ])
+  const newMsgs = thread?.unread ?? 0
   const rows = daily.rows
 
   type PlanSessions = { programme_sessions: { id: string; name: string; position: number; session_exercises: { count: number }[] }[] } | null
@@ -81,9 +84,10 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
       </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
 
-      {(!intake.data && !archived) || unread.data?.length || (!lastCheckin.data && !archived) ? (
+      {(!intake.data && !archived) || unread.data?.length || newMsgs || (!lastCheckin.data && !archived) ? (
         <div className="tasklist" aria-label="To do">
           {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
+          {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
           {unread.data?.length ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
           {!lastCheckin.data && !archived ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
         </div>

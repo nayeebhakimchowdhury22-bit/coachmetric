@@ -6,6 +6,7 @@ import { LogoForm } from './LogoForm'
 import { brandAssetPath } from '@/lib/app/logo-check'
 import { PreferencesForm } from './PreferencesForm'
 import { EmailReminders } from '@/components/EmailReminders'
+import { MessageSettingsForm } from './MessageSettingsForm'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const uid = await currentUserId()
   const [me, row, user, reminders] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
-    supabase.from('workspaces').select('invite_theme, invite_reply_to, brand_revision').eq('id', ws).single(),
+    supabase.from('workspaces').select('invite_theme, invite_reply_to, brand_revision, message_hours, reply_hours').eq('id', ws).single(),
     supabase.auth.getUser(),
     supabase.rpc('my_email_reminders'),
   ])
@@ -43,6 +44,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
           <h2 id="s-email" className="sechead">Emails to you</h2>
           <EmailReminders plain initial={reminders.data !== false} label="Missed check-in alerts"
             hint="One email on Wednesday if any client hasn't sent last week's check-in. It never names the client." />
+        </section>
+        <section className="card" aria-labelledby="s-msg">
+          <h2 id="s-msg" className="sechead">Messages</h2>
+          <MessageSettingsForm ws={ws} hours={row.data.message_hours ?? ''} reply={row.data.reply_hours ?? null} />
         </section>
       </div>
 

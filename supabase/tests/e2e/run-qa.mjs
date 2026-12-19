@@ -38,6 +38,7 @@ const pages = [
   ...['overview', 'progress', 'checkins', 'training', 'habits', 'goals', 'account'].map((t) => `/clients/${client.id}?tab=${t}`),
   '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/exercises', '/habits', '/forms', '/forms?form=intake',
   '/calendar', '/calendar?view=month', '/alerts', '/settings', '/billing', '/requests', '/invite', '/help',
+  '/messages', `/messages/${client.id}`,
   '/board', '/board?view=drafts', '/board/new?kind=event', '/board/new?kind=poll', `/board/${bev.id}`, `/board/${bpoll.id}`, '/board/preview', `/board/preview/${bpoll.id}`,
 ]
 

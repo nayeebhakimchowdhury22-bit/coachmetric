@@ -21,7 +21,10 @@ export async function openAlert(ws: string, alertId: string) {
   if (!a) redirect(`/home`)
   await supabase.rpc('mark_alerts_read', { ws: p.data.ws, ids: [p.data.id] })
   paths(p.data.ws)
-  redirect(alertLink(p.data.ws, a))
+  // Message alerts go to different pages for each side.
+  const { data: mine } = a.kind === 'message_received' ? await supabase.rpc('my_memberships') : { data: null }
+  const owner = (mine as { workspace_id: string; role: string }[] | null)?.some((m) => m.workspace_id === p.data.ws && m.role === 'owner')
+  redirect(alertLink(p.data.ws, a, owner ? 'coach' : 'client'))
 }
 
 export async function markAllAlertsRead(ws: string) {

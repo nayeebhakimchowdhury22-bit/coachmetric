@@ -6,7 +6,7 @@ import type { IconName } from '../../components/Icon.tsx'
 export type AlertRow = { id: string; kind: string; created_at: string; read_at: string | null; client_id: string | null; subject_id: string | null }
 export type Role = 'coach' | 'client'
 
-export const KINDS: Record<string, { role: Role; icon: IconName; setting: string }> = {
+export const KINDS: Record<string, { role: Role | 'both'; icon: IconName; setting: string }> = {
   checkin_submitted: { role: 'coach', icon: 'clipboard', setting: 'A client sends a check-in' },
   skip_requested: { role: 'coach', icon: 'calendar', setting: 'A client asks to skip a check-in' },
   rights_requested: { role: 'coach', icon: 'shield', setting: 'A client makes a data request' },
@@ -16,8 +16,9 @@ export const KINDS: Record<string, { role: Role; icon: IconName; setting: string
   programme_assigned: { role: 'client', icon: 'dumbbell', setting: 'Your coach gives you a programme' },
   board_posted: { role: 'client', icon: 'megaphone', setting: 'Your coach posts on the board' },
   reminder: { role: 'client', icon: 'bell', setting: 'Reminders' },
+  message_received: { role: 'both', icon: 'message', setting: 'A new message arrives' },
 }
-export const kindsFor = (role: Role) => Object.entries(KINDS).filter(([k, v]) => v.role === role && k !== 'reminder').map(([k]) => k)
+export const kindsFor = (role: Role) => Object.entries(KINDS).filter(([k, v]) => (v.role === role || v.role === 'both') && k !== 'reminder').map(([k]) => k)
 
 const weekText = (iso?: string) => iso ? ` for the week of ${new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : ''
 
@@ -33,11 +34,13 @@ export function alertText(kind: string, name: string | null, week?: string, titl
     case 'programme_assigned': return 'Your coach gave you a programme'
     case 'board_posted': return title ? `New on the board: ${title}` : 'Your coach posted on the board'
     case 'reminder': return 'Your weekly check-in is open'
+    // The coach's alert carries the client's name; the client's has none.
+    case 'message_received': return name ? `${name} sent you a message` : 'Your coach sent you a message'
     default: return 'Something changed'
   }
 }
 
-export function alertLink(ws: string, a: Pick<AlertRow, 'kind' | 'client_id' | 'subject_id'>): string {
+export function alertLink(ws: string, a: Pick<AlertRow, 'kind' | 'client_id' | 'subject_id'>, role?: Role): string {
   const coach = `/coach/${ws}`, client = `/c/${ws}`
   switch (a.kind) {
     case 'checkin_submitted': return a.subject_id ? `${coach}/review/${a.subject_id}` : `${coach}/checkins`
@@ -49,6 +52,7 @@ export function alertLink(ws: string, a: Pick<AlertRow, 'kind' | 'client_id' | '
     case 'programme_assigned': return `${client}/train`
     case 'board_posted': return a.subject_id ? `${client}/board/${a.subject_id}` : `${client}/board`
     case 'reminder': return `${client}/checkin`
+    case 'message_received': return role === 'coach' ? (a.client_id ? `${coach}/messages/${a.client_id}` : `${coach}/messages`) : `${client}/messages`
     default: return KINDS[a.kind]?.role === 'client' ? client : coach
   }
 }
