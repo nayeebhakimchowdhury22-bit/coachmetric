@@ -44,6 +44,7 @@ const q = await ctx.newPage(); q.on('pageerror', (e) => errors.push(e.message))
 
 await q.goto(`${B}/coach/${ws}/review/${lastId}`, { waitUntil: 'networkidle' })
 const panel = q.locator('section', { has: q.getByRole('heading', { name: 'What changed' }) })
+await panel.locator('.samelist summary').click()
 const text = await panel.innerText()
 ok('weekly mean and coverage 76.6 kg (6/7)', /76\.6 kg/.test(text) && text.includes('6/7 days'))
 ok('change −0.7 kg and −0.91%', text.includes('−0.7 kg') && text.includes('−0.91%'), text.replace(/\s+/g, ' ').slice(0, 300))
@@ -56,17 +57,18 @@ await q.screenshot({ path: '/mnt/project-files/coachmetric/redesign/17-coach-pro
 await panel.getByRole('link', { name: 'Energy this week' }).click()
 ok('deep link targets the answer row', q.url().endsWith('#a-energy') && await q.locator('#a-energy').evaluate((el) => el.matches(':target')))
 
-// Trend chart: phase range, daily view and table.
+// Trend chart: the phase plan line, the check-in week marked, daily view and table.
 const trend = q.locator('section', { has: q.getByRole('heading', { name: 'Weight trend' }) })
-await trend.getByRole('button', { name: 'Phase' }).click()
-ok('phase range shows the phase name', (await trend.innerText()).includes('Winter cut'))
+ok('the plan line is named after the phase', (await trend.locator('.serieslegend').innerText()).includes('Winter cut plan'))
+ok('the check-in week is marked on the chart', (await trend.locator('.markband rect').count()) === 1 && (await trend.locator('.serieslegend').innerText()).includes('Check-in week'))
 await trend.getByRole('button', { name: 'Daily' }).click()
 await trend.getByText('Show as a table').click()
 ok('daily table lists a missing day as a dash', (await trend.locator('table tbody tr').count()) >= 14 && (await trend.locator('table').innerText()).includes('–'))
 await trend.getByRole('button', { name: 'Weekly' }).click()
 const box = await trend.locator('svg').boundingBox()
 await q.mouse.move(box.x + box.width - 4, box.y + box.height / 2)
-ok('hover shows coverage and rate', (await trend.locator('.tip').innerText()).includes('/7'))
+const tipText = await trend.locator('.tip').innerText()
+ok('hover shows how many days were weighed', /Days recorded\s+\d+\/\d+/.test(tipText), tipText.replace(/\s+/g, ' '))
 await trend.scrollIntoViewIfNeeded(); await q.screenshot({ path: '/mnt/project-files/coachmetric/redesign/18-coach-weight-trend.png' })
 
 // Client page: start a maintain phase, which closes the cut the day before.

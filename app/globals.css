@@ -661,8 +661,6 @@ a.qrow:hover .qmain strong { color: var(--em); }
 .changelist a { font-weight: 600; }
 .anchorrow { scroll-margin-top: 96px; }
 .anchorrow:target, .anchorrow:focus { outline: 2px solid var(--s1); outline-offset: -2px; background: color-mix(in srgb, var(--s1) 8%, transparent); }
-.trendbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
-.trendbar .segtabs { margin: 0; }
 .segtabs button { flex: none; border: 0; background: none; padding: 7px 12px; border-radius: 10px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; color: inherit; min-height: 36px; }
 .segtabs button[aria-pressed=true] { background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12); color: var(--em); }
 .segtabs button:disabled { opacity: .45; cursor: not-allowed; }

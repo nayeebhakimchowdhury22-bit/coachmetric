@@ -22,6 +22,7 @@ export type SeriesProps = {
   empty: string
   defaultGran?: Gran
   headline?: 'mean' | 'trend' // trend: the latest 7-day average and its change over the period (body weight)
+  mark?: { from: string; to: string; label: string } // a span to shade, e.g. the week a check-in covers
 }
 
 // One measure over time. Days, weeks or months; optional 7-day average, target line and the previous
@@ -102,6 +103,8 @@ export function Series(p: SeriesProps) {
   const cur = at === null ? null : b[at] ?? null
   const tipLeft = at === null ? 0 : Math.min(Math.max(x(at) - 100, 0), w - 210)
   const many = n > 70
+  const inMark = (i: number) => !!p.mark && b[i]!.from <= p.mark.to && b[i]!.to >= p.mark.from
+  const marked = p.mark ? b.map((_, i) => i).filter(inMark) : []
 
   return (
     <div className="series" ref={box}>
@@ -147,6 +150,12 @@ export function Series(p: SeriesProps) {
               </g>
             ))}
             {b.map((pt, i) => (i % every === 0 ? <text key={pt.k} x={x(i)} y={h - 8} textAnchor="middle" className="tick">{label(pt.k)}</text> : null))}
+            {marked.length ? (
+              <g className="markband">
+                <rect x={x(marked[0]!) - bw / 2} y={m.t} width={bw * marked.length} height={ih} />
+                <text x={x(marked[0]!) - bw / 2 + 4} y={m.t + 11} className="tick">{p.mark!.label}</text>
+              </g>
+            ) : null}
             {at !== null ? <rect x={x(at) - bw / 2} y={m.t} width={bw} height={ih} fill="var(--hover)" /> : null}
 
             {p.kind === 'bar' ? b.map((pt, i) => {
@@ -185,6 +194,7 @@ export function Series(p: SeriesProps) {
               {roll && roll[at!] != null ? <span>7-day average <b>{fmt(roll[at!]!)}</b></span> : null}
               {cur.t != null ? <span>{p.targetName ?? 'Target'} <b>{fmt(cur.t)}</b></span> : null}
               {showCmp ? <span>Period before <b>{cur.pv == null ? 'No entry' : fmt(cur.pv)}</b></span> : null}
+              {inMark(at!) ? <span className="muted">{p.mark!.label}</span> : null}
             </div>
           ) : null}
         </div>
@@ -196,6 +206,7 @@ export function Series(p: SeriesProps) {
           {b.some((x) => x.t != null) ? <span><i className="lgdash" />{p.targetName ?? 'Target'}</span> : null}
           {showCmp ? <span><i className={p.kind === 'bar' ? 'lgprev' : 'lgprevline'} />Period before</span> : null}
           {p.kind === 'bar' && b.some((x) => x.v === null) ? <span><i className="lgnone" />No entry</span> : null}
+          {marked.length ? <span><i className="lgmark" />{p.mark!.label}</span> : null}
         </div>
       ) : null}
       {has ? (

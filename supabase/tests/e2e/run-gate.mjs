@@ -65,7 +65,7 @@ await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 await q.goto(`${B}/coach/${ws}/checkins?view=drafts`, { waitUntil: 'networkidle' })
 ok('draft listed under Drafts', await q.getByText('Dana Example').isVisible())
-await q.getByRole('link', { name: /Dana Example/ }).click(); await q.waitForURL(`**/review/${cid}`); await q.locator('form.composer').waitFor()
+await q.getByRole('link', { name: /Dana Example/ }).first().click(); await q.waitForURL(`**/review/${cid}`); await q.locator('form.composer').waitFor()
 ok('draft resumes with the choices kept', (await q.locator('form.composer input[type=checkbox]:checked:not(.nextpick)').count()) === 2)
 await q.getByRole('button', { name: 'Send to client' }).dblclick(); await q.waitForURL((u) => u.pathname.endsWith('/checkins') || (u.pathname.includes('/review/') && !u.pathname.endsWith(cid)))
 const sent = (await db.query('select (select count(*) from public.checkin_reviews where checkin_id = $1)::int r, (select count(*) from public.checkin_review_items where checkin_id = $1)::int i, (select count(*) from public.client_actions where checkin_id = $1)::int a, (select count(*) from public.notifications n join public.client_profiles c on c.membership_id = n.recipient_id where c.display_name = $2 and n.kind = $3)::int note', [cid, 'Dana Example', 'feedback_sent'])).rows[0]

@@ -1,12 +1,16 @@
 import Link from 'next/link'
-import { loadCoach } from '@/lib/app/context'
+import { loadCoach, uuid } from '@/lib/app/context'
+import { loadClientRow, type ProfileClient } from '@/lib/app/client-profile'
+import { ClientPreview } from '@/components/clients/ClientPreview'
+import { RowKeys } from '@/components/clients/RowKeys'
+import { Kpi } from '@/components/Kpi'
 import { addDays, weekStart } from '@/lib/domain/dates'
 import {
   missingFor, hoursSince, viewRows, statusOf, medianReplyHours, nameMatches, pickRange, waitText,
   VIEWS, RANGES, REASONS, OVERDUE_DAYS, STATUS_LABEL, type View, type QueueCheckin, type SkipRow,
 } from '@/lib/app/queue'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
-import { Icon, type IconName } from '@/components/Icon'
+import { Icon } from '@/components/Icon'
 import { SubmitOnChange } from '@/components/SubmitOnChange'
 import { SkipDecision } from './SkipDecision'
 
@@ -26,7 +30,7 @@ type Raw = {
   review_drafts: { updated_at: string } | { updated_at: string }[] | null
   client_actions: { completed_at: string | null }[] | null
 }
-type Search = { view?: string; q?: string; range?: string; order?: string }
+type Search = { view?: string; q?: string; range?: string; order?: string; preview?: string }
 
 export default async function Checkins({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<Search> }) {
   const { ws } = await params
@@ -88,19 +92,36 @@ export default async function Checkins({ params, searchParams }: { params: Promi
     if (qq) p.set('q', qq)
     if (rr) p.set('range', rr)
     if (oo) p.set('order', oo)
+    if (extra.preview) p.set('preview', extra.preview)
     const s = p.toString()
     return `/coach/${ws}/checkins${s ? `?${s}` : ''}`
   }
   const filtered = !!q || range.key !== '8' || !!order
-  const formsLink = <Link className="btn secondary" href={`/coach/${ws}/forms`}><Icon name="check" size={18} /> Check-in questions</Link>
+  const formsLink = <Link className="btn secondary" href={`/coach/${ws}/forms`}><Icon name="clipboard" size={15} /> Check-in questions</Link>
   const formLine = form.data
     ? <p>Clients answer your published form, “{form.data.name}”.</p>
     : <p>Clients answer the CoachMetric standard questions until you publish your own in Forms.</p>
 
+  // Quick look at one client without leaving the list.
+  const pvId = sp.preview && uuid.safeParse(sp.preview).success && roster.some((r) => r.id === sp.preview) ? sp.preview : null
+  let previewEl: React.ReactNode = null
+  if (pvId) {
+    const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
+    if (pc) {
+      const row = await loadClientRow(supabase, ws, pc as ProfileClient, today, tz)
+      previewEl = <ClientPreview supabase={supabase} ws={ws} row={row} today={today} units={workspace.units} closeHref={href(view)} />
+    }
+  }
+
+  // The oldest check-in still waiting for a first reply: where "Start reviewing" begins.
+  const first = viewRows(all, 'waiting', now)[0] ?? null
   const header = (
     <PageHeader title="Check-ins"
-      sub={`Weekly check-ins from your clients. A check-in waiting more than ${OVERDUE_DAYS} days for a reply is marked overdue.`}
-      actions={formsLink} />
+      sub={roster.length ? `${counts.waiting ? `${counts.waiting} to review${counts.overdue ? `, ${counts.overdue} overdue` : ''}` : 'Nothing to review'} · ${range.label}` : undefined}
+      actions={<>
+        {first ? <Link className="btn" href={`/coach/${ws}/review/${first.id}`}><Icon name="check" size={15} /> Start reviewing</Link> : null}
+        {formsLink}
+      </>} />
   )
 
   // Nobody to hear from yet: explain what has to happen first.
@@ -120,19 +141,18 @@ export default async function Checkins({ params, searchParams }: { params: Promi
     )
   }
 
-  const Stat = ({ v, icon, tone, title, value, sub }: { v: View; icon: IconName; tone: string; title: string; value: number; sub: string }) => (
-    <Link className="statcard card" href={href(v)} aria-current={view === v ? 'true' : undefined}>
-      <span className="stattop"><span className="chip" style={{ color: tone }}><Icon name={icon} size={18} /></span>{title}</span>
-      <span className="statval">{value}</span>
-      <span className="statsub">{sub}</span>
-    </Link>
-  )
-
   const Who = ({ id, name, to, sub }: { id: string; name: string; to: string; sub?: string }) => (
     <span className="who">
       <span className="avatar" aria-hidden="true">{initials(name)}</span>
-      <Link href={to}><strong id={`n-${id}`}>{name}</strong>{sub ? <span className="small">{sub}</span> : null}</Link>
+      <Link href={to} data-primary><strong id={`n-${id}`}>{name}</strong>{sub ? <span className="small">{sub}</span> : null}</Link>
     </span>
+  )
+  // A client can have several rows (one per week); only the first preview button carries the id that
+  // focus returns to when the preview closes.
+  const peeked = new Set<string>()
+  const Peek = ({ client, name }: { client: string; name: string }) => (
+    <Link className="iconbtn" id={peeked.has(client) ? undefined : (peeked.add(client), `pv-${client}`)} data-preview href={href(view, { preview: client })} scroll={false} aria-label={`Preview ${name}`} title="Preview (P)">
+      <Icon name="panel" size={16} /></Link>
   )
 
   const empty = (() => {
@@ -165,15 +185,18 @@ export default async function Checkins({ params, searchParams }: { params: Promi
     <>
       {header}
 
-      <div className="statgrid stat5">
-        <Stat v="waiting" icon="clipboard" tone="var(--t-blue)" title="To review" value={counts.waiting}
-          sub={counts.overdue ? `${counts.overdue} overdue` : 'None overdue'} />
-        <Stat v="overdue" icon="clock" tone="var(--t-rose)" title="Overdue" value={counts.overdue} sub={`Waiting ${OVERDUE_DAYS}+ days for a reply`} />
-        <Stat v="drafts" icon="edit" tone="var(--t-violet)" title="Drafts" value={counts.drafts} sub="Replies you started" />
-        <Stat v="reviewed" icon="checkCircle" tone="var(--em)" title="Replied" value={counts.reviewed}
-          sub={median === null ? 'No replies in this range' : `Median reply time ${waitText(median)}`} />
-        <Stat v="missing" icon="pause" tone="var(--t-amber)" title="Not in yet" value={counts.missing} sub={`For the week of ${label(lastWeek)}`} />
-      </div>
+      <section className="statgrid stat5" aria-label="Summary">
+        <Kpi label="To review" value={String(counts.waiting)} sub={counts.overdue ? `${counts.overdue} overdue` : 'None overdue'} href={href('waiting')} current={view === 'waiting'}
+          define="Check-ins in this range still waiting for your first reply, drafts not included." />
+        <Kpi label="Overdue" value={String(counts.overdue)} sub={`Waiting ${OVERDUE_DAYS}+ days`} href={href('overdue')} current={view === 'overdue'}
+          define={`Waiting ${OVERDUE_DAYS} days or more for your first reply.`} />
+        <Kpi label="Drafts" value={String(counts.drafts)} sub="Replies you started" href={href('drafts')} current={view === 'drafts'}
+          define="Replies you have started and not sent." />
+        <Kpi label="Replied" value={String(counts.reviewed)} sub={median === null ? 'No replies in this range' : `Median reply time ${waitText(median)}`} href={href('reviewed')} current={view === 'reviewed'}
+          define="Check-ins in this range you have replied to. Reply time runs from when the client sent it to when you replied." />
+        <Kpi label="Not in yet" value={String(counts.missing)} sub={`Week of ${label(lastWeek)}`} href={href('missing')} current={view === 'missing'}
+          define={`Active clients with no check-in and no agreed skip for the week of ${label(lastWeek)}.`} />
+      </section>
 
       <form className="filterbar" method="get" action={`/coach/${ws}/checkins`} role="search" aria-label="Filter check-ins">
         {view !== 'waiting' ? <input type="hidden" name="view" value={view} /> : null}
@@ -208,7 +231,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
         ))}
       </nav>
 
-      <section className="card tablecard" aria-label={VIEWS.find((v) => v.key === view)!.label}>
+      <section className="card tablecard" id="cklist" aria-label={VIEWS.find((v) => v.key === view)!.label}>
         {view === 'missing' ? (
           !missing.length ? <EmptyState icon="checkCircle" title={q ? `No one matching “${q}” is missing` : 'Everyone is in'}>
             <p>Every active client has sent the check-in for the week of {label(lastWeek)}, or has an agreed skip.</p></EmptyState> : (
@@ -216,13 +239,13 @@ export default async function Checkins({ params, searchParams }: { params: Promi
               <caption className="sr">Active clients who haven't sent the check-in for the week of {label(lastWeek)}. Approved skips are left out.</caption>
               <thead><tr><th scope="col">Client</th><th scope="col">Week</th><th scope="col">Status</th><th scope="col" className="actcell"><span className="sr">Action</span></th></tr></thead>
               <tbody>{missing.map((m) => (
-                <tr key={m.id}>
+                <tr key={m.id} data-row aria-current={pvId === m.id ? 'true' : undefined}>
                   <td className="first"><Who id={m.id} name={m.name} to={`/coach/${ws}/clients/${m.id}`} /></td>
                   <td data-label="Week">{weekLabel(lastWeek)}</td>
                   <td data-label="Status">{m.skipPending ? <span className="sbadge skip">Asked to skip</span> : <span className="sbadge missing">Not in yet</span>}</td>
-                  <td className="actcell">{m.skipPending
+                  <td className="actcell"><span className="rowacts">{m.skipPending
                     ? <Link className="btn small secondary" href={href('skips')} aria-describedby={`n-${m.id}`}>Decide on skip</Link>
-                    : <Link className="btn small secondary" href={`/coach/${ws}/clients/${m.id}`} aria-describedby={`n-${m.id}`}>Open client</Link>}</td>
+                    : <Link className="btn small secondary" href={`/coach/${ws}/clients/${m.id}`} aria-describedby={`n-${m.id}`}>Open client</Link>}<Peek client={m.id} name={m.name} /></span></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -232,13 +255,13 @@ export default async function Checkins({ params, searchParams }: { params: Promi
             <table className="dtable">
               <thead><tr><th scope="col">Client</th><th scope="col">Week</th><th scope="col">Reason</th><th scope="col">Asked</th><th scope="col" className="actcell">Decision</th></tr></thead>
               <tbody>{skipRows.map((s) => (
-                <tr key={s.id}>
+                <tr key={s.id} data-row aria-current={pvId === s.client_id ? 'true' : undefined}>
                   <td className="first"><Who id={s.id} name={s.name} to={`/coach/${ws}/clients/${s.client_id}`} /></td>
                   <td data-label="Week">{weekLabel(s.week_start)}</td>
                   <td data-label="Reason">{REASONS[s.reason] ?? s.reason}</td>
                   <td data-label="Asked">{dayLabel(s.requested_at, tz)}</td>
-                  <td className="actcell">{s.status === 'pending' ? <SkipDecision ws={ws} id={s.id} name={s.name} />
-                    : <span className={`sbadge ${s.status === 'approved' ? 'reviewed' : 'muted'}`}>{s.status === 'approved' ? 'Approved' : s.status === 'declined' ? 'Declined' : 'Withdrawn'}</span>}</td>
+                  <td className="actcell"><span className="rowacts">{s.status === 'pending' ? <SkipDecision ws={ws} id={s.id} name={s.name} />
+                    : <span className={`sbadge ${s.status === 'approved' ? 'reviewed' : 'muted'}`}>{s.status === 'approved' ? 'Approved' : s.status === 'declined' ? 'Declined' : 'Withdrawn'}</span>}<Peek client={s.client_id} name={s.name} /></span></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -251,7 +274,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
               const to = `/coach/${ws}/review/${r.id}`
               const waited = hoursSince(r.submitted_at, now)
               return (
-                <tr key={r.id}>
+                <tr key={r.id} data-row aria-current={pvId === r.client_id ? 'true' : undefined}>
                   <td className="first"><Who id={r.id} name={r.name} to={to} /></td>
                   <td data-label="Week">{weekLabel(r.week_start)}</td>
                   <td data-label="Sent">{dayLabel(r.submitted_at, tz)}<span className="cellsub">{ago(waited)}</span></td>
@@ -259,19 +282,22 @@ export default async function Checkins({ params, searchParams }: { params: Promi
                   <td data-label="Follow-up">{st === 'reviewed' ? (
                     <>{r.acknowledged_at ? 'Read by client' : 'Not read yet'}<span className="cellsub">{r.actions_total ? `${r.actions_done} of ${r.actions_total} actions done` : `Replied ${dayLabel(r.reviewed_at!, tz)}`}</span></>
                   ) : st === 'draft' ? <>Draft saved<span className="cellsub">{ago(hoursSince(r.draft_at!, now))}</span></>
-                    : <>Waiting {waitText(waited)}<span className="cellsub">{st === 'overdue' ? 'Reply now to keep on track' : 'For your reply'}</span></>}</td>
-                  <td className="actcell">
+                    : <>Waiting {waitText(waited)}</>}</td>
+                  <td className="actcell"><span className="rowacts">
                     <Link className={`btn small${st === 'pending' || st === 'overdue' ? '' : ' secondary'}`} href={to} aria-describedby={`n-${r.id}`}>
                       {st === 'draft' ? 'Resume' : st === 'reviewed' ? 'View' : 'Review'}
                     </Link>
-                  </td>
+                    <Peek client={r.client_id} name={r.name} />
+                  </span></td>
                 </tr>
               )
             })}</tbody>
           </table>
         )}
       </section>
-      <p className="small muted">{range.label}{q ? `, clients matching “${q}”` : ''}. Not in yet always shows the week of {label(lastWeek)}.</p>
+      <p className="keyhint small muted" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open · <kbd>P</kbd> preview</p>
+      <RowKeys within="#cklist" />
+      {previewEl}
     </>
   )
 }

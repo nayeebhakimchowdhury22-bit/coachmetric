@@ -670,3 +670,130 @@ dialog.dlg::backdrop { background: rgb(2 6 23 / .45); }
 /* directory at tablet widths: drop the columns the preview and profile repeat */
 @container dtable (max-width: 1000px) and (min-width: 621px) { .dirtable .c-prog, .dirtable .c-last { display: none; } }
 @container dtable (max-width: 800px) and (min-width: 621px) { .dirtable .c-rate { display: none; } }
+
+/* ---------- check-ins review workspace ---------- */
+.reviewpage .pagehead { margin-bottom: 12px; }
+.reviewpage .pager { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; gap: 8px; flex-wrap: nowrap; }
+.reviewpage .pager > .small { white-space: nowrap; font-size: 12.5px; }
+.reviewpage .pagerbtns { gap: 4px; }
+.reviewpage .pagerbtns .btn { margin: 0; }
+.app.wide .jumpnav { position: sticky; top: var(--top); z-index: 6; gap: 2px; margin: 0 0 14px; padding: 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.app.wide .jumpnav a { padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-size: 13px; font-weight: 500; color: var(--mut); margin-bottom: -1px; }
+.app.wide .jumpnav a:hover { color: var(--ink); border-color: var(--line2); }
+.app.wide .jumpnav .tojump { margin-left: auto; color: var(--em); }
+@media (min-width: 1100px) { .app.wide .jumpnav .tojump { display: none; } }
+.reviewmain { display: grid; gap: 16px; min-width: 0; }
+.app.wide .reviewmain > .card { margin: 0; }
+.app.wide .reviewgrid section[aria-labelledby], .app.wide #reply { scroll-margin-top: calc(var(--top) + 48px); }
+.panelbody { padding: 12px 16px 14px; }
+.panelbody > :first-child { margin-top: 0; }
+.panelbody > :last-child { margin-bottom: 0; }
+.app.wide .flagblock { border-radius: var(--r-md); background: var(--raise); padding: 10px 12px; font-size: 13.5px; }
+.app.wide .flagblock p { margin: 0; }
+.app.wide .flagblock p + p { margin-top: 4px; }
+.app.wide .changelist { gap: 0; font-size: 13.5px; }
+.app.wide .changelist li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.app.wide .changelist li:last-child { border-bottom: 0; }
+.app.wide .changelist a { font-weight: 500; color: var(--ink); text-decoration: none; }
+.app.wide .changelist a:hover { text-decoration: underline; }
+.howto { margin-top: 10px; }
+.howto summary { cursor: pointer; font-size: 12.5px; color: var(--mut); padding: 4px 0; display: list-item; }
+.howto summary:hover { color: var(--ink); }
+.howto p { margin: 4px 0 0; }
+.reviewpage .scroll { overflow-x: auto; position: relative; } /* keeps the screen-reader-only "No entry" text inside the scroller */
+.answers, .weekgrid { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.answers th, .answers td { text-align: left; padding: 8px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.answers thead th { font-size: 12px; font-weight: 500; color: var(--mut); background: color-mix(in srgb, var(--raise) 55%, var(--card)); padding: 7px 16px; }
+.answers tbody th { font-weight: 500; color: var(--ink); width: 44%; }
+.answers tbody tr:last-child > * { border-bottom: 0; }
+.answers tr.moved td:nth-child(2) { font-weight: 600; }
+.chg { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--mut); padding: 0 5px; border-radius: var(--r-xs); background: var(--raise); vertical-align: 1px; }
+.app.wide .anchorrow:target, .app.wide .anchorrow:focus { outline: 2px solid var(--em-hi); outline-offset: -2px; background: var(--sel); }
+.weekgrid th, .weekgrid td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+.weekgrid thead th { font-size: 12px; font-weight: 500; color: var(--mut); background: color-mix(in srgb, var(--raise) 55%, var(--card)); }
+.weekgrid thead th span { color: var(--ink); font-weight: 600; }
+.weekgrid tbody th { text-align: left; font-weight: 500; position: sticky; left: 0; background: var(--card); z-index: 1; min-width: 112px; padding-left: 16px; }
+.weekgrid .unit { margin-left: 6px; font-weight: 400; font-size: 12px; color: var(--mut); }
+.weekgrid .cellsub { display: block; font-size: 11.5px; color: var(--mut); font-weight: 400; }
+.weekgrid td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.weekgrid .nd { color: var(--line2); }
+.weekgrid .avg { border-left: 1px solid var(--line); font-weight: 600; padding-right: 16px; padding-left: 12px; }
+.avgn { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--mut); }
+.weekgrid tbody tr:last-child > * { border-bottom: 0; }
+.weekgrid td.wk { max-width: 96px; font-size: 12px; }
+.weekgrid .wkname { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.weekgrid .wkname::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); margin-right: 5px; vertical-align: 1px; }
+.app.wide .sessioncards { gap: 8px; }
+.app.wide .sessioncard { border-radius: var(--r-md); padding: 10px 12px; }
+.app.wide .sessioncard header strong { font-size: 13.5px; font-weight: 600; }
+.app.wide .sessioncard summary { min-height: 32px; font-size: 13.5px; }
+.app.wide .sessioncard .pill { border-radius: var(--r-xs); font-size: 12px; font-weight: 500; padding: 1px 6px; margin-left: 6px; }
+.app.wide .sessioncard .records { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.app.wide .sessioncard .records .pill { margin: 0; }
+.app.wide .pill.pr { background: var(--raise); color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
+.app.wide .pill.pr::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--t-amber); }
+.samelist { margin-top: 6px; }
+.samelist summary { cursor: pointer; font-size: 12.5px; color: var(--mut); padding: 4px 0; display: list-item; }
+.samelist summary:hover { color: var(--ink); }
+.app.wide .cmp h4 { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.unlogged { margin: 10px 0 0; }
+.app.wide .actlist { gap: 0; margin: 0; }
+.app.wide .actlist li { border-radius: 0; background: none; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.app.wide .actlist li:last-child { border-bottom: 0; }
+.app.wide .actlist li.late .small { color: var(--t-rose); }
+.app.wide .actlist .tick { border-radius: var(--r-xs); width: 16px; height: 16px; border-width: 1.5px; }
+.markband rect { fill: color-mix(in srgb, var(--brand) 9%, transparent); }
+.markband text { fill: var(--mut); }
+.serieslegend .lgmark { width: 12px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--brand) 18%, transparent); }
+
+/* the reply column: sticky beside the evidence on wide screens, its own scroll, buttons always in view */
+.replycol { min-width: 0; }
+.app.wide .composer { margin: 0; display: flex; flex-direction: column; }
+.composerbody { padding: 4px 16px 8px; }
+.cmpsec { padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.cmpsec:last-child { border-bottom: 0; }
+.cmphead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+.app.wide .cmphead h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.panelbar .savestate { margin: 0 0 0 auto; font-size: 12px; color: var(--mut); display: inline-flex; align-items: center; gap: 6px; }
+.savestate::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--em-hi); }
+.savestate.dirty::before { background: var(--t-amber); }
+.replyprev { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--sel); }
+.replyprev ol { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; counter-reset: rp; }
+.replyprev li { display: flex; align-items: flex-start; gap: 6px; font-size: 13.5px; line-height: 1.45; counter-increment: rp; }
+.replyprev li::before { content: counter(rp) '.'; color: var(--mut); font-variant-numeric: tabular-nums; min-width: 14px; }
+.replyprev li > span { flex: 1; padding-top: 3px; }
+.replyprev .iconbtn { width: 26px; height: 26px; flex: none; }
+.tplfind { display: block; margin: 0 0 6px; }
+.app.wide .tplfind input { min-height: 32px; font-size: 13px; }
+.app.wide .composer .group { margin: 8px 0 0; }
+.app.wide .composer .group legend { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500; margin-bottom: 0; }
+.app.wide .composer .check { margin: 0; padding: 5px 0; font-size: 13.5px; line-height: 1.45; gap: 9px; }
+.app.wide .composer .check[hidden], .composer fieldset[hidden] { display: none; }
+.app.wide .composer .check input { margin-top: 1px; }
+.app.wide .actpick { gap: 0; }
+.app.wide .actpick li { border: 0; border-radius: var(--r-sm); padding: 0 6px; margin: 0 -6px; }
+.app.wide .actpick li.on { background: var(--sel); }
+.app.wide .actpick .check { margin: 0; padding: 6px 0; }
+.app.wide .actpick .due { padding: 0 0 6px 27px; gap: 6px; }
+.app.wide .actpick .due input { min-height: 30px; font-size: 13px; }
+.app.wide .composer .field { gap: 4px; font-size: 13px; }
+.composerfoot { padding: 10px 16px 12px; border-top: 1px solid var(--line); background: var(--card); display: grid; gap: 8px; }
+.composerfoot .check { margin: 0 !important; font-size: 12.5px !important; color: var(--mut); }
+.app.wide .composerfoot .row { margin: 0; display: flex; gap: 8px; justify-content: flex-end; }
+.app.wide .composerfoot .btn { margin: 0; }
+.formerr { margin: 0; font-size: 13px; color: var(--t-rose); }
+.sentlist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.sentpanel h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+@media (min-width: 1100px) {
+  .app.wide .reviewgrid { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); gap: 0 16px; }
+  .app.wide .reviewgrid > .replycol { position: sticky; top: calc(var(--top) + 52px); }
+  .app.wide .replycol > .card { max-height: calc(100vh - var(--top) - 68px); }
+  .app.wide .composerbody, .app.wide .sentpanel .panelbody { overflow-y: auto; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; }
+  .app.wide .sentpanel { display: flex; flex-direction: column; }
+}
+@media (min-width: 1500px) { .app.wide .reviewgrid { grid-template-columns: minmax(0, 1fr) 460px; } }
+@media (max-width: 1099px) { .replycol { margin-top: 16px; } }
+.app.wide .dtable tr[aria-current=true] { background: var(--sel); }
+.app.wide .dtable [data-primary]:focus-visible { outline: 2px solid var(--em-hi); outline-offset: 2px; border-radius: var(--r-xs); }
+.dtable .rowacts .btn { margin: 0; }
+@media (max-width: 767px) { .app.wide .jumpnav { top: 56px; } }

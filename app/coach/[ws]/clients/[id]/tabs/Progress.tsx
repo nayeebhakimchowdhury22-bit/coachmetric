@@ -13,7 +13,10 @@ export async function ProgressTab({ supabase, ws, id, row, today, units, range }
   const r = RANGES.find((x) => x.k === range) ?? RANGES[1]
   const from = addDays(today, -(r.days - 1)), prevFrom = addDays(from, -r.days)
   const [daily, progress] = await Promise.all([loadDaily(supabase, id, prevFrom, today), loadProgress(supabase, id, today, Math.min(26, Math.ceil(r.days / 7)))])
-  const start = row.joined > from ? row.joined : from
+  // Charts start when the client joined, or at their first entry if imported history goes back further.
+  const first = [...daily.obs.values()].flatMap((m) => [...m.keys()]).filter((d) => d >= from).sort()[0]
+  const anchor = first && first < row.joined ? first : row.joined
+  const start = anchor > from ? anchor : from
   const series = (key: string) => {
     const cur = dailyPoints(daily, key, start, today, units)
     const before = dailyPoints(daily, key, addDays(start, -cur.length), addDays(start, -1), units).map((p) => p.v)
@@ -29,7 +32,7 @@ export async function ProgressTab({ supabase, ws, id, row, today, units, range }
         <nav className="segl" aria-label="Period">
           {RANGES.map((x) => <Link key={x.k} href={x.k === '12' ? base : `${base}&range=${x.k}`} aria-current={x.k === r.k ? 'page' : undefined}>{x.label}</Link>)}
         </nav>
-        <span className="small muted">{row.joined > from ? `Since they joined on ${new Date(row.joined + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : `Last ${r.label}`}. Missing days are left out of every average.</span>
+        <span className="small muted">{anchor > from ? `${anchor === row.joined ? 'Since they joined on' : 'Since their first entry on'} ${new Date(anchor + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : `Last ${r.label}`}. Missing days are left out of every average.</span>
       </div>
       {daily.weightOn ? (
         <section className="card panel">

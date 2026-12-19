@@ -21,6 +21,21 @@ export async function seedRoster(db, ws, n = 150) {
   const thisWeek = monday(today)
   const owner = (await q("select id from public.memberships where workspace_id = $1 and role = 'owner'", [ws])).rows[0].id
   const form = (await q("select id from public.questionnaires where workspace_id is null and purpose = 'checkin' order by version desc limit 1")).rows[0].id
+  // Answers use their own sequence so the rest of the roster stays as it was.
+  let s2 = 1912
+  const rnd2 = () => ((s2 = (s2 * 1103515245 + 12345) % 2147483648) / 2147483648)
+  const opts = new Map()
+  for (const r of (await q('select question_key, key from public.questionnaire_options where questionnaire_id = $1 order by question_key, position', [form])).rows) {
+    if (!opts.has(r.question_key)) opts.set(r.question_key, [])
+    opts.get(r.question_key).push(r.key)
+  }
+  const ex = new Map((await q('select name, id from public.exercises where workspace_id is null')).rows.map((r) => [r.name, r.id]))
+  const LIFTS = {
+    'Upper A': [['Bench press', 60], ['Barbell row', 50], ['Overhead press', 35]], 'Lower A': [['Back squat', 80], ['Romanian deadlift', 70], ['Leg press', 120]],
+    'Upper B': [['Incline DB press', 22], ['Lat pulldown', 50], ['Overhead press', 35]], 'Lower B': [['Deadlift', 100], ['Leg press', 120]],
+    'Day 1': [['Back squat', 80], ['Bench press', 60]], 'Day 2': [['Deadlift', 100], ['Overhead press', 35]], 'Day 3': [['Leg press', 120], ['Barbell row', 50]],
+    'Squat day': [['Back squat', 80], ['Leg press', 120]], 'Bench day': [['Bench press', 60], ['Barbell row', 50]], 'Deadlift day': [['Deadlift', 100], ['Romanian deadlift', 70]],
+  }
 
   // Three published programmes with sessions.
   const progs = []
@@ -28,7 +43,15 @@ export async function seedRoster(db, ws, n = 150) {
     const p = (await q('insert into public.programmes (workspace_id, name) values ($1, $2) returning id', [ws, name])).rows[0].id
     const v = (await q('insert into public.programme_versions (workspace_id, programme_id, version) values ($1, $2, 1) returning id', [ws, p])).rows[0].id
     const ss = []
-    for (const [i, sn] of sessions.entries()) ss.push((await q('insert into public.programme_sessions (workspace_id, version_id, position, name) values ($1, $2, $3, $4) returning id', [ws, v, i + 1, sn])).rows[0].id)
+    for (const [i, sn] of sessions.entries()) {
+      const sid = (await q('insert into public.programme_sessions (workspace_id, version_id, position, name) values ($1, $2, $3, $4) returning id', [ws, v, i + 1, sn])).rows[0].id
+      ss.push(sid)
+      for (const [k, [exName, kg]] of (LIFTS[sn] ?? []).entries()) {
+        if (!ex.has(exName)) continue
+        await q("insert into public.session_exercises (workspace_id, session_id, position, exercise_id, sets, rep_low, rep_high, start_kg, effort_kind, effort, rest_seconds) values ($1, $2, $3, $4, 3, 6, 10, $5, 'rpe', 8, 120)",
+          [ws, sid, k + 1, ex.get(exName), kg])
+      }
+    }
     await q('update public.programme_versions set published_at = now() where id = $1', [v])
     progs.push({ p, v, ss })
   }
@@ -82,16 +105,35 @@ export async function seedRoster(db, ws, n = 150) {
         if (level < 0.1 && d > addDays(today, -12)) continue
         if (rnd() < level * 0.5) { wd.push(d); ws2.push(pr.ss[k++ % pr.ss.length]) }
       }
-      if (wd.length) await raw(`insert into public.workout_logs (workspace_id, client_id, version_id, session_id, local_date, completed_at, client_request_id)
-        select $1, $2, $3, s::uuid, d::date, least(now() - interval '5 minutes', (d::date + time '18:30') at time zone 'Europe/London'), gen_random_uuid() from unnest($4::text[], $5::text[]) as t(d, s)`, [ws, id, pr.v, wd, ws2])
+      if (wd.length) {
+        await raw(`insert into public.workout_logs (workspace_id, client_id, version_id, session_id, local_date, started_at, completed_at, client_request_id)
+          select $1, $2, $3, s::uuid, d::date, least(now() - interval '5 minutes', (d::date + time '18:30') at time zone 'Europe/London') - make_interval(mins => 40 + abs(hashtext(d)) % 25),
+            least(now() - interval '5 minutes', (d::date + time '18:30') at time zone 'Europe/London'), gen_random_uuid() from unnest($4::text[], $5::text[]) as t(d, s)`, [ws, id, pr.v, wd, ws2])
+        // Three working sets per planned exercise; loads climb 2.5 kg a fortnight from a per-client start.
+        const f = 0.7 + (i % 7) * 0.1
+        await raw(`insert into public.set_logs (workspace_id, workout_id, exercise_id, set_number, kg, reps)
+          select $1, w.id, se.exercise_id, n, round((se.start_kg * $3 + 2.5 * floor((w.local_date - $4::date) / 14)) / 2.5) * 2.5,
+            se.rep_low + abs(hashtext(w.local_date::text || se.position || n)) % (se.rep_high - se.rep_low + 1)
+          from public.workout_logs w join public.session_exercises se on se.session_id = w.session_id cross join generate_series(1, se.sets) n
+          where w.client_id = $2`, [ws, id, f, joined])
+      }
     }
 
     // Weekly check-ins for full weeks with the coach; all replied to except some of last week's.
+    const ans = new Map()
     for (let wk = monday(joined) === joined ? joined : addDays(monday(joined), 7); wk < thisWeek; wk = addDays(wk, 7)) {
       if (rnd() > Math.max(level, 0.15) + 0.1) continue
       const last = wk === addDays(thisWeek, -7)
       const hoursAgo = last ? 4 + Math.floor(rnd() * 110) : (Date.parse(thisWeek) - Date.parse(wk)) / 3600000 - 150
       const ck = (await q('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start, submitted_at) values ($1, $2, $3, $4, now() - make_interval(hours => $5)) returning id', [ws, id, form, wk, Math.round(hoursAgo)])).rows[0].id
+      // Answers move a step at a time from week to week, so "what changed" has something to say.
+      const keys = [...opts.keys()], picks = keys.map((k) => {
+        const o = opts.get(k), was = ans.get(k)
+        const at = was === undefined ? Math.floor(rnd2() * o.length) : rnd2() < 0.6 ? was : Math.max(0, Math.min(o.length - 1, was + (rnd2() < 0.5 ? -1 : 1)))
+        ans.set(k, at)
+        return o[at]
+      })
+      await q('insert into public.checkin_answers (workspace_id, checkin_id, questionnaire_id, question_key, option_key) select $1, $2, $3, k, o from unnest($4::text[], $5::text[]) as t(k, o)', [ws, ck, form, keys, picks])
       if (last && i % 5 === 0) continue // waiting for a reply
       if (last && i % 11 === 0) { await q("insert into public.review_drafts (checkin_id, workspace_id, updated_by, updated_at) values ($1, $2, $3, now() - interval '2 hours')", [ck, ws, owner]); continue }
       await q('insert into public.checkin_reviews (checkin_id, workspace_id, reviewer_id, reviewed_at, acknowledged_at) values ($1, $2, $3, now() - make_interval(hours => $4), $5)', [ck, ws, owner, Math.max(1, Math.round(hoursAgo) - 20), rnd() < 0.7 ? new Date(Date.now() - Math.max(0, Math.round(hoursAgo) - 30) * 3600000).toISOString() : null])
