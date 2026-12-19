@@ -16,6 +16,17 @@ export async function loadAlerts(supabase: SupabaseClient, ws: string, coach: bo
   if (unread.error || read.error) throw new Error('load_failed')
   const more = (unread.data?.length ?? 0) > 100
   const rows = [...(unread.data ?? []).slice(0, 100), ...(read.data ?? [])] as AlertRow[]
+  const items = await withNames(supabase, rows, coach)
+  return { items, more, muted: (mutes.data ?? []).map((m) => m.kind as string) }
+}
+
+export async function unreadAlerts(supabase: SupabaseClient, ws: string) {
+  const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).is('read_at', null)
+  return count ?? 0
+}
+
+// Adds the client names and check-in weeks that alert text needs.
+async function withNames(supabase: SupabaseClient, rows: AlertRow[], coach: boolean): Promise<AlertItem[]> {
   const clientIds = [...new Set(rows.map((r) => r.client_id).filter((x): x is string => !!x))]
   const checkinIds = [...new Set(rows.filter((r) => r.kind === 'checkin_submitted' || r.kind === 'feedback_sent').map((r) => r.subject_id).filter((x): x is string => !!x))]
   const skipIds = [...new Set(rows.filter((r) => r.kind === 'skip_requested').map((r) => r.subject_id).filter((x): x is string => !!x))]
@@ -26,11 +37,12 @@ export async function loadAlerts(supabase: SupabaseClient, ws: string, coach: bo
   ])
   const name = new Map((names.data ?? []).map((n) => [n.id, n.display_name]))
   const week = new Map([...(weeks.data ?? []), ...(skips.data ?? [])].map((w) => [w.id, w.week_start]))
-  const items: AlertItem[] = rows.map((r) => ({ ...r, name: r.client_id ? name.get(r.client_id) ?? null : null, week: r.subject_id ? week.get(r.subject_id) : undefined }))
-  return { items, more, muted: (mutes.data ?? []).map((m) => m.kind as string) }
+  return rows.map((r) => ({ ...r, name: r.client_id ? name.get(r.client_id) ?? null : null, week: r.subject_id ? week.get(r.subject_id) : undefined }))
 }
 
-export async function unreadAlerts(supabase: SupabaseClient, ws: string) {
-  const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).is('read_at', null)
-  return count ?? 0
+// The latest alerts for the notification panel, newest first, read or not.
+export async function latestAlerts(supabase: SupabaseClient, ws: string, coach: boolean, n = 12) {
+  const { data, error } = await supabase.from('notifications').select(COLS).eq('workspace_id', ws).order('created_at', { ascending: false }).order('id').limit(n)
+  if (error) throw new Error('load_failed')
+  return withNames(supabase, (data ?? []) as AlertRow[], coach)
 }

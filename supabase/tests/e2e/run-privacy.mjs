@@ -39,7 +39,7 @@ const c = await persona('coach'); let q = c.page
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 ok('coach Today shows the open request', await q.getByText('1 data request').isVisible())
 await q.getByRole('link', { name: 'See requests' }).click(); await q.waitForURL('**/requests')
-ok('request page lists Blake', await q.getByText('Blake Example').isVisible())
+ok('request page lists Blake', await q.getByText('Blake Example').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
 await shot(q, 'privacy-coach-requests')
 await q.goto(`${B}/coach/${ws}/clients/${blakeId}`, { waitUntil: 'networkidle' })
 const [cdl] = await Promise.all([q.waitForEvent('download'), q.getByRole('link', { name: 'Download their data' }).click()])

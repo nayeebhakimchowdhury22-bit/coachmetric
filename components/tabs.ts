@@ -1,9 +1,10 @@
 // Navigation. Plain data, so server layouts can build it.
-// `mobile` items also appear in the phone's bottom bar (five at most); the rest show in the sidebar,
+// `mobile` items also appear in the phone's bottom bar (five at most; coaches get four plus More); the rest show in the sidebar,
 // and on phones in the account menu.
 import type { IconName } from './Icon'
 
-export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string; also?: string[] }
+// `key` is the letter for the G-then-letter keyboard shortcut (coach portal).
+export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string; also?: string[]; key?: string }
 export type NavSection = { title: string; tabs: Tab[] }
 
 export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
@@ -25,27 +26,27 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
   {
     title: 'Workspace',
     tabs: [
-      { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true },
-      { href: `/coach/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: badges.alerts || undefined },
-      { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined, also: [`/coach/${ws}/review`] },
-      { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true },
-      { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'userPlus', mobile: true },
-      { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar' },
+      { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true, key: 't' },
+      { href: `/coach/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: badges.alerts || undefined, key: 'a' },
+      { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined, also: [`/coach/${ws}/review`], key: 'k' },
+      { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true, key: 'c' },
+      { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'userPlus', key: 'i' },
+      { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar', mobile: true, key: 'l' },
     ],
   },
   {
     title: 'Coaching',
     tabs: [
-      { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', mobile: true },
-      { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity' },
-      { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame' },
-      { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check' },
+      { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', key: 'p' },
+      { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity', key: 'e' },
+      { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame', key: 'h' },
+      { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check', key: 'f' },
     ],
   },
   {
     title: 'Manage',
     tabs: [
-      { href: `/coach/${ws}/settings`, label: 'Settings', icon: 'settings', badge: badges.requests || undefined,
+      { href: `/coach/${ws}/settings`, label: 'Settings', icon: 'settings', badge: badges.requests || undefined, key: 's',
         also: [`/coach/${ws}/billing`, `/coach/${ws}/requests`, `/coach/${ws}/import`] },
       { href: `/coach/${ws}/help`, label: 'Help', icon: 'help' },
     ],

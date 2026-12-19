@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { friendlyError } from '@/lib/validation'
-import { alertLink, KINDS } from '@/lib/app/alerts'
+import { alertLink, alertText, KINDS } from '@/lib/app/alerts'
+import { latestAlerts } from '@/lib/app/alert-data'
 
 // CM18. Row-level security limits every read to the caller's own alerts; the database checks the rest.
 const uuid = z.uuid()
@@ -37,4 +38,20 @@ export async function setAlertMute(ws: string, kind: string, muted: boolean): Pr
   const { error } = await supabase.rpc('set_alert_mute', { ws: p.data.ws, p_kind: p.data.kind, muted: p.data.muted })
   if (error) return { ok: false, error: friendlyError(error.message) }
   return { ok: true }
+}
+
+export type PanelAlert = { id: string; kind: string; icon: string; text: string; at: string; read: boolean }
+
+// The notification panel's list: the 12 latest alerts with their text, read or not. Row-level security
+// returns only the caller's own.
+export async function panelAlerts(ws: string): Promise<{ ok: true; items: PanelAlert[] } | { ok: false }> {
+  if (!uuid.safeParse(ws).success) return { ok: false }
+  const supabase = await userClient()
+  const { data } = await supabase.rpc('my_memberships')
+  const role = (data as { workspace_id: string; role: string }[] | null)?.find((m) => m.workspace_id === ws)?.role
+  if (!role) return { ok: false }
+  try {
+    const rows = await latestAlerts(supabase, ws, role === 'owner')
+    return { ok: true, items: rows.map((a) => ({ id: a.id, kind: a.kind, icon: KINDS[a.kind]?.icon ?? 'bell', text: alertText(a.kind, a.name, a.week), at: a.created_at, read: !!a.read_at })) }
+  } catch { return { ok: false } }
 }

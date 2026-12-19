@@ -46,20 +46,22 @@ await setup.getByRole('link', { name: 'Open Invite clients' }).click()
 await q.waitForURL(/\/invite$/)
 ok('show me opens the page', q.url().endsWith('/invite'))
 
-// 3. Ctrl+K jumps to Find a client from any page.
+// 3. Ctrl+K opens search from any page; the last option lists every matching client.
 await q.goto(`${B}/coach/${ws}/habits`, { waitUntil: 'networkidle' })
 await q.keyboard.press('Control+k')
-ok('Ctrl+K focuses the search box', await q.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Find a client'))
+await q.locator('dialog[open] input[role=combobox]').waitFor()
+ok('Ctrl+K opens search with the cursor in it', await q.evaluate(() => document.activeElement?.getAttribute('role') === 'combobox'))
 await q.keyboard.type('Avery')
-await q.keyboard.press('Enter')
+await q.getByRole('option', { name: 'Avery Example' }).waitFor()
+await q.keyboard.press('End'); await q.keyboard.press('Enter')
 await q.waitForURL(/clients\?q=Avery/)
 ok('search lands on matching clients', (await q.locator('main').innerText()).includes('Avery Example') && !(await q.locator('main').innerText()).includes('Blake Example'))
 
 // 4. Phones: Help is in the menu; the client has install and weekly guides.
 const ph = await page('coach', { width: 390, height: 844 })
 await ph.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
-await ph.getByLabel('Account').click()
-ok('phone menu lists Help', await ph.locator('.menupop').getByRole('link', { name: 'Help' }).isVisible())
+await ph.locator('.topbar').getByRole('button', { name: /^Account menu/ }).click()
+ok('phone menu lists Help', await ph.locator('#cm-account').getByRole('link', { name: 'Help' }).isVisible())
 const c = await page('avery', { width: 390, height: 844 }, 2)
 await c.goto(`${B}/c/${ws}/help`, { waitUntil: 'networkidle' })
 const install = c.locator('section.guide', { has: c.getByRole('heading', { name: 'Install the app on your phone' }) })

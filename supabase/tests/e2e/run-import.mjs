@@ -41,7 +41,7 @@ const before = (await db.query('select count(*)::int n from public.planned_clien
 ok('nothing written before confirming', before === 0)
 await q.getByRole('button', { name: 'Add 2 people to my planned list' }).click()
 await q.waitForURL('**/invite')
-ok('planned clients listed on Invite', await q.getByText('Park, Jo').isVisible())
+ok('planned clients listed on Invite', await q.getByText('Park, Jo').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
 await q.screenshot({ path: '/tmp/e2e/import-planned.png', fullPage: true })
 const inv0 = (await db.query("select count(*)::int n from public.invitations where email = 'jo.import@example.com'")).rows[0].n
 ok('import sent no invitations', inv0 === 0)
@@ -51,7 +51,7 @@ const inv1 = (await db.query("select count(*)::int n from public.invitations whe
 ok('invitation created and planned row gone', inv1 === 1 && (await db.query("select count(*)::int n from public.planned_clients where email = 'jo.import@example.com'")).rows[0].n === 0)
 
 await q.goto(`${B}/coach/${ws}/import`, { waitUntil: 'networkidle' })
-await q.getByRole('button', { name: 'Undo' }).click()
+await q.getByRole('button', { name: 'Undo' }).waitFor({ timeout: 15000 }); await q.getByRole('button', { name: 'Undo' }).click()
 await q.getByText('Undone.').waitFor()
 const left = (await db.query('select count(*)::int n from public.planned_clients')).rows[0].n
 ok('undo removed the remaining planned person, kept the invitation', left === 0 &&

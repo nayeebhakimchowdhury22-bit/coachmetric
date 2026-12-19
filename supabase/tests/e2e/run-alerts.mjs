@@ -102,7 +102,7 @@ await db.query("update public.memberships set status = 'active', removed_at = nu
 // 9. Phone: coach bell in the top bar.
 const ph = await open('coach', 390, 2)
 await ph.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
-ok('coach phone top bar has the bell', await ph.locator('.mtop .bell').isVisible())
+ok('coach phone top bar has the bell', await ph.locator('.topbar').getByRole('button', { name: /^Notifications/ }).isVisible())
 ok('alerts page fits a phone', await (async () => { await ph.goto(`${B}/coach/${ws}/alerts`, { waitUntil: 'networkidle' }); return ph.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) })())
 
 await browser.close(); await db.end()
