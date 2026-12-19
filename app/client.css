@@ -198,3 +198,6 @@
 }
 /* photo slots stay photo-sized on wide screens instead of stretching */
 @media (min-width: 768px) { .app.client .photoslots { grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; } }
+
+/* Messages: a centred conversation column on wide screens, like a chat app, instead of bubbles at the far edges. */
+@media (min-width: 768px) { .app.client .content.content:has(.chat) { max-width: 860px; } }

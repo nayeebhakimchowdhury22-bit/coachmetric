@@ -1091,3 +1091,11 @@ h2.btitle { font-size: 18px !important; }
 .msgstart select { width: auto; min-width: 220px; margin: 0; }
 .msgbulk .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .msgswitch .check { margin: 0; }
+
+/* The chat box shares the .composer name with the review reply panel (.app.wide .composer is a column there),
+   so the chat's own layout is stated with .chat in front: text box fills the row, send beside it, hint below. */
+.app .chat .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex-direction: initial; }
+.chat .composer > textarea { grid-column: 1; grid-row: 1; width: 100%; font-family: inherit; }
+.chat .composer > .sendbtn { grid-column: 2; grid-row: 1; }
+.chat .composer > .composerhint { grid-column: 1 / -1; margin: 0; }
+.chat .composer > .composerhint:empty { display: none; }
