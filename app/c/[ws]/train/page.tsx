@@ -18,7 +18,7 @@ export default async function ClientTrain({ params }: { params: Promise<{ ws: st
     .select('id, local_date, session_id, version_id, programme_sessions(name), set_logs(exercise_id, set_number, kg, reps)')
     .eq('client_id', client.id).order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(10)
   if (error) throw new Error('load_failed')
-  const { data: exercises } = await supabase.from('exercises').select('id, name')
+  const { data: exercises } = await supabase.from('exercises').select('id, name, cues, video_url').limit(1000)
   const exName = (id: string) => exercises?.find((e) => e.id === id)?.name ?? 'Exercise'
 
   let sessions: Session[] = []
@@ -39,6 +39,7 @@ export default async function ClientTrain({ params }: { params: Promise<{ ws: st
       id: x.id, name: x.name,
       exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((e) => ({
         exercise_id: e.exercise_id, name: exName(e.exercise_id), sets: e.sets, rep_low: e.rep_low, rep_high: e.rep_high,
+        cues: exercises?.find((x) => x.id === e.exercise_id)?.cues ?? null, video: exercises?.find((x) => x.id === e.exercise_id)?.video_url ?? null,
         kg: lastKg(e.exercise_id) ?? (e.start_kg === null ? null : Number(e.start_kg)),
       })),
     }))
