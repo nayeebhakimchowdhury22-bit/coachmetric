@@ -8,6 +8,7 @@ import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { weightFlag, answerChanges, signed, PACE_LABEL, MIN_DAYS_FOR_PACE, type Phase } from '@/lib/app/flags'
 import { KG_PER_LB } from '@/lib/domain/units'
 import { WeightTrend } from '@/components/WeightTrend'
+import { weekTraining, previousSets, setText, prescribed, type PlanSession, type Workout } from '@/lib/app/training'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +22,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     .select('id, client_id, week_start, questionnaire_id, client_profiles(display_name), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
-  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, weights, phaseRow, prior] = await Promise.all([
+  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, weights, phaseRow, prior, assignment, workouts] = await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', c.questionnaire_id).order('position'),
     supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', c.questionnaire_id),
     supabase.from('feedback_templates').select('id, grp, body').order('grp'),
@@ -39,6 +40,13 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
       .lte('starts_on', addDays(c.week_start, 6)).or(`ends_on.is.null,ends_on.gte.${c.week_start}`).order('starts_on', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('weekly_checkins').select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value)')
       .eq('client_id', c.client_id).lt('week_start', c.week_start).order('week_start', { ascending: false }).limit(1).maybeSingle(),
+    // The programme version that covered this week, with its sessions and prescriptions.
+    supabase.from('programme_assignments').select('version_id, programme_versions(version, programmes(name), programme_sessions(id, name, position, session_exercises(position, exercise_id, sets, rep_low, rep_high, start_kg, exercises(name, equipment))))')
+      .eq('client_id', c.client_id).lte('starts_on', addDays(c.week_start, 6)).or(`ends_on.is.null,ends_on.gte.${c.week_start}`)
+      .order('starts_on', { ascending: false }).limit(1).maybeSingle(),
+    // Workouts up to the end of this week (for records and "last time"), newest first, bounded.
+    supabase.from('workout_logs').select('id, session_id, local_date, started_at, completed_at, set_logs(exercise_id, set_number, kg, reps, warmup)')
+      .eq('client_id', c.client_id).lte('local_date', addDays(c.week_start, 6)).order('local_date', { ascending: false }).limit(200),
   ])
   const [pq, po] = prior.data && prior.data.questionnaire_id !== c.questionnaire_id ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', prior.data.questionnaire_id),
@@ -54,6 +62,16 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     planned_rate_pct: phaseRow.data.planned_rate_pct === null ? null : Number(phaseRow.data.planned_rate_pct),
     baseline_kg: phaseRow.data.baseline_kg === null ? null : Number(phaseRow.data.baseline_kg) } : null
   const wf = weightOn ? weightFlag(days, c.week_start, phase) : null
+  type PV = { version: number; programmes: { name: string }; programme_sessions: { id: string; name: string; position: number;
+    session_exercises: { position: number; exercise_id: string; sets: number; rep_low: number; rep_high: number; start_kg: number | null; exercises: { name: string; equipment: string } }[] }[] }
+  const pv = (assignment.data?.programme_versions ?? null) as unknown as PV | null
+  const plan: PlanSession[] = (pv?.programme_sessions ?? []).map((ps) => ({ id: ps.id, name: ps.name, position: ps.position,
+    exercises: [...ps.session_exercises].sort((a, b) => a.position - b.position).map((x) => ({ exercise_id: x.exercise_id, name: x.exercises.name,
+      equipment: x.exercises.equipment, sets: x.sets, rep_low: x.rep_low, rep_high: x.rep_high, kg: x.start_kg === null ? null : Number(x.start_kg) })) }))
+  const history: Workout[] = (workouts.data ?? []).map((w) => ({ id: w.id, session_id: w.session_id, local_date: w.local_date, started_at: w.started_at,
+    completed_at: w.completed_at, sets: w.set_logs.map((x) => ({ ...x, kg: Number(x.kg) })) }))
+  const training = weekTraining(c.week_start, plan, history)
+  const exName = new Map(plan.flatMap((p) => p.exercises.map((x) => [x.exercise_id, x.name] as [string, string])))
   const imperial = workspace.units === 'imperial'
   const wu = imperial ? 'lb' : 'kg'
   const wv = (kg: number) => (imperial ? kg / KG_PER_LB : kg)
@@ -139,6 +157,42 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               <table><tbody>{rows.map((r) => (
                 <tr key={r.metric_key}><th scope="row">{NAMES[r.metric_key]}</th><td className="num">{formatMetric(r.metric_key, r.mean === null ? null : Number(r.mean), workspace.units)} <span className="small muted">({r.days_recorded}/7 days)</span></td></tr>
               ))}</tbody></table>
+            )}
+          </section>
+          <section className="card" aria-labelledby="training-h">
+            <div className="spread"><h2 id="training-h" style={{ margin: 0 }}>Training that week</h2>
+              {pv ? <span className="pill grey">{training.completed}/{training.planned} sessions</span> : null}</div>
+            {!pv ? <p className="empty">No programme covered this week.</p> : (
+              <>
+                <p className="small muted" style={{ marginTop: 4 }}>{pv.programmes.name} (v{pv.version})</p>
+                {!training.cards.length ? <p className="empty">No workouts logged that week.</p> : (
+                  <div className="sessioncards">{training.cards.map((card) => (
+                    <article key={card.workout.id} className="sessioncard">
+                      <header>
+                        <strong>{card.session?.name ?? 'Session from another programme'}</strong>
+                        <span className="small muted">{due(card.workout.local_date)} · {card.minutes !== null ? `${card.minutes} min` : 'time not recorded'} · {card.done_sets} working {card.done_sets === 1 ? 'set' : 'sets'}</span>
+                      </header>
+                      {card.records.length ? <p style={{ margin: '6px 0 0' }}>{card.records.map((r) => <span key={r.exercise_id + r.reps} className="pill pr" style={{ marginRight: 6 }}>Record: {r.name} {r.kg} kg × {r.reps} (was {r.previous_kg} kg)</span>)}</p> : null}
+                      {[...new Set(card.workout.sets.map((x) => x.exercise_id))].map((exId) => {
+                        const px = card.session?.exercises.find((x) => x.exercise_id === exId)
+                        const done = card.workout.sets.filter((x) => x.exercise_id === exId).sort((a, b) => a.set_number - b.set_number)
+                        const last = previousSets(history, card.workout, exId)
+                        return (
+                          <details key={exId}>
+                            <summary>{exName.get(exId) ?? 'Exercise'} <span className="small muted">{done.filter((x) => !x.warmup && x.reps > 0).length === 1 ? '1 set' : `${done.filter((x) => !x.warmup && x.reps > 0).length} sets`}</span></summary>
+                            <div className="cmp">
+                              <div><h4>Planned</h4>{px ? prescribed(px) : '–'}</div>
+                              <div><h4>Done</h4><ol>{done.map((x) => <li key={x.set_number}>{x.reps > 0 ? setText(x) : 'Skipped'}</li>)}</ol></div>
+                              <div><h4>Last time</h4>{last ? <><span className="muted">{label(last.date)}</span><ol>{last.sets.map((x) => <li key={x.set_number}>{setText(x)}</li>)}</ol></> : '–'}</div>
+                            </div>
+                          </details>
+                        )
+                      })}
+                    </article>
+                  ))}</div>
+                )}
+                {training.unlogged.length ? <p className="small" style={{ marginBottom: 0 }}>Not logged: {training.unlogged.map((s) => s.name).join(', ')}</p> : null}
+              </>
             )}
           </section>
           {weightOn && days.length ? (

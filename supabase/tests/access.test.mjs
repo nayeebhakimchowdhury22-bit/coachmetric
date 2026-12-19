@@ -292,6 +292,21 @@ test('workout logging is idempotent and limited to assigned sessions', async () 
   assert.equal((await rows(U.clientA1, 'select * from public.programme_sessions')).length, 1)
 })
 
+test('a timed workout keeps its start time and warm-up sets; a retry changes nothing (CM12)', async () => {
+  const req = id()
+  const sets = [{ exercise_id: prog.ex[0], set_number: 1, kg: 20, reps: 10, warmup: true }, { exercise_id: prog.ex[0], set_number: 2, kg: 50, reps: 8 }]
+  const call = (started) => rows(U.clientA1, "select public.log_workout_timed($1,$2,$3,app.local_today($1),$4, $5) id", [W.A, req, prog.s, JSON.stringify(sets), started]).then((r) => r[0].id)
+  const w = await call(new Date(Date.now() - 48 * 60000).toISOString())
+  assert.equal(await call(new Date(Date.now() - 5 * 60000).toISOString()), w)
+  const [row] = (await su("select round(extract(epoch from completed_at - started_at) / 60)::int m from public.workout_logs where id = $1", [w])).rows
+  assert.equal(row.m, 48)
+  assert.deepEqual((await su('select set_number, warmup from public.set_logs where workout_id = $1 order by set_number', [w])).rows, [{ set_number: 1, warmup: true }, { set_number: 2, warmup: false }])
+  // A start time more than 6 hours before saving is not kept.
+  const w2 = (await rows(U.clientA1, "select public.log_workout_timed($1,$2,$3,app.local_today($1),$4, now() - interval '9 hours') id", [W.A, id(), prog.s, JSON.stringify(sets)]))[0].id
+  assert.equal((await su('select started_at from public.workout_logs where id = $1', [w2])).rows[0].started_at, null)
+  await assert.rejects(as(U.clientA2, "select public.log_workout_timed($1,$2,$3,app.local_today($1),$4, now())", [W.A, id(), prog.s, JSON.stringify(sets)]), /session_not_assigned/)
+})
+
 test('a published programme version is frozen, so history keeps its version', async () => {
   await assert.rejects(as(U.ownerA, "update public.programme_sessions set name = 'Changed' where id = $1", [prog.s]), /version_published/)
   await assert.rejects(as(U.ownerA, 'delete from public.session_exercises where session_id = $1', [prog.s]), /version_published/)
