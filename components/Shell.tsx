@@ -92,6 +92,8 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
     ...tabs.filter((t) => t.key).map((t) => ({ group: 'Go to', keys: ['G', t.key!.toUpperCase()], label: t.label })),
     { group: 'Lists and reviews', keys: ['J'], label: 'Next item' },
     { group: 'Lists and reviews', keys: ['K'], label: 'Previous item' },
+    { group: 'Lists and reviews', keys: ['P'], label: 'Preview the client on the focused row' },
+    { group: 'Lists and reviews', keys: ['Ctrl S'], label: 'Save the reply draft' },
   ] : [], [tabs, wide])
 
   // Keyboard: Ctrl/Cmd+K or / search, [ sidebar, ? shortcuts, G then a letter to go to a page.

@@ -2,12 +2,14 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
-import { formatMetric } from '@/lib/domain/units'
+import { formatMetric, fromKg, weightUnit } from '@/lib/domain/units'
 import { ReviewWorkspace } from './ReviewWorkspace'
+import { ReviewKeys } from './ReviewKeys'
 import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { weightFlag, answerChanges, signed, PACE_LABEL, MIN_DAYS_FOR_PACE, type Phase } from '@/lib/app/flags'
 import { KG_PER_LB } from '@/lib/domain/units'
-import { WeightTrend } from '@/components/WeightTrend'
+import { Series } from '@/components/charts/Series'
+import { loadDaily, dailyPoints } from '@/lib/app/client-series'
 import { weekTraining, previousSets, setText, prescribed, type PlanSession, type Workout } from '@/lib/app/training'
 import { PageHeader } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
@@ -16,16 +18,26 @@ import { statusOf } from '@/lib/app/queue'
 export const dynamic = 'force-dynamic'
 
 const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const wkday = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })
+const dnum = (d: string) => new Date(d + 'T12:00:00Z').getUTCDate()
+const stamp = (iso: string, tz: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz })
 
 export default async function Review({ params }: { params: Promise<{ ws: string; checkin: string }> }) {
   const { ws, checkin } = await params
   if (!uuid.safeParse(checkin).success) notFound()
   const { supabase, workspace, today } = await loadCoach(ws)
   const { data: c } = await supabase.from('weekly_checkins')
-    .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
+    .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name, created_at), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
-  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, weights, phaseRow, prior, assignment, workouts, queue] = await Promise.all([
+  const weekEnd = addDays(c.week_start, 6)
+  const joined = String((c.client_profiles as unknown as { created_at: string }).created_at).slice(0, 10)
+  // The weight chart: up to 12 weeks ending with this check-in's week, carried on to today when the
+  // check-in is recent. It starts when the client joined, or at their first weigh-in if that is earlier
+  // (imported history).
+  const loadFrom = addDays(c.week_start, -77)
+  const chartTo = [weekEnd, [today, addDays(weekEnd, 28)].sort()[0]!].sort().pop()!
+  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, daily, phaseRow, prior, assignment, workouts, queue] = await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', c.questionnaire_id).order('position'),
     supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', c.questionnaire_id),
     supabase.from('feedback_templates').select('id, grp, body').order('grp'),
@@ -37,7 +49,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     supabase.from('client_targets').select('target').eq('client_id', c.client_id).eq('metric_key', 'steps').is('ends_on', null).maybeSingle(),
     // Actions from earlier reviews, so the coach can see what was asked last time.
     supabase.from('client_actions').select('id, body_snapshot, due_on, completed_at').eq('client_id', c.client_id).neq('checkin_id', c.id).order('due_on', { ascending: false }).limit(5),
-    supabase.from('metric_observations').select('local_date, value').eq('client_id', c.client_id).eq('metric_key', 'weight').order('local_date').limit(800),
+    loadDaily(supabase, c.client_id, loadFrom, chartTo),
     // The phase that covers this check-in's week, if any.
     supabase.from('client_phases').select('name, goal, starts_on, ends_on, planned_rate_pct, baseline_kg').eq('client_id', c.client_id)
       .lte('starts_on', addDays(c.week_start, 6)).or(`ends_on.is.null,ends_on.gte.${c.week_start}`).order('starts_on', { ascending: false }).limit(1).maybeSingle(),
@@ -50,8 +62,11 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     // Workouts up to the end of this week (for records and "last time"), newest first, bounded.
     supabase.from('workout_logs').select('id, session_id, local_date, started_at, completed_at, set_logs(exercise_id, set_number, kg, reps, warmup, substitute_for)')
       .eq('client_id', c.client_id).lte('local_date', addDays(c.week_start, 6)).order('local_date', { ascending: false }).limit(200),
-    // Every check-in still waiting for a reply, oldest first, for previous / next.
-    supabase.rpc('review_queue', { ws, max_rows: 50 }),
+    // Every check-in still waiting for a reply (drafts included), oldest first, for previous / next.
+    // Read directly rather than through review_queue, which stops at 50.
+    supabase.from('weekly_checkins').select('id, client_profiles!inner(display_name, archived_at), checkin_reviews!left(checkin_id)')
+      .eq('workspace_id', ws).is('checkin_reviews', null).is('client_profiles.archived_at', null)
+      .order('submitted_at').order('id').limit(1000),
   ])
   const [pq, po] = prior.data && prior.data.questionnaire_id !== c.questionnaire_id ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', prior.data.questionnaire_id),
@@ -62,7 +77,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   const changes = prior.data ? answerChanges(form, c.checkin_answers, priorForm, prior.data.checkin_answers) : []
   const changeOf = (k: string) => changes.find((x) => x.key === k)
   const weightOn = !!settings.data?.enabled
-  const days = (weights.data ?? []).map((r) => ({ date: r.local_date as string, kg: Number(r.value) }))
+  const days = [...(daily.obs.get('weight') ?? new Map<string, number>())].map(([date, kg]) => ({ date, kg })).sort((a, b) => a.date.localeCompare(b.date))
+  const chartFrom = [loadFrom, [joined, days[0]?.date ?? joined].sort()[0]!].sort().pop()!
   const phase: Phase | null = phaseRow.data ? { ...phaseRow.data, goal: phaseRow.data.goal as Phase['goal'],
     planned_rate_pct: phaseRow.data.planned_rate_pct === null ? null : Number(phaseRow.data.planned_rate_pct),
     baseline_kg: phaseRow.data.baseline_kg === null ? null : Number(phaseRow.data.baseline_kg) } : null
@@ -91,12 +107,12 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   const wv = (kg: number) => (imperial ? kg / KG_PER_LB : kg)
   const review = Array.isArray(c.checkin_reviews) ? c.checkin_reviews[0] : c.checkin_reviews
   const name = (c.client_profiles as unknown as { display_name: string }).display_name
-  const NAMES: Record<string, string> = { steps: 'Steps', sleep_hours: 'Sleep', energy: 'Energy', hunger: 'Hunger', weight: 'Body weight' }
-  const rows = ((week.data ?? []) as { metric_key: string; days_recorded: number; mean: number | null }[])
-    .filter((r) => r.days_recorded > 0 && (r.metric_key !== 'weight' || settings.data?.enabled))
+  const units = workspace.units
+  const tz = workspace.time_zone
 
   // Previous / next among check-ins still waiting for a reply (drafts included), oldest first.
-  const waiting = ((queue.data ?? []) as { checkin_id: string; display_name: string }[])
+  const waiting = ((queue.data ?? []) as unknown as { id: string; client_profiles: { display_name: string } }[])
+    .map((x) => ({ checkin_id: x.id, display_name: x.client_profiles.display_name }))
   const at = waiting.findIndex((x) => x.checkin_id === c.id)
   const prev = at > 0 ? waiting[at - 1]! : null
   const next = at >= 0 ? waiting[at + 1] ?? null : waiting[0] ?? null
@@ -104,20 +120,42 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   const nextUp = at >= 0 ? (waiting[at + 1] ?? waiting[at - 1] ?? null) : after[0] ?? null
   const st = statusOf({ id: c.id, client_id: c.client_id, name, week_start: c.week_start, submitted_at: c.submitted_at,
     reviewed_at: review?.reviewed_at ?? null, acknowledged_at: null, draft_at: draft.data?.updated_at ?? null, actions_total: 0, actions_done: 0 }, new Date())
-  const sentOn = new Date(c.submitted_at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: workspace.time_zone })
+  const sentOn = new Date(c.submitted_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
+  const reviewHref = (id: string) => `/coach/${ws}/review/${id}`
 
-  // The week at a glance, from the same records as the sections below. Cards only appear when there is data.
+  // The week day by day: each measure for each of the seven days, the weekly average from
+  // metric_weekly (the figure used everywhere else), and the workouts logged. A blank day is "no entry".
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(c.week_start, i))
+  const means = new Map(((week.data ?? []) as { metric_key: string; days_recorded: number; mean: number | null }[]).map((r) => [r.metric_key, r]))
+  const stepTarget = daily.targets.find((t) => t.metric_key === 'steps' && t.starts_on <= weekEnd && (!t.ends_on || t.ends_on >= weekEnd))?.target ?? null
+  const sleepTarget = daily.targets.find((t) => t.metric_key === 'sleep_hours' && t.starts_on <= weekEnd && (!t.ends_on || t.ends_on >= weekEnd))?.target ?? null
+  const cell = (key: string, v: number) => key === 'weight' ? fromKg(v, units).toFixed(1) : key === 'steps' ? Math.round(v).toLocaleString('en-GB')
+    : key === 'sleep_hours' ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v * 10) / 10)
+  const MEASURES = [
+    ...(weightOn ? [{ key: 'weight', name: 'Body weight', unit: weightUnit(units), note: null as string | null }] : []),
+    { key: 'steps', name: 'Steps', unit: '', note: stepTarget ? `Target ${stepTarget.toLocaleString('en-GB')}` : null },
+    { key: 'sleep_hours', name: 'Sleep', unit: 'h', note: sleepTarget ? `Target ${sleepTarget} h` : null },
+    { key: 'energy', name: 'Energy', unit: '1 to 5', note: null },
+    { key: 'hunger', name: 'Hunger', unit: '1 to 5', note: null },
+  ].filter((m) => m.key === 'weight' || (means.get(m.key)?.days_recorded ?? 0) > 0 || weekDays.some((d) => daily.obs.get(m.key)?.has(d)))
+  const weekWorkouts = history.filter((w) => w.local_date >= c.week_start && w.local_date <= weekEnd)
+  const sessionName = new Map(plan.map((ps) => [ps.id, ps.name]))
+  const loggedDays = weekDays.filter((d) => [...daily.obs.values()].some((m) => m.has(d)) || weekWorkouts.some((w) => w.local_date === d)).length
+
+  // The week at a glance, from the same records as the sections below.
   const changed = changes.filter((x) => x.status !== 'same' && x.status !== 'new').length
   const earlierDone = (earlier.data ?? []).filter((a) => a.completed_at).length
-  const summary: { title: string; value: string; sub: string }[] = [
-    ...(wf ? [wf.current.mean === null ? { title: 'Body weight', value: '–', sub: 'No weigh-ins this week' }
+  const summary: { title: string; value: string; sub: string; define: string }[] = [
+    ...(wf ? [wf.current.mean === null ? { title: 'Body weight', value: '–', sub: 'No weigh-ins this week', define: 'Average of the weigh-ins in the check-in week.' }
       : { title: 'Body weight', value: `${wv(wf.current.mean).toFixed(1)} ${wu}`,
-        sub: wf.change_kg !== null ? `${signed(wv(wf.change_kg), 1)} ${wu} on the week before` : `${wf.current.days}/7 days weighed` }] : []),
-    pv ? { title: 'Training', value: `${training.completed}/${training.planned}`, sub: 'planned sessions done' }
-      : { title: 'Training', value: '–', sub: 'No programme that week' },
-    prior.data ? { title: 'Answers', value: String(changed), sub: changed === 1 ? 'answer changed since last week' : 'answers changed since last week' }
-      : { title: 'Answers', value: String(form.length), sub: 'First check-in, nothing to compare' },
-    ...(earlier.data?.length ? [{ title: 'Earlier actions', value: `${earlierDone}/${earlier.data.length}`, sub: 'done from recent reviews' }] : []),
+        sub: wf.change_kg !== null ? `${signed(wv(wf.change_kg), 1)} ${wu} on the week before` : `${wf.current.days}/7 days weighed`,
+        define: 'Average of the weigh-ins in the check-in week, against the week before.' }] : []),
+    { title: 'Days logged', value: `${loggedDays}/7`, sub: 'Days with any entry or workout', define: 'Days in the check-in week with at least one entry or a logged workout.' },
+    pv ? { title: 'Training', value: `${training.completed}/${training.planned}`, sub: 'Planned sessions done', define: 'Sessions from their programme logged in the check-in week.' }
+      : { title: 'Training', value: '–', sub: 'No programme that week', define: 'Sessions from their programme logged in the check-in week.' },
+    prior.data ? { title: 'Answers', value: String(changed), sub: changed === 1 ? 'Changed since last week' : 'Changed since last week', define: 'Answers that differ from their previous check-in.' }
+      : { title: 'Answers', value: String(form.length), sub: 'First check-in', define: 'Their first check-in, so there is nothing to compare.' },
+    ...(earlier.data?.length ? [{ title: 'Earlier actions', value: `${earlierDone}/${earlier.data.length}`, sub: 'Done from recent replies', define: 'Actions from your last five replies, and how many they ticked off.' }] : []),
   ]
 
   const due = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -129,31 +167,33 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
       </li>
     ))}</ul>
   )
+  const weightPts = weightOn ? dailyPoints(daily, 'weight', chartFrom, chartTo, units) : []
+  const nd = <><span aria-hidden="true">–</span><span className="sr">No entry</span></>
 
   return (
-    <>
+    <div className="reviewpage">
       <PageHeader back={{ href: `/coach/${ws}/checkins`, label: 'Check-ins' }} title={name}
         badge={<span className={`sbadge ${st}`}>{review ? 'Feedback sent' : draft.data ? 'Draft in progress' : st === 'overdue' ? 'Overdue' : 'Waiting for your reply'}</span>}
-        sub={<>Check-in for the week of {label(c.week_start)} to {label(addDays(c.week_start, 6))}, sent {sentOn}.</>}
+        sub={<>Week of {label(c.week_start)} to {label(weekEnd)} · Sent {sentOn}</>}
         actions={<>
-          <Link className="btn secondary" href={`/coach/${ws}/clients/${c.client_id}`}><Icon name="users" size={18} /> Client profile</Link>
-        </>}>
-        <nav className="pager" aria-label="Waiting check-ins">
-          {at >= 0 ? <span className="small muted">{at + 1} of {waiting.length} waiting for a reply</span>
-            : <span className="small muted">{waiting.length ? `${waiting.length} waiting for a reply` : 'Nothing else is waiting for a reply'}</span>}
-          <span className="pagerbtns">
-            {prev ? <Link className="btn small secondary" href={`/coach/${ws}/review/${prev.checkin_id}`} rel="prev"><Icon name="arrowLeft" size={16} /> Previous<span className="sr">: {prev.display_name}</span></Link>
-              : <span className="btn small secondary" aria-disabled="true"><Icon name="arrowLeft" size={16} /> Previous</span>}
-            {next ? <Link className="btn small secondary" href={`/coach/${ws}/review/${next.checkin_id}`} rel="next">{at >= 0 ? 'Next' : 'First waiting'}<span className="sr">: {next.display_name}</span> <Icon name="arrowRight" size={16} /></Link>
-              : <span className="btn small secondary" aria-disabled="true">Next <Icon name="arrowRight" size={16} /></span>}
-          </span>
-        </nav>
-      </PageHeader>
+          <nav className="pager" aria-label="Waiting check-ins">
+            {at >= 0 ? <span className="small muted">{at + 1} of {waiting.length} waiting for a reply</span>
+              : <span className="small muted">{waiting.length ? `${waiting.length} waiting for a reply` : 'Nothing else is waiting for a reply'}</span>}
+            <span className="pagerbtns">
+              {prev ? <Link className="btn small secondary" href={reviewHref(prev.checkin_id)} rel="prev" title="Previous (K)"><Icon name="arrowLeft" size={15} /> Previous<span className="sr">: {prev.display_name}</span></Link>
+                : <span className="btn small secondary" aria-disabled="true"><Icon name="arrowLeft" size={15} /> Previous</span>}
+              {next ? <Link className="btn small secondary" href={reviewHref(next.checkin_id)} rel="next" title="Next (J)">{at >= 0 ? 'Next' : 'First waiting'}<span className="sr">: {next.display_name}</span> <Icon name="arrowRight" size={15} /></Link>
+                : <span className="btn small secondary" aria-disabled="true">Next <Icon name="arrowRight" size={15} /></span>}
+            </span>
+          </nav>
+          <Link className="btn secondary" href={`/coach/${ws}/clients/${c.client_id}`}><Icon name="users" size={15} /> Profile</Link>
+        </>} />
+      <ReviewKeys next={next ? reviewHref(next.checkin_id) : null} prev={prev ? reviewHref(prev.checkin_id) : null} />
 
       <div className="statgrid" style={{ '--n': summary.length } as React.CSSProperties}>
         {summary.map((x) => (
           <div key={x.title} className="statcard card">
-            <span className="stattop">{x.title}</span>
+            <span className="stattop" title={x.define}>{x.title}</span>
             <span className="statval">{x.value}</span>
             <span className="statsub">{x.sub}</span>
           </div>
@@ -163,137 +203,198 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
       <nav className="jumpnav" aria-label="On this page">
         <a href="#changed-h">What changed</a>
         <a href="#answers-h">Answers</a>
-        <a href="#numbers-h">Numbers</a>
+        <a href="#days-h">Day by day</a>
         <a href="#training-h">Training</a>
         {weightOn && days.length ? <a href="#trend-h">Weight trend</a> : null}
-        <a href="#reply">{review ? 'Feedback sent' : 'Your reply'}</a>
+        <a href="#reply" className="tojump">{review ? 'Feedback sent' : 'Your reply'}</a>
       </nav>
       <div className="reviewgrid">
-        <div>
-          <section className="card" aria-labelledby="changed-h">
-            <h2 id="changed-h" style={{ marginTop: 0 }}>What changed</h2>
-            <p className="small muted" style={{ marginTop: 0 }}>Observations from their records, for you only. Nothing here is sent to the client.</p>
-            {wf ? (
-              wf.current.mean === null ? <p className="small">No weigh-ins this week.</p> : (
-                <div className="flagblock">
-                  <p style={{ margin: 0 }}><strong>Body weight</strong> averaged <strong>{wv(wf.current.mean).toFixed(1)} {wu}</strong> <span className="muted">({wf.current.days}/7 days)</span></p>
-                  {wf.change_kg !== null ? (
-                    <p style={{ margin: '4px 0 0' }}>{signed(wv(wf.change_kg), 1)} {wu} on the week before ({wv(wf.previous.mean!).toFixed(1)} {wu}, {wf.previous.days}/7 days){wf.rate_pct !== null ? <>, <strong>{signed(wf.rate_pct, 2)}%</strong></> : null}</p>
-                  ) : <p className="small muted" style={{ margin: '4px 0 0' }}>No weigh-ins the week before, so there is no weekly change.</p>}
-                  {phase ? (
-                    <p style={{ margin: '4px 0 0' }}>Phase <strong>{phase.name}</strong>{wf.planned_pct !== null ? <>: planned {signed(wf.planned_pct, 2)}% a week</> : null}
-                      {wf.since_phase_kg !== null ? <>; {signed(wv(wf.since_phase_kg), 1)} {wu} since it started ({wv(phase.baseline_kg!).toFixed(1)} {wu})</> : null}</p>
-                  ) : <p className="small muted" style={{ margin: '4px 0 0' }}>No phase set. <Link href={`/coach/${ws}/clients/${c.client_id}`}>Set one</Link> to compare against a planned rate.</p>}
-                  {wf.pace && phase ? <p style={{ margin: '8px 0 0' }}><span className={`pill ${wf.pace === 'on_plan' || wf.pace === 'slower' ? 'grey' : 'warn'}`}>{PACE_LABEL[wf.pace](phase.goal)}</span></p>
-                    : wf.pace_reason && phase && phase.goal !== 'maintain' ? <p className="small muted" style={{ margin: '8px 0 0' }}>No pace comparison: {wf.pace_reason}</p> : null}
-                </div>
-              )
-            ) : null}
-            {changes.length ? (
-              <ul className="changelist">
-                {changes.filter((x) => x.status !== 'new').sort((a, b) => Number(a.status === 'same') - Number(b.status === 'same')).map((x) => (
-                  <li key={x.key}>
-                    <a href={`#a-${x.key}`}>{x.prompt}</a>{' '}
-                    {x.status === 'same' ? <span className="muted">unchanged at {x.to}</span>
-                      : <span>{x.from} → <strong>{x.to}</strong>{x.delta !== null ? <span className="muted"> ({x.status === 'down' ? 'down' : 'up'} {Math.abs(x.delta)})</span> : null}</span>}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="small muted">{prior.data ? 'No answers to compare.' : 'This is their first check-in, so there is nothing to compare yet.'}</p>}
-            <p className="small muted" style={{ marginBottom: 0 }}>Pace needs at least {MIN_DAYS_FOR_PACE} weigh-ins in each week. Rates compare weekly averages: 100 × (this week − week before) ÷ week before.</p>
-          </section>
-          <section className="card" aria-labelledby="answers-h">
-            <h2 id="answers-h" style={{ marginTop: 0 }}>Answers</h2>
-            <table>
-              {prior.data ? <thead><tr><th scope="col">Question</th><th scope="col">This week</th><th scope="col">Week before</th></tr></thead> : null}
-              <tbody>{form.map((q) => {
-                const ch = changeOf(q.key)
-                return (
-                  <tr key={q.key} id={`a-${q.key}`} tabIndex={-1} className="anchorrow">
-                    <th scope="row">{q.prompt}</th>
-                    <td>{formatAnswer(q, c.checkin_answers.find((a) => a.question_key === q.key))}</td>
-                    {prior.data ? <td className="muted">{ch && ch.status !== 'new' ? ch.from : '–'}</td> : null}
-                  </tr>
+        <div className="reviewmain">
+          <section className="card panel" aria-labelledby="changed-h">
+            <header className="panelbar"><h2 id="changed-h">What changed</h2><span className="small muted">Only you see this</span></header>
+            <div className="panelbody">
+              {wf ? (
+                wf.current.mean === null ? <p className="small">No weigh-ins this week.</p> : (
+                  <div className="flagblock">
+                    <p><strong>Body weight</strong> averaged <strong>{wv(wf.current.mean).toFixed(1)} {wu}</strong> <span className="muted">({wf.current.days}/7 days)</span></p>
+                    {wf.change_kg !== null ? (
+                      <p>{signed(wv(wf.change_kg), 1)} {wu} on the week before ({wv(wf.previous.mean!).toFixed(1)} {wu}, {wf.previous.days}/7 days){wf.rate_pct !== null ? <>, <strong>{signed(wf.rate_pct, 2)}%</strong></> : null}</p>
+                    ) : <p className="muted">No weigh-ins the week before, so there is no weekly change.</p>}
+                    {phase ? (
+                      <p>Phase <strong>{phase.name}</strong>{wf.planned_pct !== null ? <>: planned {signed(wf.planned_pct, 2)}% a week</> : null}
+                        {wf.since_phase_kg !== null ? <>; {signed(wv(wf.since_phase_kg), 1)} {wu} since it started ({wv(phase.baseline_kg!).toFixed(1)} {wu})</> : null}</p>
+                    ) : <p className="muted">No phase set. <Link href={`/coach/${ws}/clients/${c.client_id}?tab=goals`}>Set one</Link> to compare against a planned rate.</p>}
+                    {wf.pace && phase ? <p><span className={`sbadge ${wf.pace === 'on_plan' || wf.pace === 'slower' ? 'muted' : 'attn'}`}>{PACE_LABEL[wf.pace](phase.goal)}</span></p>
+                      : wf.pace_reason && phase && phase.goal !== 'maintain' ? <p className="small muted">No pace comparison: {wf.pace_reason}</p> : null}
+                  </div>
                 )
-              })}</tbody>
-            </table>
+              ) : null}
+              {changes.length ? (() => {
+                const moved = changes.filter((x) => x.status !== 'new' && x.status !== 'same')
+                const same = changes.filter((x) => x.status === 'same')
+                const Item = ({ x }: { x: (typeof changes)[number] }) => (
+                  <li><a href={`#a-${x.key}`}>{x.prompt}</a>{' '}
+                    {x.status === 'same' ? <span className="muted">unchanged at {x.to}</span>
+                      : <span>{x.from} → <strong>{x.to}</strong>{x.delta !== null ? <span className="muted"> ({x.status === 'down' ? 'down' : 'up'} {Math.abs(x.delta)})</span> : null}</span>}</li>
+                )
+                return (
+                  <>
+                    {moved.length ? <ul className="changelist">{moved.map((x) => <Item key={x.key} x={x} />)}</ul>
+                      : <p className="small muted">Every answer is the same as last week.</p>}
+                    {same.length && moved.length ? (
+                      <details className="samelist">
+                        <summary>{same.length === 1 ? '1 answer unchanged' : `${same.length} answers unchanged`}</summary>
+                        <ul className="changelist">{same.map((x) => <Item key={x.key} x={x} />)}</ul>
+                      </details>
+                    ) : null}
+                  </>
+                )
+              })() : <p className="small muted">{prior.data ? 'No answers to compare.' : 'This is their first check-in, so there is nothing to compare yet.'}</p>}
+              <details className="howto">
+                <summary>How this is worked out</summary>
+                <p className="small muted">Weekly change compares the average weigh-in of each week: 100 × (this week − week before) ÷ week before. Pace needs at least {MIN_DAYS_FOR_PACE} weigh-ins in each week.</p>
+              </details>
+            </div>
           </section>
-          <section className="card" aria-labelledby="numbers-h">
-            <h2 id="numbers-h" style={{ marginTop: 0 }}>That week's numbers</h2>
-            {!rows.length ? <p className="empty">Nothing recorded that week.</p> : (
-              <table><tbody>{rows.map((r) => (
-                <tr key={r.metric_key}><th scope="row">{NAMES[r.metric_key]}</th><td className="num">{formatMetric(r.metric_key, r.mean === null ? null : Number(r.mean), workspace.units)} <span className="small muted">({r.days_recorded}/7 days)</span></td></tr>
-              ))}</tbody></table>
-            )}
+
+          <section className="card panel" aria-labelledby="answers-h">
+            <header className="panelbar"><h2 id="answers-h">Answers</h2>{prior.data ? <span className="small muted">{changed === 1 ? '1 changed' : `${changed} changed`}</span> : null}</header>
+            <div className="scroll">
+              <table className="answers">
+                {prior.data ? <thead><tr><th scope="col">Question</th><th scope="col">This week</th><th scope="col">Week before</th></tr></thead> : null}
+                <tbody>{form.map((q) => {
+                  const ch = changeOf(q.key)
+                  const moved = ch && ch.status !== 'same' && ch.status !== 'new'
+                  return (
+                    <tr key={q.key} id={`a-${q.key}`} tabIndex={-1} className={`anchorrow${moved ? ' moved' : ''}`}>
+                      <th scope="row">{q.prompt}</th>
+                      <td>{formatAnswer(q, c.checkin_answers.find((a) => a.question_key === q.key))}
+                        {moved && ch!.delta !== null ? <span className={`chg ${ch!.status}`}><Icon name={ch!.status === 'down' ? 'arrowDown' : 'arrowUp'} size={12} />{Math.abs(ch!.delta)}</span> : moved ? <span className="chg">Changed</span> : null}</td>
+                      {prior.data ? <td className="muted">{ch && ch.status !== 'new' ? ch.from : '–'}</td> : null}
+                    </tr>
+                  )
+                })}</tbody>
+              </table>
+            </div>
           </section>
-          <section className="card" aria-labelledby="training-h">
-            <div className="spread"><h2 id="training-h" style={{ margin: 0 }}>Training that week</h2>
-              {pv ? <span className="pill grey">{training.completed}/{training.planned} sessions</span> : null}</div>
-            {!pv ? <p className="empty">No programme covered this week.</p> : (
-              <>
-                <p className="small muted" style={{ marginTop: 4 }}>{pv.programmes.name} (v{pv.version})</p>
-                {!training.cards.length ? <p className="empty">No workouts logged that week.</p> : (
-                  <div className="sessioncards">{training.cards.map((card) => (
-                    <article key={card.workout.id} className="sessioncard">
-                      <header>
-                        <strong>{card.session?.name ?? 'Session from another programme'}</strong>
-                        <span className="small muted">{due(card.workout.local_date)} · {card.minutes !== null ? `${card.minutes} min` : 'time not recorded'} · {card.done_sets} working {card.done_sets === 1 ? 'set' : 'sets'}</span>
-                      </header>
-                      {card.records.length ? <p style={{ margin: '6px 0 0' }}>{card.records.map((r) => <span key={r.exercise_id + r.reps} className="pill pr" style={{ marginRight: 6 }}>Record: {exName.get(r.exercise_id) ?? r.name} {r.kg} kg × {r.reps} (was {r.previous_kg} kg)</span>)}</p> : null}
-                      {[...new Set(card.workout.sets.map((x) => x.exercise_id))].map((exId) => {
-                        const done = card.workout.sets.filter((x) => x.exercise_id === exId).sort((a, b) => a.set_number - b.set_number)
-                        const insteadOf = done.find((x) => x.substitute_for)?.substitute_for ?? null
-                        const px = card.session?.exercises.find((x) => x.exercise_id === (insteadOf ?? exId))
-                        const last = previousSets(history, card.workout, exId)
-                        return (
-                          <details key={exId}>
-                            <summary>{exName.get(exId) ?? 'Exercise'}{insteadOf ? <span className="pill grey" style={{ marginLeft: 6 }}>Instead of {exName.get(insteadOf) ?? 'the planned exercise'}</span> : null} <span className="small muted">{done.filter((x) => !x.warmup && x.reps > 0).length === 1 ? '1 set' : `${done.filter((x) => !x.warmup && x.reps > 0).length} sets`}</span></summary>
-                            <div className="cmp">
-                              <div><h4>Planned</h4>{px ? prescribed(px) : '–'}</div>
-                              <div><h4>Done</h4><ol>{done.map((x) => <li key={x.set_number}>{x.reps > 0 ? setText(x, px?.load_unit) : 'Skipped'}</li>)}</ol></div>
-                              <div><h4>Last time</h4>{last ? <><span className="muted">{label(last.date)}</span><ol>{last.sets.map((x) => <li key={x.set_number}>{setText(x, px?.load_unit)}</li>)}</ol></> : '–'}</div>
-                            </div>
-                          </details>
-                        )
-                      })}
-                    </article>
-                  ))}</div>
-                )}
-                {training.unlogged.length ? <p className="small" style={{ marginBottom: 0 }}>Not logged: {training.unlogged.map((s) => s.name).join(', ')}</p> : null}
-              </>
-            )}
+
+          <section className="card panel" aria-labelledby="days-h">
+            <header className="panelbar"><h2 id="days-h">Day by day</h2><span className="small muted">{loggedDays} of 7 days logged</span></header>
+            <div className="scroll">
+              <table className="weekgrid">
+                <thead><tr>
+                  <th scope="col"><span className="sr">Measure</span></th>
+                  {weekDays.map((d) => <th key={d} scope="col" className="num"><span>{wkday(d)}</span> {dnum(d)}</th>)}
+                  <th scope="col" className="num avg">Average</th>
+                </tr></thead>
+                <tbody>
+                  {MEASURES.map((m) => {
+                    const vals = daily.obs.get(m.key) ?? new Map<string, number>()
+                    const wk = means.get(m.key)
+                    return (
+                      <tr key={m.key}>
+                        <th scope="row">{m.name}{m.unit ? <span className="unit">{m.unit}</span> : null}{m.note ? <span className="cellsub">{m.note}</span> : null}</th>
+                        {weekDays.map((d) => {
+                          const v = vals.get(d)
+                          return <td key={d} className={`num${v === undefined ? ' nd' : ''}`}>{v === undefined ? nd : cell(m.key, v)}</td>
+                        })}
+                        <td className="num avg">{wk && wk.mean !== null ? <>{formatMetric(m.key, Number(wk.mean), units).replace(/ (kg|lb|h)$/, '')}<span className="avgn" title={`${wk.days_recorded} of 7 days recorded`}>{wk.days_recorded}/7</span></> : nd}</td>
+                      </tr>
+                    )
+                  })}
+                  <tr>
+                    <th scope="row">Workouts</th>
+                    {weekDays.map((d) => {
+                      const ws_ = weekWorkouts.filter((w) => w.local_date === d)
+                      return <td key={d} className={`wk${ws_.length ? '' : ' nd'}`}>{ws_.length ? ws_.map((w) => <span key={w.id} className="wkname" title={sessionName.get(w.session_id ?? '') ?? 'Workout'}>{sessionName.get(w.session_id ?? '') ?? 'Workout'}</span>) : nd}</td>
+                    })}
+                    <td className="num avg">{weekWorkouts.length}{pv ? <span className="avgn" title={`${training.planned} sessions planned`}>of {training.planned}</span> : null}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </section>
+
+          <section className="card panel" aria-labelledby="training-h">
+            <header className="panelbar"><h2 id="training-h">Training that week</h2>
+              {pv ? <span className="small muted">{training.completed}/{training.planned} sessions · {pv.programmes.name} (v{pv.version})</span> : null}</header>
+            <div className="panelbody">
+              {!pv ? <p className="empty">No programme covered this week.</p> : (
+                <>
+                  {!training.cards.length ? <p className="empty">No workouts logged that week.</p> : (
+                    <div className="sessioncards">{training.cards.map((card) => (
+                      <article key={card.workout.id} className="sessioncard">
+                        <header>
+                          <strong>{card.session?.name ?? 'Session from another programme'}</strong>
+                          <span className="small muted">{due(card.workout.local_date)} · {card.minutes !== null ? `${card.minutes} min` : 'time not recorded'} · {card.done_sets} working {card.done_sets === 1 ? 'set' : 'sets'}</span>
+                        </header>
+                        {card.records.length ? <p className="records">{card.records.map((r) => <span key={r.exercise_id + r.reps} className="pill pr">Record: {exName.get(r.exercise_id) ?? r.name} {r.kg} kg × {r.reps} (was {r.previous_kg} kg)</span>)}</p> : null}
+                        {[...new Set(card.workout.sets.map((x) => x.exercise_id))].map((exId) => {
+                          const done = card.workout.sets.filter((x) => x.exercise_id === exId).sort((a, b) => a.set_number - b.set_number)
+                          const insteadOf = done.find((x) => x.substitute_for)?.substitute_for ?? null
+                          const px = card.session?.exercises.find((x) => x.exercise_id === (insteadOf ?? exId))
+                          const last = previousSets(history, card.workout, exId)
+                          const n = done.filter((x) => !x.warmup && x.reps > 0).length
+                          return (
+                            <details key={exId}>
+                              <summary>{exName.get(exId) ?? 'Exercise'}{insteadOf ? <span className="pill grey">Instead of {exName.get(insteadOf) ?? 'the planned exercise'}</span> : null} <span className="small muted">{n === 1 ? '1 set' : `${n} sets`}</span></summary>
+                              <div className="cmp">
+                                <div><h4>Planned</h4>{px ? prescribed(px) : '–'}</div>
+                                <div><h4>Done</h4><ol>{done.map((x) => <li key={x.set_number}>{x.reps > 0 ? setText(x, px?.load_unit) : 'Skipped'}</li>)}</ol></div>
+                                <div><h4>Last time</h4>{last ? <><span className="muted">{label(last.date)}</span><ol>{last.sets.map((x) => <li key={x.set_number}>{setText(x, px?.load_unit)}</li>)}</ol></> : '–'}</div>
+                              </div>
+                            </details>
+                          )
+                        })}
+                      </article>
+                    ))}</div>
+                  )}
+                  {training.unlogged.length ? <p className="small unlogged">Not logged: {training.unlogged.map((s) => s.name).join(', ')}</p> : null}
+                </>
+              )}
+            </div>
+          </section>
+
           {weightOn && days.length ? (
-            <section className="card" aria-labelledby="trend-h">
-              <h2 id="trend-h" style={{ marginTop: 0 }}>Weight trend</h2>
-              <WeightTrend days={days} units={workspace.units} today={today} reviewWeek={c.week_start}
-                phase={phase ? { name: phase.name, starts_on: phase.starts_on, ends_on: phase.ends_on } : null} />
+            <section className="card panel" aria-labelledby="trend-h">
+              <header className="panelbar"><h2 id="trend-h">Weight trend</h2></header>
+              <div className="chartbox">
+                <Series name="Weight" unit={wu} dp={1} kind="line" avg7 headline="trend" points={weightPts}
+                  targetName={phase ? `${phase.name} plan` : 'Phase plan'} periodName={`from ${label(chartFrom)} to ${label(chartTo)}`}
+                  empty="No weigh-ins in this period." mark={{ from: c.week_start, to: weekEnd, label: 'Check-in week' }} />
+              </div>
             </section>
           ) : null}
+
           {earlier.data?.length ? (
-            <section className="card">
-              <h2 style={{ marginTop: 0 }}>Earlier actions</h2>
-              <ActionList items={earlier.data} />
+            <section className="card panel" aria-labelledby="earlier-h">
+              <header className="panelbar"><h2 id="earlier-h">Earlier actions</h2><span className="small muted">{earlierDone} of {earlier.data.length} done</span></header>
+              <div className="panelbody"><ActionList items={earlier.data} /></div>
             </section>
           ) : null}
         </div>
-        <div id="reply" tabIndex={-1}>
+        <div id="reply" className="replycol" tabIndex={-1}>
           {review ? (
-            <section className="card notice">
-              <h2 style={{ marginTop: 0 }}>Feedback sent</h2>
-              <ul>{[...review.checkin_review_items].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
-              {actions.data?.length ? <><h3>Actions</h3><ActionList items={actions.data} /></> : null}
-              {next ? <p style={{ marginBottom: 0 }}><Link className="btn" href={`/coach/${ws}/review/${next.checkin_id}`}>Next waiting check-in <Icon name="arrowRight" size={18} /></Link></p>
-                : <p className="small muted" style={{ marginBottom: 0 }}>No other check-ins are waiting for a reply.</p>}
+            <section className="card panel sentpanel" aria-labelledby="sent-h">
+              <header className="panelbar"><h2 id="sent-h">Feedback sent</h2><span className="small muted">{stamp(review.reviewed_at, tz)}</span></header>
+              <div className="panelbody">
+                <p className="small">{review.acknowledged_at ? <><span className="sbadge reviewed">Read</span> {stamp(review.acknowledged_at, tz)}</> : <span className="sbadge muted">Not read yet</span>}</p>
+                <ol className="sentlist">{[...review.checkin_review_items].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ol>
+                {actions.data?.length ? <><h3>Actions</h3><ActionList items={actions.data} /></> : null}
+              </div>
+              <footer className="panelfoot">
+                {next ? <Link className="btn" href={reviewHref(next.checkin_id)}>Next waiting check-in <Icon name="arrowRight" size={15} /></Link>
+                  : <span className="small muted">No other check-ins are waiting for a reply.</span>}
+              </footer>
             </section>
           ) : (
-            <ReviewWorkspace ws={ws} checkinId={c.id} templates={templates.data ?? []} actionTemplates={actionTemplates.data ?? []}
+            <ReviewWorkspace ws={ws} checkinId={c.id} clientName={name} templates={templates.data ?? []} actionTemplates={actionTemplates.data ?? []}
               draft={draft.data as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
               currentSteps={steps.data ? Number(steps.data.target) : null}
-              next={nextUp ? { href: `/coach/${ws}/review/${nextUp.checkin_id}`, name: nextUp.display_name } : null} />
+              next={nextUp ? { href: reviewHref(nextUp.checkin_id), name: nextUp.display_name } : null} />
           )}
         </div>
       </div>
-    </>
+    </div>
   )
 }

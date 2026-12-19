@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, useTransition } from 'react'
+import { Icon } from '@/components/Icon'
 import { useRouter } from 'next/navigation'
 import { saveReviewDraft, sendReview, type DraftInput } from '@/app/actions/coaching'
 
@@ -14,8 +15,8 @@ const addDays = (iso: string, n: number) => {
 }
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, draft, today, currentSteps, next }: {
-  ws: string; checkinId: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
+export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next }: {
+  ws: string; checkinId: string; clientName: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
   // The next check-in still waiting for a reply, if any, so the coach can carry on straight away.
   next: { href: string; name: string } | null
 }) {
@@ -30,6 +31,7 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
   const [saving, setSaving] = useState(false)
   const [pending, start] = useTransition()
   const [goNext, setGoNext] = useState(true)
+  const [find, setFind] = useState('')
   const sendKey = useRef<string>('')
   const revRef = useRef(revision)
   revRef.current = revision
@@ -72,6 +74,19 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
     return () => clearTimeout(t)
   }, [dirty, picked, actions, steps]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Ctrl or Cmd + S saves the draft straight away instead of the browser saving the page.
+  const saveRef = useRef(save)
+  saveRef.current = save
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return
+      e.preventDefault()
+      void saveRef.current()
+    }
+    document.addEventListener('keydown', on)
+    return () => document.removeEventListener('keydown', on)
+  }, [])
+
   const toggle = (id: string) => { touch(); setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id])) }
   const toggleAction = (id: string) => {
     touch()
@@ -81,9 +96,14 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
   const setDue = (id: string, due: string) => { touch(); setActions((a) => a.map((x) => (x.template_id === id ? { ...x, due_on: due } : x))) }
 
   const status = saving ? 'Saving…' : dirty ? 'Unsaved changes' : savedAt ? `Draft saved at ${time(savedAt)}` : 'Not saved yet'
+  const body = new Map(templates.map((t) => [t.id, t.body]))
+  const words = find.trim().toLocaleLowerCase('en-GB').split(/\s+/).filter(Boolean)
+  const shows = (t: Template) => !words.length || picked.includes(t.id) || words.every((w) => t.body.toLocaleLowerCase('en-GB').includes(w))
+  const shown = templates.filter(shows).length
+  const first = clientName.split(/\s+/)[0] || clientName
 
   return (
-    <form className="card composer" onSubmit={(e) => {
+    <form className="card panel composer" aria-labelledby="reply-h" onSubmit={(e) => {
       e.preventDefault(); setMsg(null)
       if (!picked.length) return setMsg('Choose at least one message.')
       if (stepsBad) return setMsg('Enter a steps target between 1,000 and 40,000, or leave it empty.')
@@ -97,66 +117,91 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
         } catch { setMsg("We couldn't confirm it was sent. Press Send again: it will only go once.") }
       })
     }}>
-      <div className="spread">
-        <h2 style={{ margin: 0 }}>Your reply</h2>
-        <span className={`pill ${dirty ? 'grey' : ''}`} aria-live="polite">{status}</span>
+      <header className="panelbar">
+        <h2 id="reply-h">Your reply</h2>
+        <span className={`savestate${dirty ? ' dirty' : ''}`} aria-live="polite">{status}</span>
+      </header>
+
+      <div className="composerbody">
+        <section className="cmpsec" aria-labelledby="msg-h">
+          <div className="cmphead"><h3 id="msg-h">Messages</h3><span className="small muted">{picked.length} of 3</span></div>
+          {picked.length ? (
+            <div className="replyprev">
+              <span className="small muted">{first} will read</span>
+              <ol>{picked.map((id) => (
+                <li key={id}><span>{body.get(id)}</span>
+                  <button type="button" className="iconbtn" aria-label={`Remove: ${body.get(id)}`} title="Remove" onClick={() => toggle(id)}><Icon name="x" size={14} /></button></li>
+              ))}</ol>
+            </div>
+          ) : null}
+          <label className="sr" htmlFor="tpl-find">Filter messages</label>
+          <span className="inputicon tplfind"><Icon name="search" size={15} />
+            <input id="tpl-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Filter messages" autoComplete="off" maxLength={60} /></span>
+          {Object.entries(GROUPS).map(([g, name]) => {
+            const list = templates.filter((t) => t.grp === g)
+            const vis = list.filter(shows)
+            return (
+              <fieldset key={g} className="group" hidden={!vis.length}>
+                <legend>{name}</legend>
+                {list.map((t) => (
+                  <label className="check" key={t.id} hidden={!shows(t)}>
+                    <input type="checkbox" checked={picked.includes(t.id)} disabled={!picked.includes(t.id) && picked.length >= 3} onChange={() => toggle(t.id)} />
+                    <span>{t.body}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )
+          })}
+          {!shown ? <p className="small muted">No messages match “{find}”.</p> : null}
+        </section>
+
+        <section className="cmpsec" aria-labelledby="act-h">
+          <div className="cmphead"><h3 id="act-h">Actions for this week</h3><span className="small muted">{actions.length} of 5, optional</span></div>
+          <ul className="actpick">
+            {actionTemplates.map((t) => {
+              const a = actions.find((x) => x.template_id === t.id)
+              return (
+                <li key={t.id} className={a ? 'on' : ''}>
+                  <label className="check">
+                    <input type="checkbox" checked={!!a} disabled={!a && actions.length >= 5} onChange={() => toggleAction(t.id)} />
+                    <span>{t.body}</span>
+                  </label>
+                  {a ? (
+                    <label className="due">
+                      <span className="small muted">Due</span>
+                      <input type="date" value={a.due_on} min={today} max={addDays(today, 28)} onChange={(e) => setDue(t.id, e.target.value)} />
+                    </label>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+
+        <section className="cmpsec" aria-labelledby="plan-h">
+          <div className="cmphead"><h3 id="plan-h">Plan change</h3><span className="small muted">optional</span></div>
+          <label className="field">
+            <span>New daily steps target, from today</span>
+            <input inputMode="numeric" placeholder={currentSteps ? `Now ${currentSteps.toLocaleString('en-GB')}` : 'No target yet'} value={steps}
+              onChange={(e) => { touch(); setSteps(e.target.value.replace(/[^\d]/g, '')) }} aria-invalid={stepsBad} />
+          </label>
+          {stepsBad ? <p className="small" role="alert">Use a number between 1,000 and 40,000.</p> : null}
+        </section>
       </div>
 
-      <h3>1. Messages <span className="muted small">({picked.length} of 3)</span></h3>
-      {Object.entries(GROUPS).map(([g, name]) => (
-        <fieldset key={g} className="group">
-          <legend>{name}</legend>
-          {templates.filter((t) => t.grp === g).map((t) => (
-            <label className="check" key={t.id}>
-              <input type="checkbox" checked={picked.includes(t.id)} disabled={!picked.includes(t.id) && picked.length >= 3} onChange={() => toggle(t.id)} />
-              <span>{t.body}</span>
-            </label>
-          ))}
-        </fieldset>
-      ))}
-
-      <h3>2. Actions for this week <span className="muted small">({actions.length} of 5, optional)</span></h3>
-      <p className="small muted">Your client sees each action with its due date and ticks it off when done.</p>
-      <ul className="actpick">
-        {actionTemplates.map((t) => {
-          const a = actions.find((x) => x.template_id === t.id)
-          return (
-            <li key={t.id} className={a ? 'on' : ''}>
-              <label className="check">
-                <input type="checkbox" checked={!!a} disabled={!a && actions.length >= 5} onChange={() => toggleAction(t.id)} />
-                <span>{t.body}</span>
-              </label>
-              {a ? (
-                <label className="due">
-                  <span className="small muted">Due</span>
-                  <input type="date" value={a.due_on} min={today} max={addDays(today, 28)} onChange={(e) => setDue(t.id, e.target.value)} />
-                </label>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
-
-      <h3>3. Plan change <span className="muted small">(optional)</span></h3>
-      <label className="field">
-        <span>New daily steps target, from today</span>
-        <input inputMode="numeric" placeholder={currentSteps ? `Now ${currentSteps.toLocaleString('en-GB')}` : 'No target yet'} value={steps}
-          onChange={(e) => { touch(); setSteps(e.target.value.replace(/[^\d]/g, '')) }} aria-invalid={stepsBad} />
-      </label>
-      {stepsBad ? <p className="small" role="alert">Use a number between 1,000 and 40,000.</p> : null}
-
-      <p role="alert">{msg}</p>
-      {next ? (
-        <label className="check small">
-          <input className="nextpick" type="checkbox" checked={goNext} onChange={(e) => setGoNext(e.target.checked)} />
-          <span>After sending, open the next waiting check-in ({next.name})</span>
-        </label>
-      ) : null}
-      <div className="row">
-        <button className="btn secondary" type="button" disabled={saving || pending || stepsBad} onClick={() => { void save() }}>Save draft</button>
-        <button className="btn" type="submit" disabled={pending}>{pending ? 'Sending…' : 'Send to client'}</button>
-      </div>
-      <p className="small muted">You can leave and come back: the draft stays here until you send it. Sending happens once, even if you press it twice.</p>
+      <footer className="composerfoot">
+        {msg ? <p className="formerr" role="alert">{msg}</p> : <p role="alert" className="sr" />}
+        {next ? (
+          <label className="check small">
+            <input className="nextpick" type="checkbox" checked={goNext} onChange={(e) => setGoNext(e.target.checked)} />
+            <span>Then open the next waiting check-in ({next.name})</span>
+          </label>
+        ) : null}
+        <div className="row">
+          <button className="btn secondary" type="button" disabled={saving || pending || stepsBad} onClick={() => { void save() }} title="Ctrl or Cmd + S">Save draft</button>
+          <button className="btn" type="submit" disabled={pending}>{pending ? 'Sending…' : 'Send to client'}</button>
+        </div>
+      </footer>
     </form>
   )
 }
