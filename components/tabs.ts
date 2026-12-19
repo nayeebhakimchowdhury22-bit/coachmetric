@@ -18,7 +18,8 @@ export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
       { href: `/c/${ws}/board`, label: 'Board', icon: 'megaphone' },
     ],
   },
-  { title: 'Account', tabs: [{ href: `/c/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: alerts || undefined }, { href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
+  // On phones these sit in the "More" sheet; the bell in the top bar also opens Alerts.
+  { title: 'Account', tabs: [{ href: `/c/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: alerts || undefined }, { href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings' }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]
 
 // Coach portal. Admin pages (billing, data requests, list import) live inside Settings, so the sidebar

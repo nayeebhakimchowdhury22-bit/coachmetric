@@ -1,5 +1,6 @@
 import { Shell } from '@/components/Shell'
-import { SignOut } from '@/components/SignOut'
+import '@/app/client.css'
+import { cookies } from 'next/headers'
 import { clientTabs } from '@/components/tabs'
 import { loadWorkspace } from '@/lib/app/context'
 import { currentUserId } from '@/lib/supabase/server'
@@ -26,12 +27,17 @@ export default async function ClientLayout({ children, params }: { children: Rea
   const { ws } = await params
   const { supabase, workspace } = await loadWorkspace(ws)
   const uid = await currentUserId()
-  const [{ data: me }, alerts] = await Promise.all([
+  const [{ data: me }, alerts, jar] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     unreadAlerts(supabase, ws),
+    cookies(),
   ])
+  const t = jar.get('cm-theme')?.value
+  const theme = t === 'light' || t === 'dark' ? t : 'system'
+  // The coach's frame (design tokens, top bar, account menu with light/dark), in its client form:
+  // a bottom tab bar with "More" on phones, the coach's brand colour and logo throughout.
   return (
-    <Shell title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts)} footer={<SignOut />} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}>
+    <Shell wide client ws={ws} theme={theme} title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts)} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}>
       {children}
     </Shell>
   )

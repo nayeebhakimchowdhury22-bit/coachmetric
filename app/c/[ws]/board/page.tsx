@@ -3,6 +3,7 @@ import { BoardFeed, answerState } from '@/components/board/BoardFeed'
 import { answersOpen } from '@/lib/app/board'
 import type { FeedItem } from '@/components/board/BoardView'
 import { ITEM_COLS } from '@/lib/app/board-data'
+import { PageHeader, EmptyState } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,10 +29,9 @@ export default async function ClientBoard({ params }: { params: Promise<{ ws: st
   }
   return (
     <>
-      <h1>Board</h1>
-      <p className="muted">Updates, guides, events and polls from your coach.</p>
+      <PageHeader title="Board" sub="Updates, guides, events and polls from your coach." />
       {items.length ? <BoardFeed items={items} base={`/c/${ws}/board`} tz={workspace.time_zone} states={states} />
-        : <div className="empty card"><p><strong>Nothing here yet.</strong></p><p>When your coach posts an update, a guide, an event or a poll, it shows here and in your alerts.</p></div>}
+        : <div className="card"><EmptyState photo="group" title="Nothing here yet.">When your coach posts an update, a guide, an event or a poll, it shows here and in your alerts.</EmptyState></div>}
     </>
   )
 }

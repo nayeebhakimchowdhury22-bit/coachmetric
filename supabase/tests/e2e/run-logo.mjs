@@ -85,9 +85,9 @@ ok('the manifest says nothing about clients', !JSON.stringify(mj).match(/Avery|B
 // 4. Clients see the logo on phone and desktop; the page links the workspace's manifest and icon.
 const c = await open('avery', { width: 390, height: 844 }, { scale: 3 })
 await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-const phoneLogo = c.locator('.mtop .cobrand img')
+const phoneLogo = c.locator('.topbar .cobrand img')
 ok('phone: the client sees the coach logo in the top bar', await phoneLogo.isVisible() && await loaded(phoneLogo))
-ok('phone: the logo link is named for the business', /home$/.test(await c.locator('.mtop .cobrand').getAttribute('aria-label') ?? ''))
+ok('phone: the logo link is named for the business', /home$/.test(await c.locator('.topbar .cobrand').getAttribute('aria-label') ?? ''))
 ok('the page links this workspace’s manifest', (await c.locator('link[rel=manifest]').getAttribute('href')) === `/brand/${ws}/manifest.webmanifest`)
 ok('the page links the coach’s Home Screen icon', (await c.locator('link[rel=apple-touch-icon]').getAttribute('href'))?.endsWith(`${v1}-180.png`))
 await c.screenshot({ path: `${shots}/88-client-logo-phone.png` })

@@ -5,6 +5,10 @@ import { CheckinForm } from './CheckinForm'
 import { SkipForm } from './SkipForm'
 import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { ActionTicks } from '@/components/ActionTicks'
+import { PageHeader, EmptyState } from '@/components/PageHeader'
+import { TaskRow } from '@/components/client/TaskRow'
+import { Icon } from '@/components/Icon'
+import { loadDailyCheckin } from '@/lib/app/daily-checkin'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +22,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   const { data: active } = await supabase.rpc('active_checkin_form', { ws })
   const q = { id: active as string }
   const thisWeek = weekStart(today)
-  const [questions, options, history, skips, coaches] = await Promise.all([
+  const [questions, options, history, skips, coaches, daily] = await Promise.all([
     supabase.from('questionnaire_questions').select('questionnaire_id, key, prompt, position, kind, required, min_value, max_value, unit').order('position').limit(500),
     supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position').limit(2000),
     supabase.from('weekly_checkins')
@@ -27,6 +31,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     supabase.from('checkin_skip_requests').select('id, week_start, status, reason').eq('client_id', client.id).gte('week_start', lastWeek),
     // Replies name the coach who wrote them (CM19), including a coach who has since left.
     supabase.rpc('coach_names', { ws }),
+    loadDailyCheckin(supabase, client.id, workspace.units, today, today),
   ])
   const coachName = (mid: string) => (coaches.data as { membership_id: string; display_name: string }[] | null)?.find((c) => c.membership_id === mid)?.display_name ?? 'Your coach'
   if (questions.error || history.error) throw new Error('load_failed')
@@ -41,29 +46,41 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     { value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` },
   ]
 
+  const now = daily.strip[daily.strip.length - 1]!
+  const state = (icon: Parameters<typeof Icon>[0]['name'], text: string) => (
+    <div className="card notice checkstate"><span className="ci" aria-hidden="true"><Icon name={icon} size={20} /></span><p>{text}</p></div>
+  )
   return (
     <>
-      <h1>Weekly check-in</h1>
+      <PageHeader title="Check-in" sub="Log a little every day, and answer your coach's questions once a week." />
+      {!client.archived_at && daily.rows.length ? (
+        <div className="tasklist" style={{ marginBottom: 14 }}>
+          <TaskRow href={`/c/${ws}#daily`} icon={now.state === 'all' ? 'checkCircle' : 'activity'} tone={now.state === 'all' ? 'em' : undefined}
+            title={now.state === 'all' ? 'Daily check-in done' : 'Daily check-in'}
+            sub={now.state === 'all' ? 'Everything is logged for today.' : `${now.logged} of ${now.of} logged today. Tap to fill in the rest.`} />
+        </div>
+      ) : null}
+      <h2 className="sectitle">Weekly check-in</h2>
       {client.archived_at ? <p className="card notice">Check-ins are paused for your account.</p>
-        : submitted ? <p className="card notice">Last week's check-in is done. The next one opens on Monday.</p>
-        : skippedLast ? <p className="card notice">Your coach agreed you can skip last week's check-in. The next one opens on Monday.</p>
+        : submitted ? state('checkCircle', "Last week's check-in is done. The next one opens on Monday.")
+        : skippedLast ? state('calendar', "Your coach agreed you can skip last week's check-in. The next one opens on Monday.")
         : <CheckinForm ws={ws} week={lastWeek} weekLabel={label(lastWeek)} questions={form} />}
       {!client.archived_at ? <SkipForm ws={ws} weeks={skipWeeks} requests={skips.data ?? []} /> : null}
 
       <h2>Past check-ins</h2>
-      {!history.data?.length ? <p className="empty">Your check-ins and your coach's feedback will appear here.</p> : null}
+      {!history.data?.length ? <div className="card"><EmptyState icon="clipboard" title="No check-ins yet">Your check-ins and your coach's feedback will appear here.</EmptyState></div> : null}
       {history.data?.map((h) => {
         const review = Array.isArray(h.checkin_reviews) ? h.checkin_reviews[0] : h.checkin_reviews
         return (
-          <div className="card" key={h.id}>
+          <div className="card feedcard" key={h.id}>
             <div className="spread">
               <strong>Week of {label(h.week_start)}</strong>
-              {review ? <span className="pill">Feedback</span> : <span className="pill grey">Waiting for coach</span>}
+              {review ? <span className="sbadge reviewed">Feedback</span> : <span className="sbadge pending">Waiting for coach</span>}
             </div>
             {review ? (
               <>
-                <p className="small muted feedfrom">From {coachName(review.reviewer_id)}, {new Date(review.reviewed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: workspace.time_zone })}</p>
-                <ul>{[...(review.checkin_review_items ?? [])].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
+                <p className="small muted feedfrom" style={{ margin: '4px 0 0' }}>From {coachName(review.reviewer_id)}, {new Date(review.reviewed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: workspace.time_zone })}</p>
+                <ul className="fbody">{[...(review.checkin_review_items ?? [])].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
                 {h.client_actions?.length ? (
                   <>
                     <h3 className="small" style={{ margin: '8px 0 0' }}>Actions</h3>

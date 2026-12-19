@@ -3,6 +3,9 @@ import { addDays, weekStart } from '@/lib/domain/dates'
 import { sessionItems, STATUS_TEXT, type Planned } from '@/lib/app/calendar'
 import { WorkoutLogger, type Session } from './WorkoutLogger'
 import { toEditorExercise } from '@/lib/app/plan-rows'
+import { PageHeader, EmptyState } from '@/components/PageHeader'
+import { Photo } from '@/components/Photo'
+import { programmePhoto } from '@/lib/photos'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +17,7 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
   const { supabase, today, client } = await loadMyClient(ws)
 
   const { data: assignment } = await supabase.from('programme_assignments')
-    .select('version_id, starts_on, programme_versions(version, programmes(name))')
+    .select('version_id, starts_on, programme_versions(version, programmes(id, name))')
     .eq('client_id', client.id).lte('starts_on', today).or(`ends_on.is.null,ends_on.gte.${today}`)
     .order('starts_on', { ascending: false }).limit(1).maybeSingle()
 
@@ -70,11 +73,21 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     const idx = last ? (s ?? []).findIndex((x) => x.id === last.session_id) : -1
     suggested = sessions[(idx + 1) % Math.max(sessions.length, 1)]?.id ?? ''
   }
-  const pv = assignment?.programme_versions as unknown as { version: number; programmes: { name: string } } | null
+  const pv = assignment?.programme_versions as unknown as { version: number; programmes: { id: string; name: string } } | null
 
   return (
     <>
-      <h1>Training</h1>
+      <PageHeader title="Train" sub={assignment && sessions.length ? 'Pick a session, log each set as you go, then save.' : undefined} />
+      {pv && sessions.length ? (
+        <section className="card progcard">
+          <span className="progcover" aria-hidden="true"><Photo k={programmePhoto(pv.programmes.name, pv.programmes.id)} sizes="96px" /></span>
+          <div>
+            <span className="eyebrow small muted">Your programme</span>
+            <h2>{pv.programmes.name}</h2>
+            <span className="small muted">{sessions.length} session{sessions.length === 1 ? '' : 's'} · <span className="pill grey">version {pv.version}</span></span>
+          </div>
+        </section>
+      ) : null}
       {week.length ? (
         <section className="card" aria-labelledby="wk-plan">
           <h2 id="wk-plan" style={{ marginTop: 0 }}>This week</h2>
@@ -87,32 +100,31 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
         </section>
       ) : null}
       {!assignment || !sessions.length ? (
-        <p className="empty card">Your coach hasn't given you a programme yet. It will appear here.</p>
+        <div className="card"><EmptyState photo="strength" title="No programme yet">Your coach hasn&apos;t given you a programme yet. It will appear here.</EmptyState></div>
       ) : client.archived_at ? (
         <p className="card notice">Training logs are paused for your account.</p>
       ) : (
-        <>
-          <p>{pv?.programmes.name} <span className="pill grey">version {pv?.version}</span></p>
-          <WorkoutLogger ws={ws} today={today} sessions={sessions} suggested={suggested} chosen={chosen} />
-        </>
+        <WorkoutLogger ws={ws} today={today} sessions={sessions} suggested={suggested} chosen={chosen} />
       )}
       <h2>Recent workouts</h2>
       {!logs?.length ? <p className="empty">Your logged workouts will appear here.</p> : null}
-      {logs?.slice(0, 10).map((l) => {
-        const byEx = new Map<string, { set_number: number; kg: number; reps: number }[]>()
-        const insteadOf = new Map(l.set_logs.filter((s) => s.substitute_for).map((s) => [s.exercise_id, s.substitute_for as string]))
-        for (const s of l.set_logs) byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), { set_number: s.set_number, kg: Number(s.kg), reps: s.reps }])
-        return (
-          <details className="card" key={l.id}>
-            <summary>{label(l.local_date)} · {(l.programme_sessions as unknown as { name: string } | null)?.name}</summary>
-            <table><tbody>
-              {[...byEx].map(([ex, sets]) => (
-                <tr key={ex}><th scope="row">{exName(ex)}{insteadOf.has(ex) ? <span className="small muted"> (instead of {exName(insteadOf.get(ex)!)})</span> : null}</th><td>{sets.sort((a, b) => a.set_number - b.set_number).map((s) => `${s.kg}×${s.reps}`).join(', ')}</td></tr>
-              ))}
-            </tbody></table>
-          </details>
-        )
-      })}
+      <div className="wlist">
+        {logs?.slice(0, 10).map((l) => {
+          const byEx = new Map<string, { set_number: number; kg: number; reps: number }[]>()
+          const insteadOf = new Map(l.set_logs.filter((s) => s.substitute_for).map((s) => [s.exercise_id, s.substitute_for as string]))
+          for (const s of l.set_logs) byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), { set_number: s.set_number, kg: Number(s.kg), reps: s.reps }])
+          return (
+            <details className="card" key={l.id}>
+              <summary><span className="wdate">{label(l.local_date)}</span> <span>{(l.programme_sessions as unknown as { name: string } | null)?.name}</span></summary>
+              <table><tbody>
+                {[...byEx].map(([ex, sets]) => (
+                  <tr key={ex}><th scope="row">{exName(ex)}{insteadOf.has(ex) ? <span className="small muted"> (instead of {exName(insteadOf.get(ex)!)})</span> : null}</th><td>{sets.sort((a, b) => a.set_number - b.set_number).map((s) => `${s.kg}×${s.reps}`).join(', ')}</td></tr>
+                ))}
+              </tbody></table>
+            </details>
+          )
+        })}
+      </div>
     </>
   )
 }
