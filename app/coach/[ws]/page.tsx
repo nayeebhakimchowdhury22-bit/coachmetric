@@ -3,7 +3,6 @@ import { loadCoach } from '@/lib/app/context'
 import { currentUserId } from '@/lib/supabase/server'
 import { addDays, localDate, weekStart } from '@/lib/domain/dates'
 import { change, greeting, pct, weekStarts, weeklySeries, type ClientRow } from '@/lib/app/dashboard'
-import { EmailReminders } from '@/components/EmailReminders'
 import { Icon, type IconName } from '@/components/Icon'
 import { Sparkline } from '@/components/Sparkline'
 import { AdherenceChart } from '@/components/AdherenceChart'
@@ -66,11 +65,10 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
   const from = starts[0]!
   const tz = workspace.time_zone
 
-  const [me, queue, clients, reminders, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, intakes, overdue] = await Promise.all([
+  const [me, queue, clients, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, intakes, overdue] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     supabase.rpc('review_queue', { ws, max_rows: 50 }),
     supabase.rpc('coach_client_list', { ws, include_archived: false, after_name: null, after_id: null, page_size: 50 }),
-    supabase.rpc('my_email_reminders'),
     supabase.from('rights_requests').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).in('status', ['open', 'in_progress']),
     all<{ id: string; created_at: string; archived_at: string | null }>((a, b) =>
       supabase.from('client_profiles').select('id, created_at, archived_at').eq('workspace_id', ws).order('id').range(a, b)),
@@ -233,11 +231,6 @@ export default async function CoachToday({ params }: { params: Promise<{ ws: str
         </section>
       </div>
 
-      <section className="card panel" aria-labelledby="em">
-        <div className="panelhead"><h2 id="em">Emails</h2></div>
-        <EmailReminders initial={reminders.data !== false} label="Missed check-in alerts"
-          hint="One email on Wednesday if any client hasn't sent last week's check-in. It never names the client." />
-      </section>
     </div>
   )
 }

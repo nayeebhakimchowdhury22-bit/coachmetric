@@ -31,7 +31,7 @@ const q = await open('coach', { width: 1280, height: 900 }, { scale: 2 })
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 await q.getByRole('link', { name: 'Settings' }).click()
 await q.waitForURL(/\/settings$/)
-ok('Settings page has Profile, Branding and Preferences', (await q.locator('main h2').allInnerTexts()).join('|') === 'Profile|Branding|Preferences')
+ok('Settings page has Profile, Preferences, Emails and Branding', (await q.locator('main h2').allInnerTexts()).join('|') === 'Profile|Preferences|Emails to you|Branding', (await q.locator('main h2').allInnerTexts()).join('|'))
 
 // 2. Profile saves only on Save, and the business name appears in the frame.
 await q.getByRole('textbox', { name: 'Business name (optional)' }).fill('Northside Strength')
@@ -43,7 +43,7 @@ await q.getByText('Profile saved.').waitFor()
 let w = await row()
 ok('profile saved explicitly', w.business_name === 'Northside Strength' && w.time_zone === 'America/New_York', `${w.business_name} ${w.time_zone}`)
 await q.reload({ waitUntil: 'networkidle' })
-ok('sidebar shows the business name', (await q.locator('.wsbox strong').innerText()) === 'Northside Strength')
+ok('sidebar shows the business name', (await q.locator('.side .metext > span').innerText()) === 'Northside Strength')
 
 // 3. Branding autosaves with a visible state.
 const rev0 = w.brand_revision

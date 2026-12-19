@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { InviteForm } from './InviteForm'
 import { PlannedList } from './PlannedList'
 import { emailSchema } from '@/lib/validation'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +30,9 @@ export default async function Invite({ params, searchParams }: { params: Promise
   const settled = new Set((recent.data ?? []).filter((i) => status(i) === 'Open' || status(i) === 'Joined').map((i) => i.email))
   return (
     <>
-      <h1>Invite clients</h1>
+      <PageHeader title="Invite clients" sub="Send a one-time joining link by email. Adults only; each link works once and expires in 7 days." />
+      <div className="twopane">
+      <div>
       <InviteForm key={again.success ? again.data : ''} workspaceId={ws} defaultEmail={again.success ? again.data : ''} />
       {importsOn.data === true ? <p className="small"><Link href={`/coach/${ws}/import`}>Import a client list from a spreadsheet</Link></p> : null}
       {planned.data?.length ? (
@@ -39,7 +42,9 @@ export default async function Invite({ params, searchParams }: { params: Promise
           <PlannedList ws={ws} people={planned.data} />
         </>
       ) : null}
-      <h2>Open invitations</h2>
+      </div>
+      <div>
+      <h2 className="sechead">Open invitations</h2>
       {invites?.length ? (
         <ul className="list">
           {invites.map((i) => (
@@ -49,10 +54,10 @@ export default async function Invite({ params, searchParams }: { params: Promise
             </li>
           ))}
         </ul>
-      ) : <p className="empty">None open.</p>}
+      ) : <p className="card empty">None open. Invitations you send appear here until they're used or expire.</p>}
       {closed.length ? (
         <>
-          <h2>Last 30 days</h2>
+          <h2 className="sechead" style={{ marginTop: 20 }}>Last 30 days</h2>
           <ul className="list">
             {closed.map((i) => {
               const s = status(i)
@@ -69,6 +74,8 @@ export default async function Invite({ params, searchParams }: { params: Promise
           </ul>
         </>
       ) : null}
+      </div>
+      </div>
     </>
   )
 }

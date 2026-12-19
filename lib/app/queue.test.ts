@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { splitQueue, missingFor, hoursSince, type QueueCheckin, type SkipRow } from './queue.ts'
+import { splitQueue, missingFor, hoursSince, statusOf, viewRows, medianReplyHours, nameMatches, pickRange, type QueueCheckin, type SkipRow } from './queue.ts'
 
 const row = (o: Partial<QueueCheckin>): QueueCheckin => ({ id: 'x', client_id: 'c', name: 'N', week_start: '2026-12-07', submitted_at: '2026-12-14T09:00:00Z',
   reviewed_at: null, acknowledged_at: null, draft_at: null, actions_total: 0, actions_done: 0, ...o })
@@ -28,4 +28,46 @@ test('missing leaves out sent check-ins and approved skips, and marks pending sk
 test('hours since never goes negative', () => {
   assert.equal(hoursSince('2026-12-15T12:00:00Z', new Date('2026-12-15T10:00:00Z')), 0)
   assert.equal(hoursSince('2026-12-15T00:00:00Z', new Date('2026-12-16T00:00:00Z')), 24)
+})
+
+test('status: reply beats draft, draft beats waiting time, overdue from two days', () => {
+  const now = new Date('2026-12-16T09:00:00Z')
+  assert.equal(statusOf(row({ submitted_at: '2026-12-15T09:00:00Z' }), now), 'pending')
+  assert.equal(statusOf(row({ submitted_at: '2026-12-14T09:00:00Z' }), now), 'overdue')
+  assert.equal(statusOf(row({ submitted_at: '2026-12-14T09:00:01Z' }), now), 'pending')
+  assert.equal(statusOf(row({ submitted_at: '2026-12-01T09:00:00Z', draft_at: '2026-12-02T09:00:00Z' }), now), 'draft')
+  assert.equal(statusOf(row({ draft_at: '2026-12-15T09:00:00Z', reviewed_at: '2026-12-15T10:00:00Z' }), now), 'reviewed')
+})
+
+test('tabs: to review holds pending and overdue, oldest first; others newest first', () => {
+  const now = new Date('2026-12-16T09:00:00Z')
+  const rows = [
+    row({ id: 'p', submitted_at: '2026-12-15T09:00:00Z' }),
+    row({ id: 'o', submitted_at: '2026-12-10T09:00:00Z' }),
+    row({ id: 'd', submitted_at: '2026-12-12T09:00:00Z', draft_at: '2026-12-13T09:00:00Z' }),
+    row({ id: 'r', submitted_at: '2026-12-11T09:00:00Z', reviewed_at: '2026-12-11T15:00:00Z' }),
+  ]
+  assert.deepEqual(viewRows(rows, 'waiting', now).map((r) => r.id), ['o', 'p'])
+  assert.deepEqual(viewRows(rows, 'overdue', now).map((r) => r.id), ['o'])
+  assert.deepEqual(viewRows(rows, 'drafts', now).map((r) => r.id), ['d'])
+  assert.deepEqual(viewRows(rows, 'reviewed', now).map((r) => r.id), ['r'])
+  assert.deepEqual(viewRows(rows, 'all', now).map((r) => r.id), ['p', 'd', 'r', 'o'])
+  assert.deepEqual(viewRows(rows, 'all', now, 'oldest').map((r) => r.id), ['o', 'r', 'd', 'p'])
+  assert.deepEqual(viewRows(rows, 'missing', now), [])
+})
+
+test('median reply time uses replied check-ins only, and is null without any', () => {
+  assert.equal(medianReplyHours([row({})]), null)
+  const r = (h: number) => row({ submitted_at: '2026-12-14T00:00:00Z', reviewed_at: new Date(Date.parse('2026-12-14T00:00:00Z') + h * 3600000).toISOString() })
+  assert.equal(medianReplyHours([r(2), r(10), r(4), row({})]), 4)
+  assert.equal(medianReplyHours([r(2), r(10)]), 6)
+})
+
+test('name search ignores case and spaces; unknown ranges fall back to eight weeks', () => {
+  assert.ok(nameMatches('Avery Example', '  avery '))
+  assert.ok(nameMatches('Avery Example', ''))
+  assert.ok(!nameMatches('Avery Example', 'blake'))
+  assert.equal(pickRange('4').weeks, 4)
+  assert.equal(pickRange('99').weeks, 8)
+  assert.equal(pickRange(undefined).weeks, 8)
 })

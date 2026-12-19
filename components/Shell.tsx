@@ -1,19 +1,34 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useSyncExternalStore } from 'react'
 
 import { SearchShortcut } from './SearchShortcut'
 import { Icon, Logo } from './Icon'
 import type { NavSection, Tab } from './tabs'
 
-// Shared frame. Desktop: a sidebar with sections. Phone: a compact top bar and a bottom tab bar.
-// It is one <nav>, restyled by width, so links never appear twice. Purely navigation; no data.
-export function Shell({ title, role, person, sections, footer, search, brand, alerts, children }: {
+// Which sidebar sections the person has folded away, kept in this browser only.
+const KEY = 'cm-nav-closed'
+const EVENT = 'cm-nav-closed'
+const subscribe = (fn: () => void) => {
+  window.addEventListener('storage', fn)
+  window.addEventListener(EVENT, fn)
+  return () => { window.removeEventListener('storage', fn); window.removeEventListener(EVENT, fn) }
+}
+const read = () => { try { return localStorage.getItem(KEY) ?? '[]' } catch { return '[]' } }
+const parse = (s: string): string[] => { try { const v = JSON.parse(s); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } }
+
+// Shared frame. Tablet and desktop: a sidebar with foldable sections and a fixed account area.
+// Phone: a compact top bar and a bottom tab bar. It is one <nav>, restyled by width, so links never
+// appear twice. Purely navigation; no data.
+export function Shell({ title, role, person, sections, footer, search, brand, alerts, wide, children }: {
   // The phone's top bar shows a bell with the unread count (CM18).
   alerts?: { href: string; unread: number }
   search?: { action: string; label: string }
   // Workspace brand colours as CSS custom properties (CM19); absent means the default look.
   brand?: Record<string, string>
+  // Coach portal: pages use the full width of the screen.
+  wide?: boolean
   title: string
   role: string
   person: string
@@ -22,42 +37,59 @@ export function Shell({ title, role, person, sections, footer, search, brand, al
   children: React.ReactNode
 }) {
   const path = usePathname()
-  const current = (t: Tab) => (t.exact ? path === t.href : path === t.href || path.startsWith(t.href + '/'))
+  const closed = parse(useSyncExternalStore(subscribe, read, () => '[]'))
+  const toggle = (name: string) => {
+    const next = closed.includes(name) ? closed.filter((x) => x !== name) : [...closed, name]
+    try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private mode: the fold just doesn't persist */ }
+    window.dispatchEvent(new Event(EVENT))
+  }
+  const under = (href: string) => path === href || path.startsWith(href + '/')
+  const current = (t: Tab) => (t.exact ? path === t.href : under(t.href) || (t.also ?? []).some(under))
   const initials = person.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•'
+  const count = (n: number) => (n > 99 ? '99+' : String(n))
   return (
-    <div className="app" style={brand as React.CSSProperties | undefined}>
+    <div className={wide ? 'app wide' : 'app'} style={brand as React.CSSProperties | undefined}>
       <a className="skip" href="#main">Skip to content</a>
       <aside className="side">
-        <Link className="brand" href="/home"><Logo /> <span>CoachMetric</span></Link>
-        <div className="wsbox">
-          <span className="wsmark" aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>
-          <span className="wstext"><strong>{title}</strong><span>{role}</span></span>
+        <div className="sidetop">
+          <Link className="brand" href="/home"><Logo size={30} /> <span>CoachMetric</span></Link>
+          {search ? (
+            <form className="navsearch" role="search" action={search.action} method="get">
+              <Icon name="search" size={16} />
+              <input name="q" type="search" placeholder={search.label} aria-label={search.label} aria-keyshortcuts="Control+K Meta+K" maxLength={80} autoComplete="off" />
+              <kbd className="kbd" aria-hidden="true">Ctrl K</kbd>
+              <SearchShortcut />
+            </form>
+          ) : null}
         </div>
-        {search ? (
-          <form className="navsearch" role="search" action={search.action} method="get">
-            <Icon name="users" size={16} />
-            <input name="q" type="search" placeholder={search.label} aria-label={search.label} aria-keyshortcuts="Control+K Meta+K" maxLength={80} autoComplete="off" />
-            <kbd className="kbd" aria-hidden="true">Ctrl K</kbd>
-            <SearchShortcut />
-          </form>
-        ) : null}
         <nav aria-label="Main" className="nav">
-          {sections.map((s) => (
-            <div className="navsec" key={s.title}>
-              <p className="navtitle">{s.title}</p>
-              {s.tabs.map((t) => (
-                <Link key={t.href} href={t.href} className={t.mobile ? 'm' : undefined} aria-current={current(t) ? 'page' : undefined}>
-                  <Icon name={t.icon} />
-                  <span className="lbl">{t.short ? <><span className="long">{t.label}</span><span className="short">{t.short}</span></> : t.label}</span>
-                  {t.badge ? <span className="badge" aria-label={`${t.badge} waiting`}>{t.badge}</span> : null}
-                </Link>
-              ))}
-            </div>
-          ))}
+          {sections.map((s, i) => {
+            const shut = closed.includes(s.title)
+            const waiting = s.tabs.reduce((n, t) => n + (t.badge ?? 0), 0)
+            const id = `navsec-${i}`
+            return (
+              <div className={shut ? 'navsec shut' : 'navsec'} key={s.title}>
+                <button type="button" className="navtitle" aria-expanded={!shut} aria-controls={id} onClick={() => toggle(s.title)}>
+                  <span>{s.title}</span>
+                  {shut && waiting ? <span className="badge" aria-label={`${waiting} waiting`}>{count(waiting)}</span> : null}
+                  <Icon name="chevronDown" size={14} />
+                </button>
+                <div className="navitems" id={id}>
+                  {s.tabs.map((t) => (
+                    <Link key={t.href} href={t.href} className={t.mobile ? 'm' : undefined} aria-current={current(t) ? 'page' : undefined}>
+                      <Icon name={t.icon} size={19} />
+                      <span className="lbl">{t.short ? <><span className="long">{t.label}</span><span className="short">{t.short}</span></> : t.label}</span>
+                      {t.badge ? <span className="badge" aria-label={`${t.badge} waiting`}>{count(t.badge)}</span> : null}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
         </nav>
         <div className="me">
           <span className="avatar" aria-hidden="true">{initials}</span>
-          <span className="metext"><strong>{person}</strong><span>{role}</span></span>
+          <span className="metext"><strong>{person}</strong><span title={role}>{title}</span></span>
           {footer}
         </div>
       </aside>
@@ -66,7 +98,7 @@ export function Shell({ title, role, person, sections, footer, search, brand, al
         <span className="ws">{title}</span>
         {alerts ? (
           <Link className="bell" href={alerts.href} aria-label={alerts.unread ? `Alerts, ${alerts.unread} new` : 'Alerts'} aria-current={path === alerts.href ? 'page' : undefined}>
-            <Icon name="bell" size={22} />{alerts.unread ? <span className="badge" aria-hidden="true">{alerts.unread > 99 ? '99+' : alerts.unread}</span> : null}
+            <Icon name="bell" size={22} />{alerts.unread ? <span className="badge" aria-hidden="true">{count(alerts.unread)}</span> : null}
           </Link>
         ) : null}
         <details className="menu">
@@ -77,7 +109,7 @@ export function Shell({ title, role, person, sections, footer, search, brand, al
             {/* Pages that don't fit in the phone's bottom bar. */}
             {sections.flatMap((x) => x.tabs).filter((t) => !t.mobile).map((t) => (
               <Link key={t.href} className="menulink" href={t.href} aria-current={current(t) ? 'page' : undefined}>
-                <Icon name={t.icon} size={18} /> {t.label}{t.badge ? <span className="badge">{t.badge > 99 ? '99+' : t.badge}</span> : null}
+                <Icon name={t.icon} size={18} /> {t.label}{t.badge ? <span className="badge">{count(t.badge)}</span> : null}
               </Link>
             ))}
             {footer}

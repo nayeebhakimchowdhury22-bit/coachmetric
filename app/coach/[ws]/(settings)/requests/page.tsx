@@ -1,6 +1,7 @@
 import { loadCoach } from '@/lib/app/context'
 import { RequestActions, type Req } from '@/components/PrivacyRequests'
 import { KIND, STATUS } from '@/lib/app/privacy-labels'
+import { EmptyState } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,9 +22,10 @@ export default async function Requests({ params }: { params: Promise<{ ws: strin
   const closed = rows.filter((r) => !open.includes(r))
   return (
     <>
-      <h1>Data requests</h1>
-      <p className="small muted">Clients send these from their Settings page. Reply within one month. The dates below are worked out for you.</p>
-      {!open.length ? <p className="empty card">No open requests.</p> : (
+      <h2 className="sechead">Data requests</h2>
+      <p className="muted">Clients send these from their Settings page. Reply within one month. The dates below are worked out for you.</p>
+      {!open.length ? <section className="card"><EmptyState icon="shield" title="No open requests">
+        <p>When a client asks for a copy of their data, a correction or erasure, it appears here with the date you need to reply by.</p></EmptyState></section> : (
         <ul className="list">
           {open.map((r) => (
             <li key={r.id} style={{ display: 'block' }}>

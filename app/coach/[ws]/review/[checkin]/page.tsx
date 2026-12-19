@@ -9,6 +9,9 @@ import { weightFlag, answerChanges, signed, PACE_LABEL, MIN_DAYS_FOR_PACE, type 
 import { KG_PER_LB } from '@/lib/domain/units'
 import { WeightTrend } from '@/components/WeightTrend'
 import { weekTraining, previousSets, setText, prescribed, type PlanSession, type Workout } from '@/lib/app/training'
+import { PageHeader } from '@/components/PageHeader'
+import { Icon } from '@/components/Icon'
+import { statusOf } from '@/lib/app/queue'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,10 +22,10 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   if (!uuid.safeParse(checkin).success) notFound()
   const { supabase, workspace, today } = await loadCoach(ws)
   const { data: c } = await supabase.from('weekly_checkins')
-    .select('id, client_id, week_start, questionnaire_id, client_profiles(display_name), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
+    .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
-  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, weights, phaseRow, prior, assignment, workouts] = await Promise.all([
+  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, weights, phaseRow, prior, assignment, workouts, queue] = await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', c.questionnaire_id).order('position'),
     supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', c.questionnaire_id),
     supabase.from('feedback_templates').select('id, grp, body').order('grp'),
@@ -47,6 +50,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     // Workouts up to the end of this week (for records and "last time"), newest first, bounded.
     supabase.from('workout_logs').select('id, session_id, local_date, started_at, completed_at, set_logs(exercise_id, set_number, kg, reps, warmup, substitute_for)')
       .eq('client_id', c.client_id).lte('local_date', addDays(c.week_start, 6)).order('local_date', { ascending: false }).limit(200),
+    // Every check-in still waiting for a reply, oldest first, for previous / next.
+    supabase.rpc('review_queue', { ws, max_rows: 50 }),
   ])
   const [pq, po] = prior.data && prior.data.questionnaire_id !== c.questionnaire_id ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', prior.data.questionnaire_id),
@@ -90,6 +95,31 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   const rows = ((week.data ?? []) as { metric_key: string; days_recorded: number; mean: number | null }[])
     .filter((r) => r.days_recorded > 0 && (r.metric_key !== 'weight' || settings.data?.enabled))
 
+  // Previous / next among check-ins still waiting for a reply (drafts included), oldest first.
+  const waiting = ((queue.data ?? []) as { checkin_id: string; display_name: string }[])
+  const at = waiting.findIndex((x) => x.checkin_id === c.id)
+  const prev = at > 0 ? waiting[at - 1]! : null
+  const next = at >= 0 ? waiting[at + 1] ?? null : waiting[0] ?? null
+  const after = waiting.filter((x) => x.checkin_id !== c.id)
+  const nextUp = at >= 0 ? (waiting[at + 1] ?? waiting[at - 1] ?? null) : after[0] ?? null
+  const st = statusOf({ id: c.id, client_id: c.client_id, name, week_start: c.week_start, submitted_at: c.submitted_at,
+    reviewed_at: review?.reviewed_at ?? null, acknowledged_at: null, draft_at: draft.data?.updated_at ?? null, actions_total: 0, actions_done: 0 }, new Date())
+  const sentOn = new Date(c.submitted_at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: workspace.time_zone })
+
+  // The week at a glance, from the same records as the sections below. Cards only appear when there is data.
+  const changed = changes.filter((x) => x.status !== 'same' && x.status !== 'new').length
+  const earlierDone = (earlier.data ?? []).filter((a) => a.completed_at).length
+  const summary: { title: string; value: string; sub: string }[] = [
+    ...(wf ? [wf.current.mean === null ? { title: 'Body weight', value: '–', sub: 'No weigh-ins this week' }
+      : { title: 'Body weight', value: `${wv(wf.current.mean).toFixed(1)} ${wu}`,
+        sub: wf.change_kg !== null ? `${signed(wv(wf.change_kg), 1)} ${wu} on the week before` : `${wf.current.days}/7 days weighed` }] : []),
+    pv ? { title: 'Training', value: `${training.completed}/${training.planned}`, sub: 'planned sessions done' }
+      : { title: 'Training', value: '–', sub: 'No programme that week' },
+    prior.data ? { title: 'Answers', value: String(changed), sub: changed === 1 ? 'answer changed since last week' : 'answers changed since last week' }
+      : { title: 'Answers', value: String(form.length), sub: 'First check-in, nothing to compare' },
+    ...(earlier.data?.length ? [{ title: 'Earlier actions', value: `${earlierDone}/${earlier.data.length}`, sub: 'done from recent reviews' }] : []),
+  ]
+
   const due = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
   const ActionList = ({ items }: { items: { id: string; body_snapshot: string; due_on: string; completed_at: string | null }[] }) => (
     <ul className="actlist">{items.map((a) => (
@@ -102,14 +132,42 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
 
   return (
     <>
-      <p className="small"><Link href={`/coach/${ws}/clients/${c.client_id}`}>← {name}</Link></p>
-      <div className="spread">
-        <div>
-          <h1 style={{ marginBottom: 4 }}>{name}</h1>
-          <p style={{ marginTop: 0 }}>Check-in for the week of {label(c.week_start)} to {label(addDays(c.week_start, 6))}</p>
-        </div>
-        {review ? <span className="pill">Feedback sent</span> : draft.data ? <span className="pill warn">Draft in progress</span> : <span className="pill grey">Waiting for your reply</span>}
+      <PageHeader back={{ href: `/coach/${ws}/checkins`, label: 'Check-ins' }} title={name}
+        badge={<span className={`sbadge ${st}`}>{review ? 'Feedback sent' : draft.data ? 'Draft in progress' : st === 'overdue' ? 'Overdue' : 'Waiting for your reply'}</span>}
+        sub={<>Check-in for the week of {label(c.week_start)} to {label(addDays(c.week_start, 6))}, sent {sentOn}.</>}
+        actions={<>
+          <Link className="btn secondary" href={`/coach/${ws}/clients/${c.client_id}`}><Icon name="users" size={18} /> Client profile</Link>
+        </>}>
+        <nav className="pager" aria-label="Waiting check-ins">
+          {at >= 0 ? <span className="small muted">{at + 1} of {waiting.length} waiting for a reply</span>
+            : <span className="small muted">{waiting.length ? `${waiting.length} waiting for a reply` : 'Nothing else is waiting for a reply'}</span>}
+          <span className="pagerbtns">
+            {prev ? <Link className="btn small secondary" href={`/coach/${ws}/review/${prev.checkin_id}`} rel="prev"><Icon name="arrowLeft" size={16} /> Previous<span className="sr">: {prev.display_name}</span></Link>
+              : <span className="btn small secondary" aria-disabled="true"><Icon name="arrowLeft" size={16} /> Previous</span>}
+            {next ? <Link className="btn small secondary" href={`/coach/${ws}/review/${next.checkin_id}`} rel="next">{at >= 0 ? 'Next' : 'First waiting'}<span className="sr">: {next.display_name}</span> <Icon name="arrowRight" size={16} /></Link>
+              : <span className="btn small secondary" aria-disabled="true">Next <Icon name="arrowRight" size={16} /></span>}
+          </span>
+        </nav>
+      </PageHeader>
+
+      <div className="statgrid" style={{ '--n': summary.length } as React.CSSProperties}>
+        {summary.map((x) => (
+          <div key={x.title} className="statcard card">
+            <span className="stattop">{x.title}</span>
+            <span className="statval">{x.value}</span>
+            <span className="statsub">{x.sub}</span>
+          </div>
+        ))}
       </div>
+
+      <nav className="jumpnav" aria-label="On this page">
+        <a href="#changed-h">What changed</a>
+        <a href="#answers-h">Answers</a>
+        <a href="#numbers-h">Numbers</a>
+        <a href="#training-h">Training</a>
+        {weightOn && days.length ? <a href="#trend-h">Weight trend</a> : null}
+        <a href="#reply">{review ? 'Feedback sent' : 'Your reply'}</a>
+      </nav>
       <div className="reviewgrid">
         <div>
           <section className="card" aria-labelledby="changed-h">
@@ -144,8 +202,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
             ) : <p className="small muted">{prior.data ? 'No answers to compare.' : 'This is their first check-in, so there is nothing to compare yet.'}</p>}
             <p className="small muted" style={{ marginBottom: 0 }}>Pace needs at least {MIN_DAYS_FOR_PACE} weigh-ins in each week. Rates compare weekly averages: 100 × (this week − week before) ÷ week before.</p>
           </section>
-          <section className="card">
-            <h2 style={{ marginTop: 0 }}>Answers</h2>
+          <section className="card" aria-labelledby="answers-h">
+            <h2 id="answers-h" style={{ marginTop: 0 }}>Answers</h2>
             <table>
               {prior.data ? <thead><tr><th scope="col">Question</th><th scope="col">This week</th><th scope="col">Week before</th></tr></thead> : null}
               <tbody>{form.map((q) => {
@@ -160,8 +218,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               })}</tbody>
             </table>
           </section>
-          <section className="card">
-            <h2 style={{ marginTop: 0 }}>That week's numbers</h2>
+          <section className="card" aria-labelledby="numbers-h">
+            <h2 id="numbers-h" style={{ marginTop: 0 }}>That week's numbers</h2>
             {!rows.length ? <p className="empty">Nothing recorded that week.</p> : (
               <table><tbody>{rows.map((r) => (
                 <tr key={r.metric_key}><th scope="row">{NAMES[r.metric_key]}</th><td className="num">{formatMetric(r.metric_key, r.mean === null ? null : Number(r.mean), workspace.units)} <span className="small muted">({r.days_recorded}/7 days)</span></td></tr>
@@ -206,8 +264,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
             )}
           </section>
           {weightOn && days.length ? (
-            <section className="card">
-              <h2 style={{ marginTop: 0 }}>Weight trend</h2>
+            <section className="card" aria-labelledby="trend-h">
+              <h2 id="trend-h" style={{ marginTop: 0 }}>Weight trend</h2>
               <WeightTrend days={days} units={workspace.units} today={today} reviewWeek={c.week_start}
                 phase={phase ? { name: phase.name, starts_on: phase.starts_on, ends_on: phase.ends_on } : null} />
             </section>
@@ -219,17 +277,20 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
             </section>
           ) : null}
         </div>
-        <div>
+        <div id="reply" tabIndex={-1}>
           {review ? (
             <section className="card notice">
               <h2 style={{ marginTop: 0 }}>Feedback sent</h2>
               <ul>{[...review.checkin_review_items].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
               {actions.data?.length ? <><h3>Actions</h3><ActionList items={actions.data} /></> : null}
+              {next ? <p style={{ marginBottom: 0 }}><Link className="btn" href={`/coach/${ws}/review/${next.checkin_id}`}>Next waiting check-in <Icon name="arrowRight" size={18} /></Link></p>
+                : <p className="small muted" style={{ marginBottom: 0 }}>No other check-ins are waiting for a reply.</p>}
             </section>
           ) : (
             <ReviewWorkspace ws={ws} checkinId={c.id} templates={templates.data ?? []} actionTemplates={actionTemplates.data ?? []}
               draft={draft.data as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
-              currentSteps={steps.data ? Number(steps.data.target) : null} />
+              currentSteps={steps.data ? Number(steps.data.target) : null}
+              next={nextUp ? { href: `/coach/${ws}/review/${nextUp.checkin_id}`, name: nextUp.display_name } : null} />
           )}
         </div>
       </div>

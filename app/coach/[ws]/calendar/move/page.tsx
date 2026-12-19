@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { loadCoach } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
 import { MoveForm } from './MoveForm'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 const long = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -25,8 +26,7 @@ export default async function MoveSession({ params, searchParams }: { params: Pr
   const who = (rule.client_profiles as unknown as { display_name: string } | null)?.display_name ?? 'Client'
   return (
     <>
-      <p className="small"><Link href={back}>← Back to the calendar</Link></p>
-      <h1 style={{ marginBottom: 4 }}>Move a session</h1>
+      <PageHeader back={{ href: back, label: 'Calendar' }} title="Move a session" />
       {!s ? <p className="card empty">That session is no longer planned.</p> : s.local_date < today ? <p className="card notice">This session is in the past, so it can no longer be moved.</p> : (
         <>
           <p className="muted" style={{ marginTop: 0 }}><strong>{s.session_name}</strong> for {who}, planned {long(s.local_date)} at {s.local_time.slice(0, 5)}.</p>

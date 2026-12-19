@@ -4,6 +4,7 @@ import { loadCoach, uuid } from '@/lib/app/context'
 import { Editor } from '../Editor'
 import { DuplicateButton } from '../DuplicateButton'
 import { toEditorExercise } from '@/lib/app/plan-rows'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,9 +23,10 @@ export default async function EditProgramme({ params }: { params: Promise<{ ws: 
   ])
   return (
     <>
-      <p className="small"><Link href={`/coach/${ws}/programmes`}>← Programmes</Link></p>
-      <div className="spread"><h1>{p.name}</h1><DuplicateButton ws={ws} programmeId={p.id} name={p.name} /></div>
-      {start.published_at ? null : <p className="small muted">You're editing an unpublished draft.</p>}
+      <PageHeader back={{ href: `/coach/${ws}/programmes`, label: 'Programmes' }} title={p.name}
+        badge={start.published_at ? null : <span className="sbadge draft">Draft</span>}
+        sub={start.published_at ? undefined : "You're editing an unpublished draft."}
+        actions={<DuplicateButton ws={ws} programmeId={p.id} name={p.name} />} />
       <Editor ws={ws} library={library ?? []} liveVersion={live?.version ?? null} defaultUnit={workspace.units === 'imperial' ? 'lb' : 'kg'} initial={{
         programmeId: p.id, name: p.name,
         sessions: (sessions ?? []).map((s) => ({ name: s.name, exercises: [...s.session_exercises].sort((a, b) => a.position - b.position).map(toEditorExercise) })),

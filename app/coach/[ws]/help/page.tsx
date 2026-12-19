@@ -1,6 +1,7 @@
 import { loadCoach } from '@/lib/app/context'
 import { Guide } from '@/components/Guide'
 import { coachGuides } from '@/lib/app/guides'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,8 +11,7 @@ export default async function Help({ params }: { params: Promise<{ ws: string }>
   await loadCoach(ws)
   return (
     <>
-      <h1 style={{ marginBottom: 4 }}>Help</h1>
-      <p className="muted" style={{ marginTop: 0 }}>Short guides you can replay whenever you need them.</p>
+      <PageHeader title="Help" sub="Short guides you can replay whenever you need them." />
       {coachGuides(ws).map((g) => <Guide key={g.id} {...g} />)}
     </>
   )

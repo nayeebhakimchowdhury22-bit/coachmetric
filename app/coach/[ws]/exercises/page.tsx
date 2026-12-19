@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
 import { ExerciseLibrary } from './ExerciseLibrary'
 import type { CatalogueRow } from '@/lib/app/exercises'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,13 +33,8 @@ export default async function Exercises({ params }: { params: Promise<{ ws: stri
 
   return (
     <>
-      <div className="spread">
-        <div>
-          <h1 style={{ marginBottom: 4 }}>Exercises</h1>
-          <p style={{ marginTop: 0 }} className="muted">Built-in exercises are shared and stay as they are. Editing one makes your own copy.</p>
-        </div>
-        <Link className="btn small" href={`/coach/${ws}/exercises/new`}>New exercise</Link>
-      </div>
+      <PageHeader title="Exercises" sub="Built-in exercises are shared and stay as they are. Editing one makes your own copy."
+        actions={<Link className="btn" href={`/coach/${ws}/exercises/new`}>New exercise</Link>} />
       <ExerciseLibrary ws={ws} rows={rows} />
     </>
   )
