@@ -15,6 +15,7 @@ export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
       { href: `/c/${ws}/train`, label: 'Train', icon: 'dumbbell', mobile: true },
       { href: `/c/${ws}/checkin`, label: 'Check-in', icon: 'check', mobile: true },
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
+      { href: `/c/${ws}/photos`, label: 'Photos', icon: 'image' },
       { href: `/c/${ws}/board`, label: 'Board', icon: 'megaphone' },
     ],
   },

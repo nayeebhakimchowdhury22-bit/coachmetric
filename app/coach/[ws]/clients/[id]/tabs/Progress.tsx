@@ -5,14 +5,16 @@ import { loadProgress } from '@/lib/app/progress'
 import { loadDaily, dailyPoints } from '@/lib/app/client-series'
 import { ProgressTables } from '@/components/Progress'
 import { Series } from '@/components/charts/Series'
+import { PhotoCompare, type PhotoRow } from '@/components/PhotoCompare'
 import type { Ctx } from './ctx'
 
 export const RANGES = [{ k: '4', days: 28, label: '4 weeks' }, { k: '12', days: 84, label: '12 weeks' }, { k: '26', days: 182, label: '6 months' }, { k: '52', days: 364, label: '12 months' }] as const
 
-export async function ProgressTab({ supabase, ws, id, row, today, units, range }: Ctx) {
+export async function ProgressTab({ supabase, ws, id, row, today, units, range, photo }: Ctx) {
   const r = RANGES.find((x) => x.k === range) ?? RANGES[1]
   const from = addDays(today, -(r.days - 1)), prevFrom = addDays(from, -r.days)
-  const [daily, progress] = await Promise.all([loadDaily(supabase, id, prevFrom, today), loadProgress(supabase, id, today, Math.min(26, Math.ceil(r.days / 7)))])
+  const [daily, progress, photos] = await Promise.all([loadDaily(supabase, id, prevFrom, today), loadProgress(supabase, id, today, Math.min(26, Math.ceil(r.days / 7))),
+    supabase.from('progress_photos').select('id, local_date, pose').eq('client_id', id).order('local_date', { ascending: false }).limit(600)])
   // Charts start when the client joined, or at their first entry if imported history goes back further.
   const first = [...daily.obs.values()].flatMap((m) => [...m.keys()]).filter((d) => d >= from).sort()[0]
   const anchor = first && first < row.joined ? first : row.joined
@@ -59,6 +61,12 @@ export async function ProgressTab({ supabase, ws, id, row, today, units, range }
         </section>
       </div>
       <ProgressTables metrics={progress.metrics} training={progress.training} units={units} today={today} showWeight={daily.weightOn} />
+      {photos.data?.length ? (
+        <>
+          <h2 className="sectitle" id="photos">Progress photos</h2>
+          <PhotoCompare ws={ws} rows={photos.data as PhotoRow[]} base={range ? `${base}&range=${range}` : base} a={photo?.a} b={photo?.b} pose={photo?.pose} />
+        </>
+      ) : null}
     </div>
   )
 }

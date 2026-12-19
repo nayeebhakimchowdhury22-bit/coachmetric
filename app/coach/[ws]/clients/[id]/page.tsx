@@ -25,7 +25,7 @@ const long = (iso: string, tz: string) => new Date(iso).toLocaleDateString('en-G
 
 // Client profile: who they are and how they're doing at a glance, then one tab per area of coaching.
 // Each tab loads only its own data. Every control from the earlier single page is kept in a tab.
-export default async function ClientDetail({ params, searchParams }: { params: Promise<{ ws: string; id: string }>; searchParams: Promise<{ tab?: string; range?: string }> }) {
+export default async function ClientDetail({ params, searchParams }: { params: Promise<{ ws: string; id: string }>; searchParams: Promise<{ tab?: string; range?: string; a?: string; b?: string; pose?: string }> }) {
   const { ws, id } = await params
   const sp = await searchParams
   if (!uuid.safeParse(id).success) notFound()
@@ -36,7 +36,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
   const tab: Tab = TABS.some((t) => t.k === sp.tab) ? sp.tab as Tab : 'overview'
   const row = await loadClientRow(supabase, ws, client, today, workspace.time_zone)
   const st = statusOf(row.status)
-  const ctx: Ctx = { supabase, ws, id, client, row, today, units: workspace.units, tz: workspace.time_zone, range: sp.range }
+  const ctx: Ctx = { supabase, ws, id, client, row, today, units: workspace.units, tz: workspace.time_zone, range: sp.range, photo: { a: sp.a, b: sp.b, pose: sp.pose } }
   const base = `/coach/${ws}/clients/${id}`
 
   return (
