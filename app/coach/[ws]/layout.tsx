@@ -6,6 +6,7 @@ import { currentUserId } from '@/lib/supabase/server'
 import { brandStyle, businessIdentity } from '@/lib/app/brand'
 import { unreadAlerts } from '@/lib/app/alert-data'
 import { shellLogo } from '@/lib/app/logo-check'
+import { Effects, BackToTop } from '@/components/Effects'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +46,8 @@ export default async function CoachLayout({ children, params }: { children: Reac
       logo={workspace.brand_on_dashboard ? shellLogo(ws, workspace) : undefined}
       role="Coach, owner" person={me.data?.display_name ?? 'Coach'} sections={sections} alerts={{ href: `/coach/${ws}/alerts`, unread: alerts }}>
       {children}
+      <BackToTop />
+      <Effects scope="portal" />
     </Shell>
   )
 }

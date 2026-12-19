@@ -1,0 +1,101 @@
+/* Interaction layer: smooth scrolling, sticky nav, hover and press feedback, magnetic buttons, tilt cards,
+   pointer spotlight, scroll reveal, custom cursor, back-to-top and the landing nav dropdown.
+   Behaviour comes from components/Effects.tsx. With prefers-reduced-motion everything here holds still. */
+
+/* ---------- smooth scrolling ---------- */
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+
+/* ---------- sticky landing nav that tightens once the page scrolls ---------- */
+.lnavwrap { transition: background var(--d2, .2s), box-shadow var(--d2, .2s), border-color var(--d2, .2s); }
+.lnav { transition: padding var(--d2, .2s) var(--ease, ease); }
+html.scrolled .lnavwrap { background: var(--bg); box-shadow: 0 8px 24px -18px rgb(15 23 42 / .45); border-bottom-color: var(--line); }
+html.scrolled .lnav { padding-top: 8px; padding-bottom: 8px; }
+/* the portal's top bar gets the same lift */
+html.scrolled .topbar { box-shadow: 0 6px 18px -16px rgb(15 23 42 / .5); }
+
+/* ---------- hover and press feedback ---------- */
+.btn, .iconbtn, .navmenubtn, .totop { transition: transform .18s var(--ease, ease), box-shadow .18s, background .18s, color .18s, border-color .18s; }
+.btn:active, .iconbtn:active, .totop:active { transform: scale(.97); }
+.btn:not(.secondary):not(.light):not(.ghost):hover { box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--btn, var(--em)) 85%, transparent); }
+.btn.secondary:hover { border-color: color-mix(in srgb, var(--em) 45%, var(--line)); }
+.lnavlinks a, .navmenubtn { position: relative; }
+.lnavlinks > a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px; border-radius: 2px; background: var(--em); transform: scaleX(0); transform-origin: left; transition: transform .22s var(--ease, ease); }
+.lnavlinks > a:hover::after, .lnavlinks > a:focus-visible::after { transform: scaleX(1); }
+.app .card.panel, .app .statcard, .feat, .lptile, .proglist li { transition: border-color .2s, box-shadow .2s, transform .25s var(--ease, ease), background .2s; }
+.app .card.panel:hover { border-color: color-mix(in srgb, var(--em) 28%, var(--line)); }
+.app a.statcard:hover { background: color-mix(in srgb, var(--em) 4%, var(--card)); }
+.proglist li:hover .progcover img, .lptile:hover .photo { transform: scale(1.06); }
+.progcover img { transition: transform .5s var(--ease, ease); }
+.attn li, .todos a, .proglist li { transition: background .15s; }
+.attn li:hover { background: var(--hover); }
+
+/* ---------- magnetic buttons ---------- */
+[data-magnetic].magnet { transform: translate(var(--mgx, 0), var(--mgy, 0)); transition: transform .12s linear, box-shadow .18s; }
+[data-magnetic].magnet:active { transform: translate(var(--mgx, 0), var(--mgy, 0)) scale(.97); }
+
+/* ---------- tilt cards ---------- */
+[data-tilt] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s var(--ease, ease), box-shadow .3s; transform-style: preserve-3d; will-change: transform; }
+html [data-tilt][data-tilt].tilting { transition: transform .1s linear, box-shadow .3s; box-shadow: 0 30px 60px -30px rgb(4 40 30 / .5); }
+
+/* ---------- pointer spotlight ---------- */
+/* Portal cards keep their own stacking (no isolation), so menus that open inside a panel still sit above the next one. */
+[data-spotlight], .app .statcard, .app .card.panel, .app .welcome { position: relative; }
+[data-spotlight]::before, .app .statcard::before, .app .card.panel::before, .app .welcome::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--em) 13%, transparent), transparent 60%); }
+.lptile[data-spotlight]::before, .lpcta2[data-spotlight]::before { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / .2), transparent 60%); }
+@media (hover: hover) and (pointer: fine) {
+  [data-spotlight]:hover::before, .app .statcard:hover::before, .app .card.panel:hover::before, .app .welcome:hover::before { opacity: 1; }
+}
+.lpcta2[data-spotlight] { position: relative; }
+
+/* ---------- scroll reveal (only once the script has switched it on) ---------- */
+html.reveal-on [data-reveal]:not(.in) { opacity: 0; translate: 0 22px; }
+html.reveal-on [data-reveal] { transition: opacity .7s var(--ease, ease), translate .7s var(--ease, ease), transform .5s var(--ease, ease), box-shadow .3s; }
+.lptiles > [data-reveal]:nth-child(2) { transition-delay: .07s; } .lptiles > [data-reveal]:nth-child(3) { transition-delay: .14s; } .lptiles > [data-reveal]:nth-child(4) { transition-delay: .21s; }
+html.reveal-on .lptiles > [data-reveal].in { transition-delay: 0s; }
+
+/* ---------- custom cursor (landing, mouse only) ---------- */
+.cursor { position: fixed; left: 0; top: 0; z-index: 9999; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid color-mix(in srgb, var(--em) 70%, transparent); background: color-mix(in srgb, var(--em) 8%, transparent);
+  transition: translate .09s linear, width .2s, height .2s, margin .2s, background .2s, opacity .2s, border-color .2s; }
+.cursor::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--em); transition: opacity .2s; }
+.cursor.on-link { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: color-mix(in srgb, var(--em) 16%, transparent); border-color: transparent; }
+.cursor.on-link::after { opacity: 0; }
+.cursor.on-text { width: 4px; height: 26px; margin: -13px 0 0 -2px; border-radius: 2px; background: var(--em); border: 0; }
+.cursor.down { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+.cursor.gone { opacity: 0; }
+/* The ring adds to the system pointer, which stays visible: people keep the pointer they know. */
+
+/* ---------- back to top ---------- */
+.totop { position: fixed; right: 20px; bottom: 24px; z-index: 35; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; box-shadow: 0 10px 24px -12px rgb(15 23 42 / .45);
+  opacity: 0; visibility: hidden; translate: 0 12px; transition: opacity .25s, translate .25s, visibility 0s .25s, background .18s, color .18s; }
+html.far .totop { opacity: 1; visibility: visible; translate: 0 0; transition: opacity .25s, translate .25s, background .18s, color .18s; }
+.totop:hover { background: var(--em); color: var(--onem, #fff); border-color: transparent; }
+.totop:focus-visible { outline: 2px solid var(--em-hi, var(--em)); outline-offset: 2px; opacity: 1; visibility: visible; translate: 0 0; }
+@media (max-width: 767px) { .app .totop { bottom: calc(80px + env(safe-area-inset-bottom)); right: 14px; } }
+
+/* ---------- landing nav dropdown ---------- */
+.navmenu { position: relative; }
+.navmenubtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: var(--mut); cursor: pointer; }
+.navmenubtn:hover, .navmenubtn[aria-expanded=true] { color: var(--ink); }
+.navmenubtn svg { transition: transform .2s; }
+.navmenubtn[aria-expanded=true] svg { transform: rotate(180deg); }
+.navdrop { position: absolute; left: -16px; top: calc(100% + 14px); z-index: 50; width: 320px; display: grid; gap: 2px; padding: 8px; border-radius: 16px;
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-pop); animation: dropin .18s var(--ease, ease); }
+.navdrop[hidden] { display: none; }
+.navdrop::before { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 14px; }
+.navdrop a { display: grid; gap: 1px; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+.navdrop a:hover, .navdrop a:focus-visible { background: color-mix(in srgb, var(--em) 9%, var(--card)); outline: none; }
+.navdrop b { font-size: 14px; } .navdrop span { font-size: 13px; color: var(--mut); }
+@keyframes dropin { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+
+/* ---------- reduced motion: hold everything still ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  [data-tilt], [data-magnetic].magnet { transform: none !important; }
+  html.reveal-on [data-reveal]:not(.in) { opacity: 1; translate: none; }
+  .navdrop { animation: none; }
+  .proglist li:hover .progcover img, .lptile:hover .photo { transform: none; }
+}

@@ -156,8 +156,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
           <h1 id="today-h">Today</h1>
           <p className="wsub">{subline}</p>
           <div className="wacts">
-            {firstReview ? <Link className="btn" href={`/coach/${ws}/review/${firstReview.checkin_id}`}><Icon name="check" size={15} /> Start reviewing</Link> : null}
-            <Link className="btn secondary" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite client</Link>
+            {firstReview ? <Link className="btn" href={`/coach/${ws}/review/${firstReview.checkin_id}`} data-magnetic><Icon name="check" size={15} /> Start reviewing</Link> : null}
+            <Link className="btn secondary" href={`/coach/${ws}/invite`} data-magnetic><Icon name="userPlus" size={15} /> Invite client</Link>
           </div>
         </div>
         <div className="wart" aria-hidden="true"><Photo k="todayCoach" sizes="(min-width: 768px) 45vw, 100vw" position="55% 40%" /></div>
@@ -167,7 +167,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
         <p className="card notice"><strong>{requests.count === 1 ? '1 data request' : `${requests.count} data requests`}</strong> from clients need a reply within one month. <Link href={`/coach/${ws}/requests`}>See requests</Link></p>
       ) : null}
 
-      <section className="statgrid stat5" aria-label="Key numbers">
+      <section className="statgrid stat5" aria-label="Key numbers" data-reveal>
         <Kpi label="Active clients" value={String(active)} sub={places ? `${Math.max(0, places - active)} of ${places} places free` : 'Today'}
           trend={weeks.map((w) => w.active)} delta={{ value: change(active, activeAgo), unit: 'count', vs: 'vs 4 weeks ago' }} href={`/coach/${ws}/clients`}
           define="Clients who have joined and are not archived, today." />
@@ -184,7 +184,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
           define="Workouts clients logged, by the day they trained." />
       </section>
 
-      <div className="todaygrid">
+      <div className="todaygrid" data-reveal>
         <div className="todaymain">
           <section className="card panel" aria-labelledby="attn-h">
             <header className="panelbar">
