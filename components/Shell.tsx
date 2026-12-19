@@ -8,7 +8,9 @@ import type { NavSection, Tab } from './tabs'
 
 // Shared frame. Desktop: a sidebar with sections. Phone: a compact top bar and a bottom tab bar.
 // It is one <nav>, restyled by width, so links never appear twice. Purely navigation; no data.
-export function Shell({ title, role, person, sections, footer, search, brand, children }: {
+export function Shell({ title, role, person, sections, footer, search, brand, alerts, children }: {
+  // The phone's top bar shows a bell with the unread count (CM18).
+  alerts?: { href: string; unread: number }
   search?: { action: string; label: string }
   // Workspace brand colours as CSS custom properties (CM19); absent means the default look.
   brand?: Record<string, string>
@@ -62,6 +64,11 @@ export function Shell({ title, role, person, sections, footer, search, brand, ch
       <header className="mtop">
         <Link className="brand" href="/home"><Logo size={28} id="cm-logo-m" /> <span>CoachMetric</span></Link>
         <span className="ws">{title}</span>
+        {alerts ? (
+          <Link className="bell" href={alerts.href} aria-label={alerts.unread ? `Alerts, ${alerts.unread} new` : 'Alerts'} aria-current={path === alerts.href ? 'page' : undefined}>
+            <Icon name="bell" size={22} />{alerts.unread ? <span className="badge" aria-hidden="true">{alerts.unread > 99 ? '99+' : alerts.unread}</span> : null}
+          </Link>
+        ) : null}
         <details className="menu">
           <summary aria-label="Account"><span className="avatar sm" aria-hidden="true">{initials}</span></summary>
           <div className="menupop">

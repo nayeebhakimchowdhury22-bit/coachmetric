@@ -5,7 +5,7 @@ import type { IconName } from './Icon'
 export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string }
 export type NavSection = { title: string; tabs: Tab[] }
 
-export const clientTabs = (ws: string): NavSection[] => [
+export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
   {
     title: 'My coaching',
     tabs: [
@@ -15,14 +15,15 @@ export const clientTabs = (ws: string): NavSection[] => [
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
     ],
   },
-  { title: 'Account', tabs: [{ href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
+  { title: 'Account', tabs: [{ href: `/c/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: alerts || undefined }, { href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]
 
-export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; imports?: boolean } = {}): NavSection[] => [
+export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; imports?: boolean; alerts?: number } = {}): NavSection[] => [
   {
     title: 'Workspace',
     tabs: [
       { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true },
+      { href: `/coach/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: badges.alerts || undefined },
       { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined },
       { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true },
       { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar' },

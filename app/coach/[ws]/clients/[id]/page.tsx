@@ -115,7 +115,7 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
         )}
       </section>
 
-      <section className="card">
+      <section className="card" id="intake">
         <h2 style={{ marginTop: 0 }}>Starting answers</h2>
         {!intake.data ? <p className="empty">Not answered yet. Your client sees a prompt on their Today page.</p> : (
           <table><tbody>{intakeQs.map((q) => {
