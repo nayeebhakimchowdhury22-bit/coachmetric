@@ -72,9 +72,6 @@ create table public.habit_entries (
 );
 create index habit_entries_client on public.habit_entries (client_id, local_date);
 
-alter table public.habits enable row level security;
-alter table public.habit_assignments enable row level security;
-alter table public.habit_pauses enable row level security;
 -- The first time a client's Growth and Mastery tiers opened. Kept so a later dip never locks them again.
 create table public.habit_unlocks (
   workspace_id uuid not null,
@@ -85,6 +82,9 @@ create table public.habit_unlocks (
   foreign key (workspace_id, client_id) references public.client_profiles (workspace_id, id) on delete cascade
 );
 
+alter table public.habits enable row level security;
+alter table public.habit_assignments enable row level security;
+alter table public.habit_pauses enable row level security;
 alter table public.habit_entries enable row level security;
 alter table public.habit_unlocks enable row level security;
 revoke all on public.habits, public.habit_assignments, public.habit_pauses, public.habit_entries, public.habit_unlocks from anon, authenticated;
