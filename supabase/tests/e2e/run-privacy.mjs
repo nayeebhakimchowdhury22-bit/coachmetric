@@ -41,7 +41,7 @@ ok('coach Today shows the open request', await q.getByText('1 data request').isV
 await q.getByRole('link', { name: 'See requests' }).click(); await q.waitForURL('**/requests')
 ok('request page lists Blake', await q.getByText('Blake Example').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
 await shot(q, 'privacy-coach-requests')
-await q.goto(`${B}/coach/${ws}/clients/${blakeId}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${blakeId}?tab=account`, { waitUntil: 'networkidle' })
 const [cdl] = await Promise.all([q.waitForEvent('download'), q.getByRole('link', { name: 'Download their data' }).click()])
 ok('coach download is that client', JSON.parse(fs.readFileSync(await cdl.path(), 'utf8')).profile.display_name === 'Blake Example')
 ok('erase hidden until archived', await q.getByText('archive them first').isVisible())

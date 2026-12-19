@@ -48,7 +48,7 @@ const growth = q.locator('details', { has: q.getByRole('heading', { name: 'Growt
 ok('library groups habits by tier', (await growth.innerText()).includes('Water') && (await q.locator('details', { has: q.getByRole('heading', { name: 'Foundation' }) }).innerText()).includes('Walk after dinner'))
 
 // 2. Coach assigns both to Avery. Water is locked until Walk has evidence.
-await q.goto(`${B}/coach/${ws}/clients/${avery}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${avery}?tab=habits`, { waitUntil: 'networkidle' })
 const hs = q.locator('section', { has: q.getByRole('heading', { name: 'Habits', exact: true }) })
 ok('prompt to assign a Foundation habit first', (await hs.innerText()).includes('Assign a Foundation habit first'))
 const assigned = () => db.query('select count(*)::int n from public.habit_assignments where client_id = $1', [avery]).then((r) => r.rows[0].n)

@@ -78,7 +78,7 @@ await p.getByRole('button', { name: 'Send my answers' }).click()
 await p.waitForURL(`**/c/${ws}?intake=done`)
 ok('intake sent and the prompt is gone', !(await p.getByText('Tell your coach about you.').count()))
 const averyId = (await db.query("select id from public.client_profiles where display_name='Avery Example'")).rows[0].id
-await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${averyId}?tab=checkins`, { waitUntil: 'networkidle' })
 ok('coach sees the starting answers', await q.getByText('A full gym, Bodyweight only').isVisible() && await q.getByText('4 days').isVisible())
 await q.goto(`${B}/coach/${ws}/forms?form=intake`, { waitUntil: 'networkidle' })
 ok('intake tab shows the starter questions', await q.getByText('CoachMetric starter questions').isVisible() && (await q.locator('.qcard').count()) === 7)

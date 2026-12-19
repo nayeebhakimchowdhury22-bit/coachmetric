@@ -1,103 +1,231 @@
 import Link from 'next/link'
 import { loadCoach, uuid } from '@/lib/app/context'
+import { loadDirectory } from '@/lib/app/directory-data'
+import { STATUSES, SORTS, GROUPS, GOALS, statusOf, filterRows, sortRows, counts, groupKey, type DirStatus, type Sort, type Group, type DirRow, type Filters } from '@/lib/app/directory'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
+import { SubmitOnChange } from '@/components/SubmitOnChange'
+import { ClientPreview } from '@/components/clients/ClientPreview'
+import { RowKeys } from '@/components/clients/RowKeys'
+import { Logged, NextCheckin, Rate, initials, short, since } from '@/components/clients/bits'
 
 export const dynamic = 'force-dynamic'
 
-const label = (d: string | null) => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–')
-const PAGE = 20
+const PAGE = 50
+const EMPTY: Record<DirStatus, string> = { review: 'Nothing waiting for a reply', attention: 'Nobody needs attention', new: 'No new clients', ontrack: 'Nobody on track yet', archived: 'No archived clients' }
+type Search = { q?: string; status?: string; goal?: string; programme?: string; sort?: string; group?: string; view?: string; page?: string; preview?: string; archived?: string }
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
-
-type Row = { client_id: string; display_name: string; archived_at: string | null; last_entry: string | null; days_logged_7: number; last_checkin_week: string | null; awaiting_review: number; last_workout: string | null }
-
-export default async function Clients({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ after?: string; name?: string; archived?: string; q?: string }> }) {
+// Client directory: every client with their status, programme, logging and check-in rhythm. Filters,
+// sorting and grouping run over the whole roster, then the list shows 50 at a time.
+export default async function Clients({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<Search> }) {
   const { ws } = await params
   const sp = await searchParams
-  const { supabase } = await loadCoach(ws)
-  const archived = sp.archived === '1'
-  const term = (sp.q ?? '').trim().slice(0, 80)
+  const { supabase, workspace, today } = await loadCoach(ws)
+  const { rows, programmes } = await loadDirectory(supabase, ws, today, workspace.time_zone)
+
+  const status: Filters['status'] = sp.archived === '1' ? 'archived' : (STATUSES.some((s) => s.k === sp.status) ? sp.status as DirStatus : 'all')
+  const f: Filters = {
+    q: (sp.q ?? '').trim().slice(0, 80), status,
+    goal: sp.goal && GOALS[sp.goal] ? sp.goal : '',
+    programme: sp.programme === 'none' || (sp.programme && uuid.safeParse(sp.programme).success) ? sp.programme : '',
+    sort: SORTS.some((s) => s.k === sp.sort) ? sp.sort as Sort : 'name',
+    group: GROUPS.some((g) => g.k === sp.group) ? sp.group as Group : 'none',
+  }
+  const view = sp.view === 'cards' ? 'cards' : 'table'
+  const tally = counts(filterRows(rows, { ...f, status: 'all' }).concat(filterRows(rows, { ...f, status: 'archived' })))
+  const found = sortRows(filterRows(rows, f), f.sort, f.group)
+  const pages = Math.max(1, Math.ceil(found.length / PAGE))
+  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1))
+  const shown = found.slice((page - 1) * PAGE, page * PAGE)
+  const groupSize = new Map<string, number>()
+  if (f.group !== 'none') for (const r of found) { const k = groupKey(r, f.group).key; groupSize.set(k, (groupSize.get(k) ?? 0) + 1) }
+
+  // Links keep every other choice; changing a filter goes back to page 1.
+  const href = (o: Partial<Record<keyof Search, string | null>>) => {
+    const cur: Record<string, string> = { q: f.q, status: f.status === 'all' ? '' : f.status, goal: f.goal, programme: f.programme,
+      sort: f.sort === 'name' ? '' : f.sort, group: f.group === 'none' ? '' : f.group, view: view === 'table' ? '' : view, page: page > 1 ? String(page) : '', preview: '' }
+    const p = new URLSearchParams()
+    for (const [k, v] of Object.entries({ ...cur, ...o })) if (v) p.set(k, v)
+    const s = p.toString()
+    return `/coach/${ws}/clients${s ? `?${s}` : ''}`
+  }
+  const previewRow = sp.preview && uuid.safeParse(sp.preview).success ? rows.find((r) => r.id === sp.preview) ?? null : null
+  const filtered = !!(f.q || f.goal || f.programme)
+  const totals = counts(rows)
+  const activeCount = totals.all
+
   const header = (
-    <PageHeader title="Clients" sub="Everyone you coach, with how they've logged this week and what's waiting for you."
-      actions={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={18} /> Invite client</Link>} />
+    <PageHeader title="Clients" sub={`${activeCount} active${totals.archived ? ` · ${totals.archived} archived` : ''}`}
+      actions={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite client</Link>} />
   )
-  const searchBar = (
-    <form className="filterbar" role="search" action={`/coach/${ws}/clients`} method="get">
-      <div className="field grow">
-        <label htmlFor="cl-q">Find a client</label>
-        <span className="inputicon"><Icon name="search" size={16} /><input id="cl-q" name="q" type="search" defaultValue={term} placeholder="Search by name" aria-label="Find a client" maxLength={80} autoComplete="off" /></span>
-      </div>
-      <button className="btn secondary" type="submit">Search</button>
-      {term ? <Link className="link clear" href={`/coach/${ws}/clients`}>Clear search</Link>
-        : archived ? <Link className="link clear" href={`/coach/${ws}/clients`}>Hide archived clients</Link>
-        : <Link className="link clear" href={`/coach/${ws}/clients?archived=1`}>Show archived clients</Link>}
-    </form>
-  )
-  if (term) {
-    // Name search: % and _ are escaped so they match literally.
-    const like = `%${term.replace(/[\\%_]/g, (m) => '\\' + m)}%`
-    const found = await supabase.from('client_profiles').select('id, display_name, archived_at').eq('workspace_id', ws).ilike('display_name', like).order('display_name').limit(50)
-    if (found.error) throw new Error('load_failed')
+
+  if (!rows.length) {
     return (
       <>
         {header}
-        {searchBar}
-        <section className="card tablecard">
-          {!found.data.length ? <EmptyState icon="search" title={`No clients match "${term}".`}><p>Check the spelling, or search archived clients too.</p></EmptyState> : (
-            <table className="dtable">
-              <thead><tr><th scope="col">Client</th><th scope="col">Status</th><th scope="col" className="actcell"><span className="sr">Action</span></th></tr></thead>
-              <tbody>{found.data.map((c) => (
-                <tr key={c.id}>
-                  <td className="first"><span className="who"><span className="avatar" aria-hidden="true">{initials(c.display_name)}</span>
-                    <Link href={`/coach/${ws}/clients/${c.id}`}><strong id={`n-${c.id}`}>{c.display_name}</strong></Link></span></td>
-                  <td data-label="Status">{c.archived_at ? <span className="sbadge muted">Archived</span> : <span className="sbadge reviewed">Active</span>}</td>
-                  <td className="actcell"><Link className="btn small secondary" href={`/coach/${ws}/clients/${c.id}`} aria-describedby={`n-${c.id}`}>Open</Link></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          )}
+        <section className="card">
+          <EmptyState icon="users" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite your first client</Link>}>
+            <p>Once a client accepts an invitation, their logging, check-ins and workouts show here.</p>
+          </EmptyState>
         </section>
       </>
     )
   }
-  const after = sp.after && uuid.safeParse(sp.after).success && sp.name ? { id: sp.after, name: sp.name.slice(0, 80) } : null
-  const { data, error } = await supabase.rpc('coach_client_list', { ws, include_archived: archived, after_name: after?.name ?? null, after_id: after?.id ?? null, page_size: PAGE })
-  if (error) throw new Error('load_failed')
-  const rows = data as Row[]
-  const last = rows[rows.length - 1]
-  const base = `/coach/${ws}/clients${archived ? '?archived=1&' : '?'}`
+
+  const tabs: { k: Filters['status']; label: string }[] = [{ k: 'all', label: 'All active' }, ...STATUSES.map((s) => ({ k: s.k, label: s.label }))]
+  const Status = ({ r }: { r: DirRow }) => {
+    const s = statusOf(r.status)
+    return <span className={`sbadge ${s.tone}`} title={s.define}>{s.label}</span>
+  }
+  const Actions = ({ r }: { r: DirRow }) => (
+    <span className="rowacts">
+      {r.checkinId ? <Link className="btn small" href={`/coach/${ws}/review/${r.checkinId}`} aria-describedby={`n-${r.id}`}>Review</Link> : null}
+      <Link className="iconbtn" id={`pv-${r.id}`} data-preview href={href({ preview: r.id, page: page > 1 ? String(page) : '' })} scroll={false}
+        aria-label={`Preview ${r.name}`} title="Preview (P)"><Icon name="panel" size={16} /></Link>
+    </span>
+  )
 
   return (
-    <>
+    <div className="dirpage">
       {header}
-      {searchBar}
-      <section className="card tablecard" aria-label={archived ? 'All clients, including archived' : 'Active clients'}>
-        {!rows.length ? (after ? <EmptyState title="No more clients" action={<Link className="btn secondary" href={`/coach/${ws}/clients${archived ? '?archived=1' : ''}`}>Back to the first page</Link>} />
-          : <EmptyState icon="users" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={18} /> Invite your first client</Link>}>
-              <p>Invite a client by email. Once they join, their logging, check-ins and workouts show here.</p></EmptyState>) : (
-          <table className="dtable">
-            <thead><tr><th scope="col">Client</th><th scope="col">Logged, last 7 days</th><th scope="col">Last check-in</th><th scope="col">Waiting for you</th><th scope="col">Last workout</th><th scope="col" className="actcell"><span className="sr">Action</span></th></tr></thead>
-            <tbody>{rows.map((c) => (
-              <tr key={c.client_id}>
-                <td className="first"><span className="who"><span className="avatar" aria-hidden="true">{initials(c.display_name)}</span>
-                  <Link href={`/coach/${ws}/clients/${c.client_id}`}><strong id={`n-${c.client_id}`}>{c.display_name}</strong>
-                    <span className="small">{c.last_entry ? `Last entry ${label(c.last_entry)}` : 'No entries yet'}</span></Link>
-                  {c.archived_at ? <span className="sbadge muted">Archived</span> : null}</span></td>
-                <td data-label="Logged, last 7 days"><span className="loggedbar" aria-hidden="true"><i style={{ width: `${(c.days_logged_7 / 7) * 100}%` }} /></span>{c.days_logged_7}/7 days</td>
-                <td data-label="Last check-in">{c.last_checkin_week ? `Week of ${label(c.last_checkin_week)}` : 'None yet'}</td>
-                <td data-label="Waiting for you">{c.awaiting_review ? <span className="sbadge pending">{c.awaiting_review} to review</span> : <span className="muted">Nothing</span>}</td>
-                <td data-label="Last workout">{label(c.last_workout)}</td>
-                <td className="actcell"><Link className="btn small secondary" href={`/coach/${ws}/clients/${c.client_id}`} aria-describedby={`n-${c.client_id}`}>Open</Link></td>
-              </tr>
-            ))}</tbody>
-          </table>
-        )}
-      </section>
-      <nav className="spread" aria-label="Pages">
-        {after ? <Link className="link" href={`/coach/${ws}/clients${archived ? '?archived=1' : ''}`}>← First page</Link> : <span />}
-        {rows.length === PAGE ? <Link className="link" href={`${base}after=${last.client_id}&name=${encodeURIComponent(last.display_name)}`}>Next page →</Link> : null}
+      <nav className="stabs" aria-label="Client status">
+        {tabs.map((t) => (
+          <Link key={t.k} href={href({ status: t.k === 'all' ? '' : t.k, page: '' })} aria-current={f.status === t.k ? 'page' : undefined}>
+            {t.label}<span className="tcount">{tally[t.k]}</span>
+          </Link>
+        ))}
       </nav>
-    </>
+
+      <form className="filterbar dirbar" role="search" action={`/coach/${ws}/clients`} method="get">
+        {f.status !== 'all' ? <input type="hidden" name="status" value={f.status} /> : null}
+        {view === 'cards' ? <input type="hidden" name="view" value="cards" /> : null}
+        <div className="field grow">
+          <label htmlFor="cl-q">Find a client</label>
+          <span className="inputicon"><Icon name="search" size={15} /><input id="cl-q" name="q" type="search" defaultValue={f.q} placeholder="Search by name" maxLength={80} autoComplete="off" /></span>
+        </div>
+        <div className="field">
+          <label htmlFor="cl-goal">Goal</label>
+          <select id="cl-goal" name="goal" defaultValue={f.goal}>
+            <option value="">All goals</option>
+            {Object.entries(GOALS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="cl-prog">Programme</label>
+          <select id="cl-prog" name="programme" defaultValue={f.programme}>
+            <option value="">All programmes</option>
+            <option value="none">No programme</option>
+            {programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="cl-sort">Sort</label>
+          <select id="cl-sort" name="sort" defaultValue={f.sort}>{SORTS.map((s) => <option key={s.k} value={s.k}>{s.label}</option>)}</select>
+        </div>
+        <div className="field">
+          <label htmlFor="cl-group">Group</label>
+          <select id="cl-group" name="group" defaultValue={f.group}>{GROUPS.map((g) => <option key={g.k} value={g.k}>{g.label}</option>)}</select>
+        </div>
+        <button className="btn secondary" type="submit">Apply</button>
+        <SubmitOnChange />
+        <span className="viewseg" role="group" aria-label="Layout">
+          <Link href={href({ view: '' })} aria-current={view === 'table' ? 'true' : undefined} aria-label="Table" title="Table"><Icon name="list" size={16} /></Link>
+          <Link href={href({ view: 'cards' })} aria-current={view === 'cards' ? 'true' : undefined} aria-label="Cards" title="Cards"><Icon name="grid" size={16} /></Link>
+        </span>
+      </form>
+
+      {filtered ? (
+        <p className="filtersum small muted">{found.length} of {totals[f.status]} {found.length === 1 ? 'client matches' : 'clients match'}. <Link href={href({ q: '', goal: '', programme: '', page: '' })}>Clear filters</Link></p>
+      ) : null}
+
+      {!found.length ? (
+        <section className="card">
+          {filtered ? <EmptyState icon="search" title="No clients match these filters" action={<Link className="btn secondary" href={href({ q: '', goal: '', programme: '', page: '' })}>Clear filters</Link>} />
+            : f.status === 'all' ? <EmptyState icon="users" title="No active clients"><p>Every client is archived. Invite someone new, or see them on the Archived tab.</p></EmptyState>
+            : <EmptyState icon="users" title={EMPTY[f.status]}><p>{statusOf(f.status).define}</p></EmptyState>}
+        </section>
+      ) : view === 'table' ? (
+        <section className="card tablecard" id="dir">
+          <table className="dtable dirtable">
+            <caption className="sr">Clients, {f.status === 'all' ? 'all active' : statusOf(f.status).label.toLowerCase()}, sorted by {SORTS.find((s) => s.k === f.sort)!.label.toLowerCase()}</caption>
+            <thead><tr>
+              <th scope="col">Client</th><th scope="col">Status</th><th scope="col" className="c-prog">Programme</th>
+              <th scope="col"><abbr title="Days with something logged, last 7 days">Logged, 7 days</abbr></th>
+              <th scope="col" className="c-rate"><abbr title="Weekly check-ins sent over the last 4 full weeks they were with you; approved skips are left out">Check-ins, 4 wks</abbr></th>
+              <th scope="col" className="c-last">Last logged</th><th scope="col">Next check-in</th><th scope="col" className="actcell"><span className="sr">Actions</span></th>
+            </tr></thead>
+            {groups(shown, f.group).map((g) => (
+              <tbody key={g.key}>
+                {f.group !== 'none' ? <tr className="grouprow"><th scope="colgroup" colSpan={8}>{g.label} <span className="tcount">{groupSize.get(g.key)}</span></th></tr> : null}
+                {g.rows.map((r) => (
+                  <tr key={r.id} data-row aria-current={previewRow?.id === r.id ? 'true' : undefined}>
+                    <td className="first"><span className="who"><span className="avatar" aria-hidden="true">{initials(r.name)}</span>
+                      <Link href={`/coach/${ws}/clients/${r.id}`} data-primary><strong id={`n-${r.id}`}>{r.name}</strong><span className="small">{r.goalLabel}</span></Link></span></td>
+                    <td data-label="Status"><Status r={r} />{r.reasons[0] && r.status !== 'ontrack' ? <span className="cellsub muted">{r.reasons[0].text}</span> : null}</td>
+                    <td data-label="Programme" className="c-prog">{r.programme ? <span title={`Since ${short(r.programme.starts)}`}>{r.programme.name}</span> : <span className="muted">None</span>}</td>
+                    <td data-label="Logged, 7 days"><Logged n={r.daysLogged7} /></td>
+                    <td data-label="Check-ins, 4 wks" className="num c-rate"><Rate rate={r.rate} /></td>
+                    <td data-label="Last logged" className="c-last">{since(r.lastLogged, today)}</td>
+                    <td data-label="Next check-in"><NextCheckin next={r.next} /></td>
+                    <td className="actcell"><Actions r={r} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </section>
+      ) : (
+        <div id="dir">
+          {groups(shown, f.group).map((g) => (
+            <section key={g.key} aria-label={g.label || 'Clients'}>
+              {f.group !== 'none' ? <h2 className="grouphead">{g.label} <span className="tcount">{groupSize.get(g.key)}</span></h2> : null}
+              <ul className="clientcards">{g.rows.map((r) => (
+                <li key={r.id} className="clientcard card" data-row aria-current={previewRow?.id === r.id ? 'true' : undefined}>
+                  <div className="cchead">
+                    <span className="avatar" aria-hidden="true">{initials(r.name)}</span>
+                    <Link href={`/coach/${ws}/clients/${r.id}`} data-primary className="ccname"><strong id={`n-${r.id}`}>{r.name}</strong>
+                      <span className="small muted">{r.goalLabel}{r.programme ? ` · ${r.programme.name}` : ''}</span></Link>
+                  </div>
+                  <div className="ccstatus"><Status r={r} />{r.reasons[0] && r.status !== 'ontrack' ? <span className="small muted">{r.reasons[0].text}</span> : null}</div>
+                  <dl className="ccfacts">
+                    <div><dt>Logged, 7 days</dt><dd><Logged n={r.daysLogged7} /></dd></div>
+                    <div><dt>Check-ins, 4 wks</dt><dd><Rate rate={r.rate} /></dd></div>
+                    <div><dt>Last logged</dt><dd>{since(r.lastLogged, today)}</dd></div>
+                    <div><dt>Next check-in</dt><dd><NextCheckin next={r.next} /></dd></div>
+                  </dl>
+                  <div className="ccfoot">
+                    <span className="small muted">With you since {short(r.joined)}</span>
+                    <Actions r={r} />
+                  </div>
+                </li>
+              ))}</ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {found.length > PAGE ? (
+        <nav className="pager" aria-label="Pages">
+          <span className="small muted">{(page - 1) * PAGE + 1}–{Math.min(page * PAGE, found.length)} of {found.length}</span>
+          {page > 1 ? <Link className="btn small secondary" href={href({ page: page - 1 > 1 ? String(page - 1) : '' })}><Icon name="arrowLeft" size={14} /> Previous</Link> : null}
+          {page < pages ? <Link className="btn small secondary" href={href({ page: String(page + 1) })}>Next <Icon name="arrowRight" size={14} /></Link> : null}
+        </nav>
+      ) : null}
+      <p className="keyhint small muted" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open · <kbd>P</kbd> preview</p>
+      <RowKeys within="#dir" />
+
+      {previewRow ? <ClientPreview supabase={supabase} ws={ws} row={previewRow} today={today} units={workspace.units} closeHref={href({ preview: '' })} /> : null}
+    </div>
   )
+}
+
+function groups(rows: DirRow[], g: Group): { key: string; label: string; rows: DirRow[] }[] {
+  if (g === 'none') return [{ key: 'all', label: '', rows }]
+  const out: { key: string; label: string; rows: DirRow[] }[] = []
+  for (const r of rows) {
+    const k = groupKey(r, g)
+    if (out[out.length - 1]?.key !== k.key) out.push({ ...k, rows: [] })
+    out[out.length - 1]!.rows.push(r)
+  }
+  return out
 }

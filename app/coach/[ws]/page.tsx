@@ -1,9 +1,11 @@
 import Link from 'next/link'
-import { loadCoach } from '@/lib/app/context'
+import { loadCoach, uuid } from '@/lib/app/context'
+import { loadClientRow, type ProfileClient } from '@/lib/app/client-profile'
+import { ClientPreview } from '@/components/clients/ClientPreview'
 import { addDays, localDate, weekStart } from '@/lib/domain/dates'
 import { change, pct, weekStarts, weeklySeries, type ClientRow } from '@/lib/app/dashboard'
 import { attentionQueue, type Reason } from '@/lib/app/attention'
-import { allClients } from '@/lib/app/client-data'
+import { allClients, inBatches, scanById } from '@/lib/app/client-data'
 import { latestAlerts } from '@/lib/app/alert-data'
 import { alertText, KINDS } from '@/lib/app/alerts'
 import { OVERDUE_DAYS, hoursSince } from '@/lib/app/queue'
@@ -44,7 +46,7 @@ async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[
 
 // Coach command centre: what needs doing now (attention queue), the few numbers that describe the
 // coaching business this week, and what is coming up. Every figure states its period.
-export default async function CoachToday({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ range?: string }> }) {
+export default async function CoachToday({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ range?: string; preview?: string }> }) {
   const { ws } = await params
   const sp = await searchParams
   const range = RANGES.includes(sp.range ?? '') ? sp.range! : '8'
@@ -68,8 +70,12 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
       .is('consumed_at', null).is('revoked_at', null).gt('expires_at', now.toISOString()),
     supabase.from('planned_clients').select('id', { count: 'exact', head: true }).eq('workspace_id', ws),
     supabase.from('workspace_subscriptions').select('status, plans(client_places)').in('status', ['trialing', 'active']).eq('workspace_id', ws).maybeSingle(),
-    all<{ client_id: string; local_date: string }>((a, b) =>
-      supabase.from('metric_observations').select('client_id, local_date').eq('workspace_id', ws).gte('local_date', from).order('id').range(a, b)),
+    // The biggest read on the page: every entry in the range. One keyset scan per week, side by side.
+    inBatches(starts.concat(weekStart(today)), 6, (wk) => scanById<{ id: string; client_id: string; local_date: string }>((after) => {
+      let q = supabase.from('metric_observations').select('id, client_id, local_date').eq('workspace_id', ws).gte('local_date', wk).lte('local_date', addDays(wk, 6))
+      if (after) q = q.gt('id', after)
+      return q.order('id').limit(1000)
+    })).then((x) => x.flat()),
     all<{ local_date: string }>((a, b) =>
       supabase.from('workout_logs').select('local_date').eq('workspace_id', ws).gte('local_date', from).order('id').range(a, b)),
     supabase.from('review_drafts').select('checkin_id').eq('workspace_id', ws).limit(1000),
@@ -120,6 +126,17 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     { icon: 'mail', title: 'Open invitations', count: invites.count ?? 0, href: `/coach/${ws}/invite` },
     { icon: 'clipboard', title: 'Planned clients to invite', count: planned.count ?? 0, href: `/coach/${ws}/invite` },
   ].filter((t) => t.count > 0) as { icon: IconName; title: string; count: number; href: string }[]
+
+  // Quick look at one client from the attention queue, without leaving Today.
+  const pvId = sp.preview && uuid.safeParse(sp.preview).success && names.has(sp.preview) ? sp.preview : null
+  let previewEl: React.ReactNode = null
+  if (pvId) {
+    const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
+    if (pc) {
+      const row = await loadClientRow(supabase, ws, pc as ProfileClient, today, tz)
+      previewEl = <ClientPreview supabase={supabase} ws={ws} row={row} today={today} units={workspace.units} closeHref={`/coach/${ws}${range !== '8' ? `?range=${range}` : ''}`} />
+    }
+  }
 
   const firstReview = [...reviews].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))[0]
   const subline = `${longDate(today)} · ${reviews.length ? `${reviews.length} check-in${reviews.length === 1 ? '' : 's'} waiting${overdue ? `, ${overdue} overdue` : ''}` : 'No check-ins waiting'}`
@@ -180,6 +197,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
                     {r.checkinId
                       ? <Link className="btn small" href={`/coach/${ws}/review/${r.checkinId}`}>Review</Link>
                       : <Link className="btn small secondary" href={`/coach/${ws}/clients/${r.client.id}`} aria-label={`Open ${r.client.name}`}>Open</Link>}
+                    <Link className="iconbtn" id={`pv-${r.client.id}`} href={`/coach/${ws}?${range !== '8' ? `range=${range}&` : ''}preview=${r.client.id}`} scroll={false}
+                      aria-label={`Preview ${r.client.name}`} title="Preview"><Icon name="panel" size={16} /></Link>
                   </li>
                 ))}
               </ul>
@@ -250,6 +269,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
           </section>
         </aside>
       </div>
+      {previewEl}
     </div>
   )
 }

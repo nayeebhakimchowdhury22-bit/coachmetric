@@ -88,7 +88,7 @@ ok('other coach cannot open the review', await o.getByRole('heading', { name: 'N
 await o.goto(`${B}/coach/${otherWs}/checkins?view=reviewed`, { waitUntil: 'networkidle' })
 ok('other coach\'s own queue has no Dana', !(await o.getByText('Dana Example').count()))
 await o.goto(`${B}/coach/${otherWs}/clients?q=Dana`, { waitUntil: 'networkidle' })
-ok('other coach\'s search finds no Dana', await o.getByText('No clients match').isVisible())
+ok('other coach\'s search finds no Dana', !(await o.getByText('Dana Example').count()) && await o.locator('.emptystate').first().isVisible())
 
 console.log(results.join('\n'))
 console.log('ERRORS:', errors.length ? errors.join('\n') : 'none')
