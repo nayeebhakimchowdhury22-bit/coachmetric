@@ -681,3 +681,24 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .nextsession .eyebrow { display: block; color: var(--mut); margin-bottom: 2px; }
 .proglist a { color: var(--ink); text-decoration: none; }
 .proglist a:hover { text-decoration: underline; }
+/* CM15 habits */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.habitweek { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.habitweek ol { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; }
+.hm { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  border: 2px solid var(--line); color: var(--mut); }
+.hm.achieved { background: var(--em); border-color: var(--em); color: var(--onem); }
+.hm.below { border-color: var(--t-amber, #b35c00); color: var(--t-amber, #b35c00); border-style: solid; background: color-mix(in srgb, var(--t-amber, #b35c00) 12%, transparent); }
+.hm.missing { border-style: dashed; }
+.hm.future { opacity: .45; }
+.hm.paused { border-style: dotted; opacity: .6; }
+.hm.locked { border-radius: 8px; opacity: .6; }
+.hm.outside { opacity: .2; }
+.habitctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.scalepick { display: flex; gap: 4px; flex-wrap: wrap; }
+.scalepick button { min-width: 36px; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font: inherit; font-weight: 600; cursor: pointer; color: inherit; }
+.scalepick button[aria-pressed=true] { background: var(--em); color: var(--onem); border-color: var(--em); }
+.habitrow { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.habitlist { display: grid; gap: 10px; }
+.phonepreview { border: 1px solid var(--line); border-radius: 22px; padding: 16px; max-width: 340px; background: var(--bg, var(--card)); box-shadow: var(--shadow-lg); }
+.tierhead { display: flex; align-items: baseline; gap: 8px; }
