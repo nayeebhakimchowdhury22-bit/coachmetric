@@ -97,8 +97,9 @@ await q.waitForURL(/programmes\/[0-9a-f-]{36}$/)
 ok('programme published', await q.getByText('Version 1 is live').isVisible())
 // assign + target
 const averyId = (await db.query("select id from public.client_profiles where display_name='Avery Example'")).rows[0].id
-await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${averyId}?tab=training`, { waitUntil: 'networkidle' })
 await q.getByRole('button', { name: 'Assign' }).click(); await q.getByText('Assigned.').waitFor()
+await q.goto(`${B}/coach/${ws}/clients/${averyId}?tab=goals`, { waitUntil: 'networkidle' })
 await q.fill('#t-steps', '8000'); await q.getByRole('button', { name: 'Save steps target' }).click(); await q.getByText('Saved. Earlier days').waitFor()
 ok('programme assigned and target set', true)
 await q.reload(); await shot(q, '06-coach-client')
@@ -133,7 +134,7 @@ await shot(p, '08b-client-actions')
 ok('client ticks an action done', (await db.query('select count(*)::int n from public.client_actions where completed_at is not null')).rows[0].n === 1)
 
 // ---- archive ----
-await q.goto(`${B}/coach/${ws}/clients/${averyId}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${averyId}?tab=account`, { waitUntil: 'networkidle' })
 await q.getByRole('button', { name: 'Archive client' }).click(); await q.getByRole('button', { name: 'Yes, archive' }).click()
 await q.getByRole('button', { name: 'Restore client' }).waitFor()
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })

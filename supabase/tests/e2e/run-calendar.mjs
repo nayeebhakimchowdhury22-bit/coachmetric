@@ -34,7 +34,7 @@ const page = async (who, viewport, scale = 1) => {
 
 // 1. Coach plans Avery's week: Upper A on Mondays at 07:00, Lower A today's weekday at 08:00.
 const q = await page('coach', { width: 1280, height: 900 }, 2)
-await q.goto(`${B}/coach/${ws}/clients/${avery}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${avery}?tab=training`, { waitUntil: 'networkidle' })
 const planCard = q.locator('#plan')
 const row2 = planCard.getByRole('group', { name: 'Planned session 2' })
 await row2.getByLabel('Day').selectOption(String(isoDow(today)))

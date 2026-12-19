@@ -127,7 +127,7 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
   const more = tabs.filter((t) => !t.mobile)
   return (
     <div className={cls} style={brand as React.CSSProperties | undefined}>
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skiplink" href="#main">Skip to content</a>
       <aside className="side" aria-label="Sidebar">
         <div className="sidehead">
           <Link className="brand" href="/home" aria-label="CoachMetric home"><Logo size={26} /> <span>CoachMetric</span></Link>

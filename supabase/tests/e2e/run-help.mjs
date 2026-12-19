@@ -54,7 +54,7 @@ ok('Ctrl+K opens search with the cursor in it', await q.evaluate(() => document.
 await q.keyboard.type('Avery')
 await q.getByRole('option', { name: 'Avery Example' }).waitFor()
 await q.keyboard.press('End'); await q.keyboard.press('Enter')
-await q.waitForURL(/clients\?q=Avery/)
+await q.waitForURL(/clients\?q=Avery/); await q.locator('.filtersum').waitFor()
 ok('search lands on matching clients', (await q.locator('main').innerText()).includes('Avery Example') && !(await q.locator('main').innerText()).includes('Blake Example'))
 
 // 4. Phones: Help is in the menu; the client has install and weekly guides.

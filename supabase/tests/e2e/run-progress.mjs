@@ -70,7 +70,7 @@ ok('hover shows coverage and rate', (await trend.locator('.tip').innerText()).in
 await trend.scrollIntoViewIfNeeded(); await q.screenshot({ path: '/mnt/project-files/coachmetric/redesign/18-coach-weight-trend.png' })
 
 // Client page: start a maintain phase, which closes the cut the day before.
-await q.goto(`${B}/coach/${ws}/clients/${avery}`, { waitUntil: 'networkidle' })
+await q.goto(`${B}/coach/${ws}/clients/${avery}?tab=goals`, { waitUntil: 'networkidle' })
 await q.fill('#ph-name', 'Hold steady'); await q.selectOption('#ph-goal', 'maintain')
 ok('rate is not used for maintain', await q.locator('#ph-rate').isDisabled())
 await q.getByRole('button', { name: 'Start phase' }).click()
