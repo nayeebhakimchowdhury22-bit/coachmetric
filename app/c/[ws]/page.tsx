@@ -9,6 +9,7 @@ import { MetricDay } from './MetricDay'
 import { loadDailyCheckin } from '@/lib/app/daily-checkin'
 import { DayPicker } from '@/components/client/DayPicker'
 import { TaskRow } from '@/components/client/TaskRow'
+import { PhotoPicker, type DayPhoto } from '@/components/client/PhotoPicker'
 import { greeting } from '@/lib/app/dashboard'
 import { nextSession } from '@/lib/app/plan'
 import { Icon } from '@/components/Icon'
@@ -28,8 +29,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [daily, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan] = await Promise.all([
+  const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan] = await Promise.all([
     loadDailyCheckin(supabase, client.id, workspace.units, today, date),
+    supabase.from('progress_photos').select('id, pose').eq('client_id', client.id).eq('local_date', date),
     supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', lastWeek).maybeSingle(),
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
     supabase.from('metric_observations').select('local_date').eq('client_id', client.id).gte('local_date', addDays(today, -6)).lte('local_date', today).limit(500),
@@ -100,6 +102,11 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           {date < today ? <Link className="link small" href={date === addDays(today, -1) ? `/c/${ws}#daily` : `/c/${ws}?date=${addDays(date, 1)}#daily`}>Next day →</Link> : null}
         </nav>
         <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
+        <div className="dayphotos">
+          <div className="spread"><h3>Progress photos <span className="small muted">optional</span></h3><Link className="link small" href={`/c/${ws}/photos`}>All photos</Link></div>
+          <p className="small muted" style={{ margin: '0 0 8px' }}>Only you and your coach can see them. Same light and spot each time makes changes easier to see.</p>
+          <PhotoPicker key={date} ws={ws} date={date} photos={(dayPhotos.data ?? []) as DayPhoto[]} readOnly={archived} />
+        </div>
       </section>
 
       {next && !archived ? (
