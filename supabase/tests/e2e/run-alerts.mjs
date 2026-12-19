@@ -54,7 +54,7 @@ ok('the check-in is still waiting for a reply', await q.getByRole('link', { name
 await q.getByRole('link', { name: /Avery Example/ }).first().click(); await q.waitForURL(`**/review/${cid.id}`)
 await q.locator('form.composer .group input[type=checkbox]').first().check()
 await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
-await q.getByRole('button', { name: 'Send to client' }).click(); await q.waitForURL(`**/coach/${ws}`)
+await q.getByRole('button', { name: 'Send to client' }).click(); await q.waitForURL((u) => u.pathname.endsWith('/checkins') || (u.pathname.includes('/review/') && !u.pathname.endsWith(cid.id)))
 await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 ok('client bell shows a new alert', (await c.locator('.mtop .bell').getAttribute('aria-label')) === 'Alerts, 1 new')
 await c.locator('.mtop .bell').click(); await c.waitForURL('**/alerts')

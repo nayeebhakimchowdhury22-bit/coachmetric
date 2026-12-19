@@ -80,11 +80,11 @@ await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
 ok('draft saves on its own', true)
 // Leave and come back: the draft is still there.
 await q.reload({ waitUntil: 'networkidle' })
-ok('draft resumes after leaving', (await q.locator('form.composer input[type=checkbox]:checked').count()) === 3 && await q.getByText('Draft in progress').isVisible())
+ok('draft resumes after leaving', (await q.locator('form.composer input[type=checkbox]:checked:not(.nextpick)').count()) === 3 && await q.getByText('Draft in progress').isVisible())
 await shot(q, '05b-coach-review-draft')
 const sendBtn = q.getByRole('button', { name: 'Send to client' })
 await sendBtn.dblclick()
-await q.waitForURL(`**/coach/${ws}`)
+await q.waitForURL(`**/coach/${ws}/checkins`)
 ok('feedback sent, queue empty', await q.getByText("You're all caught up").isVisible())
 const sent = (await db.query('select (select count(*) from public.checkin_reviews)::int r, (select count(*) from public.checkin_review_items)::int i, (select count(*) from public.client_actions)::int a, (select count(*) from public.review_drafts)::int d')).rows[0]
 ok('double click sent once, with one action, draft cleared', sent.r === 1 && sent.i === 2 && sent.a === 1 && sent.d === 0, JSON.stringify(sent))

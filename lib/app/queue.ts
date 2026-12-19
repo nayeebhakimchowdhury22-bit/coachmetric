@@ -6,13 +6,15 @@ export type QueueCheckin = {
   actions_total: number; actions_done: number
 }
 export type SkipRow = { id: string; client_id: string; name: string; week_start: string; reason: string; status: string; requested_at: string }
-export type View = 'waiting' | 'drafts' | 'reviewed' | 'missing' | 'skips'
+export type View = 'all' | 'waiting' | 'overdue' | 'drafts' | 'reviewed' | 'missing' | 'skips'
 export const VIEWS: { key: View; label: string }[] = [
   { key: 'waiting', label: 'To review' },
+  { key: 'overdue', label: 'Overdue' },
   { key: 'drafts', label: 'Drafts' },
+  { key: 'reviewed', label: 'Replied' },
+  { key: 'all', label: 'All' },
   { key: 'missing', label: 'Not in yet' },
   { key: 'skips', label: 'Skip requests' },
-  { key: 'reviewed', label: 'Replied' },
 ]
 export const REASONS: Record<string, string> = { travel: 'Travelling', illness: 'Unwell', holiday: 'On holiday', busy: 'A busy week', other: 'Something else' }
 
@@ -37,3 +39,52 @@ export function missingFor(week: string, clients: { id: string; name: string }[]
     .map((c) => ({ ...c, skipPending: skip.get(c.id) === 'pending' }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
+
+// Redesign: one status per check-in, so the table can show a badge. A sent reply wins over a draft,
+// and a draft wins over waiting time. Overdue means waiting for a first reply for OVERDUE_DAYS or more.
+export type Status = 'pending' | 'overdue' | 'draft' | 'reviewed'
+export const STATUS_LABEL: Record<Status, string> = { pending: 'Pending', overdue: 'Overdue', draft: 'Draft', reviewed: 'Reviewed' }
+export function statusOf(r: QueueCheckin, now: Date): Status {
+  if (r.reviewed_at) return 'reviewed'
+  if (r.draft_at) return 'draft'
+  return hoursSince(r.submitted_at, now) >= OVERDUE_DAYS * 24 ? 'overdue' : 'pending'
+}
+
+// Date ranges count whole weeks of check-ins back from the week that has just ended.
+export const RANGES = [
+  { key: '1', weeks: 1, label: "Last week's check-ins" },
+  { key: '4', weeks: 4, label: 'Last 4 weeks' },
+  { key: '8', weeks: 8, label: 'Last 8 weeks' },
+  { key: '12', weeks: 12, label: 'Last 12 weeks' },
+] as const
+export type RangeKey = (typeof RANGES)[number]['key']
+export const DEFAULT_RANGE: RangeKey = '8'
+export const pickRange = (k: string | undefined) => RANGES.find((r) => r.key === k) ?? RANGES.find((r) => r.key === DEFAULT_RANGE)!
+
+// Case-insensitive name search; blank matches everyone.
+export const nameMatches = (name: string, q: string) => {
+  const t = q.trim().toLocaleLowerCase('en-GB')
+  return !t || name.toLocaleLowerCase('en-GB').includes(t)
+}
+
+// Typical time from a client sending a check-in to the coach replying, as a median in hours.
+// Null when nothing has been replied to, so the page never shows a made-up number.
+export function medianReplyHours(rows: QueueCheckin[]): number | null {
+  const h = rows.filter((r) => r.reviewed_at).map((r) => hoursSince(r.submitted_at, new Date(r.reviewed_at!))).sort((a, b) => a - b)
+  if (!h.length) return null
+  const m = Math.floor(h.length / 2)
+  return h.length % 2 ? h[m]! : (h[m - 1]! + h[m]!) / 2
+}
+
+// Rows for one tab, in a stable order: the oldest wait first for work still to do, newest first otherwise.
+export function viewRows(rows: QueueCheckin[], view: View, now: Date, order: 'oldest' | 'newest' | null = null) {
+  const pick = rows.filter((r) => {
+    const s = statusOf(r, now)
+    return view === 'all' ? true : view === 'waiting' ? s === 'pending' || s === 'overdue' : view === 'overdue' ? s === 'overdue'
+      : view === 'drafts' ? s === 'draft' : view === 'reviewed' ? s === 'reviewed' : false
+  })
+  const dir = order ?? (view === 'waiting' || view === 'overdue' ? 'oldest' : 'newest')
+  return pick.sort((a, b) => (dir === 'oldest' ? 1 : -1) * a.submitted_at.localeCompare(b.submitted_at) || a.id.localeCompare(b.id))
+}
+
+export const waitText = (h: number) => (h < 1 ? 'under an hour' : h < 48 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} days`)

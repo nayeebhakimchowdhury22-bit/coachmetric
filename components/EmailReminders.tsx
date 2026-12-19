@@ -2,12 +2,12 @@
 import { useState, useTransition } from 'react'
 import { setEmailReminders } from '@/app/actions/email'
 
-export function EmailReminders({ initial, label, hint }: { initial: boolean; label: string; hint: string }) {
+export function EmailReminders({ initial, label, hint, plain }: { initial: boolean; label: string; hint: string; plain?: boolean }) {
   const [on, setOn] = useState(initial)
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
   return (
-    <div className="card">
+    <div className={plain ? undefined : 'card'}>
       <label className="check">
         <input type="checkbox" checked={on} disabled={pending} onChange={(e) => {
           const next = e.target.checked

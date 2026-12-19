@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { loadCoach } from '@/lib/app/context'
 import { addDays, localDate } from '@/lib/domain/dates'
 import { sessionItems, checkinItems, monthDays, weekDays, summary, byTime, STATUS_TEXT, type Item, type Kind, type Planned } from '@/lib/app/calendar'
+import { PageHeader } from '@/components/PageHeader'
+import { Icon } from '@/components/Icon'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,23 +61,20 @@ export default async function Calendar({ params, searchParams }: { params: Promi
 
   return (
     <div className="calwrap">
-      <div className="spread">
-        <div>
-          <h1 style={{ marginBottom: 4 }}>Calendar</h1>
-          <p className="muted" style={{ marginTop: 0 }}>{view === 'month' ? monthName(d) : `${short(from)} to ${short(to)}`}{client ? ` · ${names.get(client) ?? ''}` : ''}</p>
-        </div>
-        <nav className="calnav" aria-label="Calendar period">
-          <span className="seg" role="group" aria-label="View">
-            <Link href={q({ view: 'week' })} aria-current={view === 'week' ? 'page' : undefined}>Week</Link>
-            <Link href={q({ view: 'month' })} aria-current={view === 'month' ? 'page' : undefined}>Month</Link>
-          </span>
-          <span className="seg" role="group" aria-label="Move through time">
-            <Link href={q({ d: prev })} aria-label={`Previous ${view}`}>←</Link>
-            <Link href={q({ d: today })}>Today</Link>
-            <Link href={q({ d: next })} aria-label={`Next ${view}`}>→</Link>
-          </span>
-        </nav>
-      </div>
+      <PageHeader title="Calendar" sub={`${view === 'month' ? monthName(d) : `${short(from)} to ${short(to)}`}${client ? ` · ${names.get(client) ?? ''}` : ''}`}
+        actions={
+          <nav className="calnav" aria-label="Calendar period">
+            <span className="seg" role="group" aria-label="View">
+              <Link href={q({ view: 'week' })} aria-current={view === 'week' ? 'page' : undefined}>Week</Link>
+              <Link href={q({ view: 'month' })} aria-current={view === 'month' ? 'page' : undefined}>Month</Link>
+            </span>
+            <span className="seg" role="group" aria-label="Move through time">
+              <Link href={q({ d: prev })} aria-label={`Previous ${view}`}>←</Link>
+              <Link href={q({ d: today })}>Today</Link>
+              <Link href={q({ d: next })} aria-label={`Next ${view}`}>→</Link>
+            </span>
+          </nav>
+        } />
 
       <details className="card calfilterbox" open={!!sp.f}>
       <summary><strong>Filters</strong> <span className="small muted">{client ? names.get(client) : 'All clients'} · {show.size === KINDS.length ? 'everything' : KINDS.filter((k) => show.has(k.k)).map((k) => k.label.toLowerCase()).join(', ') || 'nothing'}</span></summary>
@@ -90,7 +89,7 @@ export default async function Calendar({ params, searchParams }: { params: Promi
       </form>
       </details>
 
-      {!items.length ? <p className="empty card">Nothing in this {view}. Plan sessions from a client's page under Weekly plan.</p> : null}
+      {!items.length ? <p className="card calempty"><Icon name="calendar" size={18} /> Nothing in this {view}. Plan sessions from a client's page under Weekly plan.</p> : null}
 
       {view === 'week' ? (
         <div className="calweek">

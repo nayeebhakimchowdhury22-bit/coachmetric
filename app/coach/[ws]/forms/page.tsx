@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
 import { toQuestions, kindLabel } from '@/lib/app/forms'
 import { FormBuilder } from './FormBuilder'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,7 +41,7 @@ export default async function Forms({ params, searchParams }: { params: Promise<
 
   return (
     <>
-      <h1>Forms</h1>
+      <PageHeader title="Forms" sub="The questions clients answer: once when they join, then every week." />
       <nav className="segtabs" aria-label="Which form">
         <Link href={`/coach/${ws}/forms`} aria-current={purpose === 'checkin' ? 'page' : undefined}>Weekly check-in</Link>
         <Link href={`/coach/${ws}/forms?form=intake`} aria-current={purpose === 'intake' ? 'page' : undefined}>New client intake</Link>

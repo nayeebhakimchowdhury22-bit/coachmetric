@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
 import { DuplicateButton } from './DuplicateButton'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,13 +13,11 @@ export default async function Programmes({ params }: { params: Promise<{ ws: str
   if (error) throw new Error('load_failed')
   return (
     <>
-      <div className="spread"><h1>Programmes</h1>
-        <span className="row tight">
-          <Link className="btn small secondary" href={`/coach/${ws}/programmes/new?starter=upper-lower`}>Upper/lower starter</Link>
-          <Link className="btn small" href={`/coach/${ws}/programmes/new`}>New programme</Link>
-        </span>
-      </div>
-      <p className="small muted">Programmes are templates: publish one, then assign it to clients with a start date. Duplicate one to make a variation without changing the original.</p>
+      <PageHeader title="Programmes" sub="Programmes are templates: publish one, then assign it to clients with a start date. Duplicate one to make a variation without changing the original."
+        actions={<>
+          <Link className="btn secondary" href={`/coach/${ws}/programmes/new?starter=upper-lower`}>Upper/lower starter</Link>
+          <Link className="btn" href={`/coach/${ws}/programmes/new`}>New programme</Link>
+        </>} />
       {!data?.length ? <p className="empty card">No programmes yet. Start blank or from the upper/lower starter, publish it, then assign it to a client.</p> : (
         <ul className="list proglist">
           {data.map((p) => {

@@ -14,8 +14,10 @@ const addDays = (iso: string, n: number) => {
 }
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, draft, today, currentSteps }: {
+export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, draft, today, currentSteps, next }: {
   ws: string; checkinId: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
+  // The next check-in still waiting for a reply, if any, so the coach can carry on straight away.
+  next: { href: string; name: string } | null
 }) {
   const router = useRouter()
   const [picked, setPicked] = useState<string[]>(draft?.template_ids ?? [])
@@ -27,6 +29,7 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
   const [msg, setMsg] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [pending, start] = useTransition()
+  const [goNext, setGoNext] = useState(true)
   const sendKey = useRef<string>('')
   const revRef = useRef(revision)
   revRef.current = revision
@@ -90,7 +93,7 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
         try {
           const r = await sendReview(ws, checkinId, sendKey.current, rev)
           if (!r.ok) { setMsg(r.error); router.refresh(); return }
-          router.push(`/coach/${ws}`)
+          router.push(next && goNext ? next.href : `/coach/${ws}/checkins`)
         } catch { setMsg("We couldn't confirm it was sent. Press Send again: it will only go once.") }
       })
     }}>
@@ -143,6 +146,12 @@ export function ReviewWorkspace({ ws, checkinId, templates, actionTemplates, dra
       {stepsBad ? <p className="small" role="alert">Use a number between 1,000 and 40,000.</p> : null}
 
       <p role="alert">{msg}</p>
+      {next ? (
+        <label className="check small">
+          <input className="nextpick" type="checkbox" checked={goNext} onChange={(e) => setGoNext(e.target.checked)} />
+          <span>After sending, open the next waiting check-in ({next.name})</span>
+        </label>
+      ) : null}
       <div className="row">
         <button className="btn secondary" type="button" disabled={saving || pending || stepsBad} onClick={() => { void save() }}>Save draft</button>
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Sending…' : 'Send to client'}</button>

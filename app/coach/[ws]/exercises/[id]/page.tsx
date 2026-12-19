@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { cap } from '@/lib/app/exercises'
 import { ExerciseForm, ExerciseStatus } from '../ExerciseForm'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,11 +23,8 @@ export default async function ExerciseDetail({ params, searchParams }: { params:
   const builtIn = x.source === 'built_in'
   return (
     <>
-      <p className="small"><Link href={`/coach/${ws}/exercises`}>← Exercises</Link></p>
-      <div className="spread">
-        <h1 style={{ marginBottom: 4 }}>{x.name}</h1>
-        <span>{builtIn ? <span className="pill grey">Built-in</span> : <span className="pill">Yours</span>}{x.archived_at ? <> <span className="pill grey">Archived</span></> : null}{x.review_status === 'needs_review' ? <> <span className="pill warn">Needs review</span></> : null}</span>
-      </div>
+      <PageHeader back={{ href: `/coach/${ws}/exercises`, label: 'Exercises' }} title={x.name}
+        badge={<span className="row tight">{builtIn ? <span className="pill grey">Built-in</span> : <span className="pill">Yours</span>}{x.archived_at ? <span className="pill grey">Archived</span> : null}{x.review_status === 'needs_review' ? <span className="pill warn">Needs review</span> : null}</span>} />
       {saved ? <p className="card notice" role="status">Saved as your own exercise. The built-in one is unchanged for everyone else.</p> : null}
       <section className="card">
         <table><tbody>

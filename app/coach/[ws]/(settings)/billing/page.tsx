@@ -26,7 +26,7 @@ export default async function Billing({ params, searchParams }: {
 
   return (
     <>
-      <h1>Billing</h1>
+      <h2 className="sechead">Billing</h2>
       <p className="card notice">Test mode: no real payments are taken. Use Stripe's test card 4242 4242 4242 4242.</p>
       {checkout === 'returned' && !paid && (
         <p className="card notice" role="status">Thanks. We're confirming your payment with Stripe; this page updates when it's done. Refresh in a moment.</p>

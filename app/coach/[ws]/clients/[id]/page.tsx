@@ -14,6 +14,7 @@ import { AssignHabit, AssignmentButtons } from './HabitControls'
 import { ScheduleForm } from './ScheduleForm'
 import { DAYS } from '@/lib/app/calendar'
 import { EraseClient } from '@/components/PrivacyRequests'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,11 +61,9 @@ export default async function ClientDetail({ params }: { params: Promise<{ ws: s
 
   return (
     <>
-      <p className="small noprint"><Link href={`/coach/${ws}/clients`}>← Clients</Link></p>
-      <div className="spread">
-        <h1>{client.display_name}</h1>
-        <Link className="btn small secondary noprint" href={`/coach/${ws}/clients/${id}/report`}>Print report</Link>
-      </div>
+      <PageHeader back={{ href: `/coach/${ws}/clients`, label: 'Clients' }} title={client.display_name}
+        badge={client.archived_at ? <span className="sbadge muted">Archived</span> : null}
+        actions={<Link className="btn secondary noprint" href={`/coach/${ws}/clients/${id}/report`}>Print report</Link>} />
       {client.archived_at ? <p className="card notice">Archived on {new Date(client.archived_at).toLocaleDateString('en-GB')}. They can read their history but can't add to it.</p> : null}
 
       <ProgressTables metrics={progress.metrics} training={progress.training} units={workspace.units} today={today} showWeight={showWeight} />

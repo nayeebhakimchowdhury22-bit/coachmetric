@@ -3,6 +3,7 @@ import { currentUserId } from '@/lib/supabase/server'
 import { ProfileForm } from './ProfileForm'
 import { BrandingForm } from './BrandingForm'
 import { PreferencesForm } from './PreferencesForm'
+import { EmailReminders } from '@/components/EmailReminders'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,10 +12,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const { ws } = await params
   const { supabase, workspace } = await loadCoach(ws)
   const uid = await currentUserId()
-  const [me, row, user] = await Promise.all([
+  const [me, row, user, reminders] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     supabase.from('workspaces').select('invite_theme, invite_reply_to, brand_revision').eq('id', ws).single(),
     supabase.auth.getUser(),
+    supabase.rpc('my_email_reminders'),
   ])
   if (row.error) throw new Error('load_failed')
   const zones = Intl.supportedValuesOf('timeZone')
@@ -22,17 +24,28 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const coach = me.data?.display_name ?? 'Coach'
   return (
     <>
-      <h1>Settings</h1>
-      <p className="muted">Your name, how your business looks to clients, and workspace defaults.</p>
-
+      <div className="settingsgrid">
       <section className="card" aria-labelledby="s-profile">
-        <h2 id="s-profile">Profile</h2>
+        <h2 id="s-profile" className="sechead">Profile</h2>
+        <p className="small muted">Your name and business as clients see them, and the time zone for due dates.</p>
         <ProfileForm ws={ws} zones={zones} workspaceName={workspace.name}
           initial={{ displayName: coach, businessName: workspace.business_name ?? '', timeZone: workspace.time_zone }} />
       </section>
 
-      <section className="card" aria-labelledby="s-brand">
-        <h2 id="s-brand">Branding</h2>
+      <div className="stack">
+        <section className="card" aria-labelledby="s-prefs">
+          <h2 id="s-prefs" className="sechead">Preferences</h2>
+          <PreferencesForm ws={ws} units={workspace.units} />
+        </section>
+        <section className="card" aria-labelledby="s-email">
+          <h2 id="s-email" className="sechead">Emails to you</h2>
+          <EmailReminders plain initial={reminders.data !== false} label="Missed check-in alerts"
+            hint="One email on Wednesday if any client hasn't sent last week's check-in. It never names the client." />
+        </section>
+      </div>
+
+      <section className="card span2" aria-labelledby="s-brand">
+        <h2 id="s-brand" className="sechead">Branding</h2>
         <BrandingForm ws={ws} revision={row.data.brand_revision}
           business={workspace.business_name?.trim() || workspace.name}
           replyAddress={user.data.user?.email ?? null}
@@ -42,10 +55,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
           }} />
       </section>
 
-      <section className="card" aria-labelledby="s-prefs">
-        <h2 id="s-prefs">Preferences</h2>
-        <PreferencesForm ws={ws} units={workspace.units} />
-      </section>
+      </div>
     </>
   )
 }

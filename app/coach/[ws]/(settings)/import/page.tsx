@@ -16,7 +16,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
   if (on !== true) {
     return (
       <>
-        <h1>Import a client list</h1>
+        <h2 className="sechead">Import a client list</h2>
         <p className="card notice">Importing is switched off during the pilot. Invite clients one at a time from the Invite page.</p>
         <p><Link href={`/coach/${ws}/invite`}>← Invite</Link></p>
       </>
@@ -31,7 +31,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
       const rejected = j.input_rows - j.valid_rows
       return (
         <>
-          <h1>Check before importing</h1>
+          <h2 className="sechead">Check before importing</h2>
           <p>{j.input_rows} rows in the file: <strong>{j.valid_rows} will be added</strong>{rejected ? `, ${rejected} can't be` : ''}.
             People are added to your planned list on the Invite page. Nobody is emailed until you invite them.</p>
           <ConfirmImport ws={ws} job={j.id} count={j.valid_rows} />
@@ -53,7 +53,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
     .eq('workspace_id', ws).in('status', ['committed', 'reversed']).order('created_at', { ascending: false }).limit(10)
   return (
     <>
-      <h1>Import a client list</h1>
+      <h2 className="sechead">Import a client list</h2>
       <p>Bring your existing clients across from a spreadsheet. Only names and email addresses are imported, never measurements or notes.</p>
       <p><a className="btn small secondary" href={`/coach/${ws}/import/template`} download>Download a template</a></p>
       <UploadForm ws={ws} />

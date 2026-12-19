@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
 import { TIERS, ruleText, type Rule } from '@/lib/app/habits'
 import { HabitBuilder, ArchiveHabit, BLANK } from './HabitBuilder'
+import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,8 +23,7 @@ export default async function Habits({ params, searchParams }: { params: Promise
   const archived = (habits.data ?? []).filter((h) => h.archived_at)
   return (
     <>
-      <h1 style={{ marginBottom: 4 }}>Habits</h1>
-      <p className="muted" style={{ marginTop: 0 }}>Small daily behaviours your clients tick off on their Today page. Assign them from a client's page.</p>
+      <PageHeader title="Habits" sub="Small daily behaviours your clients tick off on their Today page. Assign them from a client's page." />
       <section className="card">
         <h2 style={{ marginTop: 0 }}>{editing ? `Edit ${editing.name}` : 'New habit'}</h2>
         <HabitBuilder key={editing?.id ?? 'new'} ws={ws} today={today} initial={editing ? { id: editing.id, name: editing.name, kind: editing.kind, unit: editing.unit ?? '',
