@@ -9,7 +9,7 @@ export function Photo({ k, sizes = '100vw', className, priority = false, alt = '
   const base = `/photos/${p.name}`
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className={className ? `photo ${className}` : 'photo'} src={`${base}-1600.webp`} srcSet={`${base}-800.webp 800w, ${base}-1600.webp 1600w`}
+    <img className={className ? `photo ${className}` : 'photo'} src={`${base}-1600.webp`} srcSet={`${base}-800.webp 800w, ${base}-1600.webp ${p.w}w`}
       sizes={sizes} width={p.w} height={p.h} alt={alt} aria-hidden={alt ? undefined : true}
       loading={priority ? 'eager' : 'lazy'} decoding="async" fetchPriority={priority ? 'high' : undefined}
       style={position ? { objectPosition: position } : undefined} />

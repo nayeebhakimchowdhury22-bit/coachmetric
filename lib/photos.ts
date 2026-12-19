@@ -1,14 +1,15 @@
 // Stock photography for the look of the app (landing, sign-in, headers, empty states).
 // Every file is an AI-generated image made for CoachMetric: no real people, no client data.
-// Each photo ships as WebP in two widths: /photos/<name>-800.webp and /photos/<name>-1600.webp.
+// Each photo ships as WebP in two widths: /photos/<name>-800.webp and /photos/<name>-1600.webp (the larger is the full
+// generated size, up to 1600 px wide).
 // Photos are decoration: they sit behind or beside text that already says everything.
 export const PHOTO = {
-  heroCoach: { name: 'hero-coach', w: 1536, h: 1024 },
-  authCoach: { name: 'auth-coach', w: 1024, h: 1536 },
-  authClient: { name: 'auth-client', w: 1024, h: 1536 },
-  authSetup: { name: 'auth-setup', w: 1024, h: 1536 },
-  todayCoach: { name: 'today-coach', w: 1536, h: 1024 },
-  clientToday: { name: 'client-today', w: 1536, h: 1024 },
+  heroCoach: { name: 'hero-coach', w: 1248, h: 832 },
+  authCoach: { name: 'auth-coach', w: 832, h: 1248 },
+  authClient: { name: 'auth-client', w: 832, h: 1248 },
+  authSetup: { name: 'auth-setup', w: 832, h: 1248 },
+  todayCoach: { name: 'today-coach', w: 1248, h: 832 },
+  clientToday: { name: 'client-today', w: 1248, h: 832 },
   checkins: { name: 'feat-checkins', w: 1024, h: 1024 },
   strength: { name: 'feat-strength', w: 1024, h: 1024 },
   habits: { name: 'feat-habits', w: 1024, h: 1024 },
@@ -16,7 +17,7 @@ export const PHOTO = {
   endurance: { name: 'aud-endurance', w: 1024, h: 1024 },
   mobility: { name: 'aud-mobility', w: 1024, h: 1024 },
   together: { name: 'empty-together', w: 1024, h: 1024 },
-  group: { name: 'cta-group', w: 1536, h: 1024 },
+  group: { name: 'cta-group', w: 1248, h: 832 },
 } as const
 
 export type PhotoKey = keyof typeof PHOTO

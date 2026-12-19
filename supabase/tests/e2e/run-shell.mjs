@@ -45,7 +45,7 @@ ok('a waiting check-in offers Review straight away', (await first.getByRole('lin
 ok('To review figure matches the queue', (await q.locator('.statcard', { hasText: 'To review' }).locator('.statval').innerText()) === '2')
 ok('every figure states its period', (await q.locator('.statcard .statsub').allInnerTexts()).every((t) => /days|Week of|places|Today|overdue|waiting/i.test(t)))
 ok('Start reviewing opens the longest-waiting check-in', (await q.getByRole('link', { name: 'Start reviewing' }).getAttribute('href')).endsWith(blakeCk))
-ok('no gradient banner or greeting', !(await q.locator('.hero').count()) && !(await q.getByText(/Good (morning|afternoon|evening)/).count()))
+ok('no gradient banner; one quiet welcome banner', !(await q.locator('.hero').count()) && (await q.locator('.welcome').count()) === 1)
 await q.locator('.segl').getByRole('link', { name: '4w' }).click(); await q.waitForURL('**?range=4')
 ok('chart range switches to 4 weeks', (await q.locator('.segl a[aria-current=page]').innerText()) === '4w' && (await q.getByText('Last 4 full weeks').count()) === 1)
 ok('recent activity lists the new check-ins', (await q.locator('.timeline').innerText()).includes('Blake Example sent their check-in'))
