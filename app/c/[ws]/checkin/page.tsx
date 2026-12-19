@@ -53,6 +53,8 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   return (
     <>
       <PageHeader title="Check-in" sub="Log a little every day, and answer your coach's questions once a week." />
+      <div className="cols2">
+      <div>
       {!client.archived_at && daily.rows.length ? (
         <div className="tasklist" style={{ marginBottom: 14 }}>
           <TaskRow href={`/c/${ws}#daily`} icon={now.state === 'all' ? 'checkCircle' : 'activity'} tone={now.state === 'all' ? 'em' : undefined}
@@ -66,8 +68,10 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
         : skippedLast ? state('calendar', "Your coach agreed you can skip last week's check-in. The next one opens on Monday.")
         : <CheckinForm ws={ws} week={lastWeek} weekLabel={label(lastWeek)} questions={form} />}
       {!client.archived_at ? <SkipForm ws={ws} weeks={skipWeeks} requests={skips.data ?? []} /> : null}
+      </div>
 
-      <h2>Past check-ins</h2>
+      <div>
+      <h2 className="sectitle">Past check-ins</h2>
       {!history.data?.length ? <div className="card"><EmptyState icon="clipboard" title="No check-ins yet">Your check-ins and your coach's feedback will appear here.</EmptyState></div> : null}
       {history.data?.map((h) => {
         const review = Array.isArray(h.checkin_reviews) ? h.checkin_reviews[0] : h.checkin_reviews
@@ -101,6 +105,8 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
           </div>
         )
       })}
+      </div>
+      </div>
     </>
   )
 }

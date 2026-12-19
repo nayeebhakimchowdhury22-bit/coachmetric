@@ -15,7 +15,7 @@ html.scrolled .topbar { box-shadow: 0 6px 18px -16px rgb(15 23 42 / .5); }
 
 /* ---------- hover and press feedback ---------- */
 .btn, .iconbtn, .navmenubtn, .totop { transition: transform .18s var(--ease, ease), box-shadow .18s, background .18s, color .18s, border-color .18s; }
-.btn:active, .iconbtn:active, .totop:active { transform: scale(.97); }
+.btn:active, .iconbtn:active, .totop:active, .app.wide .btn:active { transform: scale(.97); }
 .btn:not(.secondary):not(.light):not(.ghost):hover { box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--btn, var(--em)) 85%, transparent); }
 .btn.secondary:hover { border-color: color-mix(in srgb, var(--em) 45%, var(--line)); }
 .lnavlinks a, .navmenubtn { position: relative; }
@@ -30,8 +30,9 @@ html.scrolled .topbar { box-shadow: 0 6px 18px -16px rgb(15 23 42 / .5); }
 .attn li:hover { background: var(--hover); }
 
 /* ---------- magnetic buttons ---------- */
-[data-magnetic].magnet { transform: translate(var(--mgx, 0), var(--mgy, 0)); transition: transform .12s linear, box-shadow .18s; }
-[data-magnetic].magnet:active { transform: translate(var(--mgx, 0), var(--mgy, 0)) scale(.97); }
+/* doubled class: portal buttons reset transform with a stronger selector (.app.wide .btn) */
+html [data-magnetic].magnet.magnet { transform: translate(var(--mgx, 0), var(--mgy, 0)); transition: transform .12s linear, box-shadow .18s; }
+html [data-magnetic].magnet.magnet:active { transform: translate(var(--mgx, 0), var(--mgy, 0)) scale(.97); }
 
 /* ---------- tilt cards ---------- */
 [data-tilt] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s var(--ease, ease), box-shadow .3s; transform-style: preserve-3d; will-change: transform; }
@@ -94,7 +95,8 @@ html.far .totop { opacity: 1; visibility: visible; translate: 0 0; transition: o
 /* ---------- reduced motion: hold everything still ---------- */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  [data-tilt], [data-magnetic].magnet { transform: none !important; }
+  [data-tilt], /* doubled class: portal buttons reset transform with a stronger selector (.app.wide .btn) */
+html [data-magnetic].magnet.magnet { transform: none !important; }
   html.reveal-on [data-reveal]:not(.in) { opacity: 1; translate: none; }
   .navdrop { animation: none; }
   .proglist li:hover .progcover img, .lptile:hover .photo { transform: none; }

@@ -40,7 +40,7 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
       <section className="setgroup">
         <h2>Emails</h2>
         <EmailReminders initial={reminders.data !== false} label="Check-in reminders"
-          hint="One email on Monday if last week's check-in is still to do. It never includes your answers or measurements." />
+          hint="On Monday if last week's check-in is still to do, and in the evening if your coach has turned on daily reminders and you haven't logged anything. They never include your answers or measurements." />
       </section>
       <section className="setgroup">
         <h2>Your data</h2>
