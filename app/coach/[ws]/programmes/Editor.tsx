@@ -13,11 +13,11 @@ export type EditorExercise = Prescription & { exercise_id: string; alternatives:
 export type EditorInput = { programmeId: string | null; name: string; sessions: { name: string; exercises: EditorExercise[] }[] }
 type LibraryItem = { id: string; name: string; muscle_group: string; archived_at?: string | null }
 
-export function Editor({ ws, initial, library, liveVersion }: { ws: string; initial: EditorInput; library: LibraryItem[]; liveVersion: number | null }) {
+export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }: { ws: string; initial: EditorInput; library: LibraryItem[]; liveVersion: number | null; defaultUnit?: LoadUnit }) {
   const router = useRouter()
   const nextId = useRef(0)
   const uid = () => ++nextId.current
-  const blankEx = (): Ex => ({ uid: uid(), exercise_id: library.find((x) => !x.archived_at)?.id ?? '', sets: '3', rep_low: '8', rep_high: '12', load: '', load_unit: 'kg',
+  const blankEx = (): Ex => ({ uid: uid(), exercise_id: library.find((x) => !x.archived_at)?.id ?? '', sets: '3', rep_low: '8', rep_high: '12', load: '', load_unit: defaultUnit,
     effort_kind: '', effort: '', rest: '', tempo: '', alt1: '', alt2: '', note: '' })
   const fromInput = (e: EditorExercise): Ex => ({
     uid: uid(), exercise_id: e.exercise_id, sets: String(e.sets), rep_low: String(e.rep_low), rep_high: String(e.rep_high),

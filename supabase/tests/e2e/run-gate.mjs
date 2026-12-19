@@ -74,6 +74,8 @@ ok('sent exactly once, with one message, one action and one notification', sent.
 // 6. Dana sees the feedback and the dated action.
 await d.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
 ok('client sees feedback with a dated action', await d.getByRole('button', { name: 'Got it' }).isVisible() && await d.getByText(/^Due /).first().isVisible())
+const from = await d.locator('.feedfrom').first().innerText().catch(() => '')
+ok('feedback names the coach who wrote it (CM19)', /^From \S/.test(from) && !from.includes('Your coach'), from)
 await d.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 ok('client Today lists the action', await d.getByRole('heading', { name: 'Actions from your coach' }).isVisible())
 await shot(d, '17-gate-client-today')

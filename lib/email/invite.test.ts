@@ -9,7 +9,7 @@ test('the email names the coach, carries the link and nothing else personal', ()
   assert.equal(m.subject, 'Carter Coaching invited you to CoachMetric')
   assert.match(m.text, /join#abc123/)
   assert.match(m.html, /href="https:\/\/staging\.example\.com\/join#abc123"/)
-  assert.doesNotMatch(m.text + m.html, /\b(weight|kg|sleep|steps)\b/i)
+  assert.doesNotMatch(m.text + m.html.replace(/<[^>]+>/g, " "), /\b(weight|kg|sleep|steps)\b/i)
 })
 
 test('a business name cannot inject markup', () => {
@@ -39,4 +39,31 @@ test('sends once with an idempotency key and reports provider failures', async (
   const r2 = await sendInviteEmail({ apiKey: 're_test', from: 'x@send.example.com', to: 'a@example.com',
     business: 'B', link, idempotencyKey: 'inv-2', fetchImpl: bad })
   assert.deepEqual(r2, { sent: false, reason: 'failed' })
+})
+
+test('branding colours the header and button; plain keeps the CoachMetric green', () => {
+  const b = inviteEmail({ business: 'Carter Coaching', theme: 'brand', brand: '#1e3a8a' }, link)
+  assert.match(b.html, /background:#1e3a8a;color:#ffffff/)
+  assert.match(b.html, /font-weight:700;font-size:18px">Carter Coaching</)
+  const p = inviteEmail({ business: 'Carter Coaching', theme: 'plain', brand: '#1e3a8a' }, link)
+  assert.doesNotMatch(p.html, /#1e3a8a/)
+  assert.match(p.html, /background:#047857/)
+})
+
+test('a pale brand colour still gives a readable button', () => {
+  const m = inviteEmail({ business: 'Sun Club', brand: '#facc15' }, link)
+  assert.match(m.html, /background:#facc15;color:#0e1b16/)
+})
+
+test('reply-to is used only when the coach opts in', async () => {
+  const seen: RequestInit[] = []
+  const ok = (async (_u: unknown, init: RequestInit) => { seen.push(init); return new Response('{}', { status: 200 }) }) as typeof fetch
+  const base = { apiKey: 're_test', from: 'x@send.example.com', to: 'a@example.com', business: 'B', link, fetchImpl: ok }
+  await sendInviteEmail({ ...base, idempotencyKey: 'r1' })
+  await sendInviteEmail({ ...base, idempotencyKey: 'r2', replyTo: 'coach@example.com' })
+  const [a, b] = seen.map((s) => JSON.parse(String(s.body)))
+  assert.equal(a.reply_to, undefined)
+  assert.doesNotMatch(a.text, /reply to this email/)
+  assert.equal(b.reply_to, 'coach@example.com')
+  assert.match(b.text, /You can reply to this email to reach B\./)
 })

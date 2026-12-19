@@ -7,7 +7,7 @@ export type ProviderResult =
 
 export async function sendViaResend(opts: {
   apiKey?: string; from?: string; to: string; subject: string; text: string; html: string
-  idempotencyKey: string; label: string; fetchImpl?: typeof fetch
+  replyTo?: string; idempotencyKey: string; label: string; fetchImpl?: typeof fetch
 }): Promise<ProviderResult> {
   if (!opts.apiKey || !opts.from) return { sent: false, reason: 'not_configured', status: 0 }
   try {
@@ -19,7 +19,8 @@ export async function sendViaResend(opts: {
         // Resend keeps this key for 24 hours, so a retry of the same email is not sent twice.
         'Idempotency-Key': opts.idempotencyKey,
       },
-      body: JSON.stringify({ from: opts.from, to: [opts.to], subject: opts.subject, text: opts.text, html: opts.html }),
+      body: JSON.stringify({ from: opts.from, to: [opts.to], subject: opts.subject, text: opts.text, html: opts.html,
+        ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) }),
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) {

@@ -8,8 +8,10 @@ import type { NavSection, Tab } from './tabs'
 
 // Shared frame. Desktop: a sidebar with sections. Phone: a compact top bar and a bottom tab bar.
 // It is one <nav>, restyled by width, so links never appear twice. Purely navigation; no data.
-export function Shell({ title, role, person, sections, footer, search, children }: {
+export function Shell({ title, role, person, sections, footer, search, brand, children }: {
   search?: { action: string; label: string }
+  // Workspace brand colours as CSS custom properties (CM19); absent means the default look.
+  brand?: Record<string, string>
   title: string
   role: string
   person: string
@@ -21,7 +23,7 @@ export function Shell({ title, role, person, sections, footer, search, children 
   const current = (t: Tab) => (t.exact ? path === t.href : path === t.href || path.startsWith(t.href + '/'))
   const initials = person.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•'
   return (
-    <div className="app">
+    <div className="app" style={brand as React.CSSProperties | undefined}>
       <a className="skip" href="#main">Skip to content</a>
       <aside className="side">
         <Link className="brand" href="/home"><Logo /> <span>CoachMetric</span></Link>

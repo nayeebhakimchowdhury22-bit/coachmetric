@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { userClient } from '@/lib/supabase/server'
 import { env } from '@/lib/env'
 import { sendInviteEmail } from '@/lib/email/invite'
+import { businessIdentity } from '@/lib/app/brand'
 import { emailSchema, nameSchema, tokenSchema, friendlyError, NOTICE_VERSION } from '@/lib/validation'
 import { z } from 'zod'
 
@@ -21,14 +22,22 @@ export async function createInvitation(workspaceId: string, rawEmail: string):
   // Token sits in the fragment, which browsers never send to servers or put in referrers.
   const link = `${env().APP_ORIGIN}/join#${data[0].token}`
   // Read through the coach's own session, so RLS decides what name may be used.
-  const { data: wsRow } = await supabase.from('workspaces').select('name').eq('id', ws.data).maybeSingle()
+  const { data: wsRow } = await supabase.from('workspaces').select('name, business_name, brand_color, invite_theme, invite_reply_to').eq('id', ws.data).maybeSingle()
   const e = env()
   // Emergency stop (P11): when email is switched off, the coach copies the link instead.
   const { data: emailOn } = await supabase.rpc('email_sending_on')
   if (emailOn !== true) return { ok: true, link, emailed: false }
+  // Reply-to only when the coach opted in, and only their own sign-in address, which the sign-in code verified.
+  let replyTo: string | null = null
+  if (wsRow?.invite_reply_to) {
+    const { data: u } = await supabase.auth.getUser()
+    const addr = emailSchema.safeParse(u.user?.email ?? '')
+    if (addr.success && u.user?.email_confirmed_at) replyTo = addr.data
+  }
   const mail = await sendInviteEmail({
     apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM, to: email.data,
-    business: wsRow?.name ?? 'Your coach', link, idempotencyKey: data[0].invitation_id,
+    business: wsRow ? businessIdentity(wsRow) : 'Your coach', link, idempotencyKey: data[0].invitation_id,
+    theme: wsRow?.invite_theme === 'plain' ? 'plain' : 'brand', brand: wsRow?.brand_color, replyTo,
   })
   return { ok: true, link, emailed: mail.sent }
 }

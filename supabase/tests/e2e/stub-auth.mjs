@@ -39,14 +39,14 @@ http.createServer(async (req, res) => {
     const found = await db.query('select id from auth.users where email = $1', [email])
     const id = found.rows[0]?.id ?? (await db.query('insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), $1, now()) returning id', [email])).rows[0].id
     const exp = Math.floor(Date.now() / 1000) + 3600
-    const user = { id, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }
+    const user = { id, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }
     const access_token = sign({ sub: id, email, role: 'authenticated', aud: 'authenticated', aal: 'aal1', exp, iat: exp - 3600, session_id: crypto.randomUUID() })
     return json(res, 200, { access_token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'e2e-not-used', user })
   }
   if (url.pathname === '/auth/v1/user') {
     const c = verify((req.headers.authorization || '').replace(/^Bearer /, ''))
     res.writeHead(c ? 200 : 401, { 'content-type': 'application/json' })
-    return res.end(JSON.stringify(c ? { id: c.sub, aud: 'authenticated', role: 'authenticated', email: c.email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } : { message: 'invalid' }))
+    return res.end(JSON.stringify(c ? { id: c.sub, aud: 'authenticated', role: 'authenticated', email: c.email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } : { message: 'invalid' }))
   }
   if (url.pathname.startsWith('/rest/v1/')) {
     const body = await new Promise((r) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => r(Buffer.concat(b))) })

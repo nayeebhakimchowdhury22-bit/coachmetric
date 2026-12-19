@@ -41,5 +41,5 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       ...(badges.imports ? [{ href: `/coach/${ws}/import`, label: 'Import a list', icon: 'upload' as const }] : []),
     ],
   },
-  { title: 'Manage', tabs: [{ href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card' }, { href: `/coach/${ws}/help`, label: 'Help', icon: 'help' }] },
+  { title: 'Manage', tabs: [{ href: `/coach/${ws}/settings`, label: 'Settings', icon: 'settings' }, { href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card' }, { href: `/coach/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]
