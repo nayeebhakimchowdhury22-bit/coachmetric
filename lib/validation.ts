@@ -23,6 +23,8 @@ export function tokenFromHash(hash: string): string | null {
 
 // Database errors are mapped to plain messages. Unknown errors never leak details.
 const known: Record<string, string> = {
+  alternatives_invalid: 'Alternatives must be up to two other exercises from your library that are not archived.',
+  exercise_not_in_session: "That exercise isn't in this session. Reload the page to get your coach's latest plan.",
   invitation_invalid: 'This invitation link is not valid any more. Ask your coach to send a new one.',
   already_member: "You're already a member of this coaching business.",
   adult_required: 'CoachMetric is for adults only.',

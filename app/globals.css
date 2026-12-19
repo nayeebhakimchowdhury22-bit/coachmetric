@@ -649,3 +649,35 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .star { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 22px; color: var(--t-amber, #b35c00); cursor: pointer; border-radius: 10px; }
 .star:focus-visible { outline: 2px solid var(--em); }
 @media (max-width: 560px) { .exlist li { grid-template-columns: 28px minmax(0, 1fr) 44px; } .exbadges { grid-column: 2; justify-content: flex-start; } .star { grid-row: 1; grid-column: 3; } }
+
+/* CM11 plan builder and workout screen */
+.row.tight { gap: 8px; }
+.orderbtns { display: inline-flex; gap: 6px; align-items: center; }
+.planex { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.rxgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; margin-top: 8px; }
+.rxgrid > div { grid-column: span 3; min-width: 0; }
+.rxgrid > .f-sets, .rxgrid > .f-from, .rxgrid > .f-to { grid-column: span 2; }
+.rxgrid label { margin: 0 0 4px; }
+.withunit { display: flex; gap: 6px; }
+.withunit > input { flex: 1 1 4.5rem; min-width: 0; }
+.withunit > select { flex: 0 1 auto; width: auto; min-width: 0; }
+.f-effort .withunit > select { flex: 1 1 auto; }
+.f-effort .withunit > input { flex: 0 0 4.75rem; }
+.rxmore { margin-top: 10px; }
+.rxmore > summary { cursor: pointer; font-size: 14px; color: var(--mut); padding: 4px 0; }
+@media (max-width: 599px) { .rxgrid > .f-effort { grid-column: span 6; } }
+.nowrap { white-space: nowrap; }
+.proglist li > div { min-width: 0; }
+.dupbtn { display: inline-flex; gap: 6px; align-items: center; }
+.logex { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.logger .rx { margin: 2px 0 0; }
+.coachnote { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--em); background: color-mix(in srgb, var(--em) 7%, transparent); border-radius: 6px; }
+.lasttime { margin: 6px 0 0; }
+.swap { margin-top: 8px; max-width: 380px; }
+.swap label { margin: 0 0 4px; }
+.resume { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--em) 8%, var(--card)); font-size: 14px; }
+.nextsession { border-left: 4px solid var(--em); }
+.nextsession .eyebrow { display: block; color: var(--mut); margin-bottom: 2px; }
+.proglist a { color: var(--ink); text-decoration: none; }
+.proglist a:hover { text-decoration: underline; }

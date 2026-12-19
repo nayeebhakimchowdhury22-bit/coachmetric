@@ -48,3 +48,10 @@ test('last time shows the previous comparable sets', () => {
 test('minutes are unknown without a start time', () => {
   assert.equal(minutesBetween(null, '2026-12-15T18:48:00Z'), null)
 })
+
+test('the planned column includes effort, rest and tempo and keeps the coach unit', async () => {
+  const { prescribed } = await import('./training.ts')
+  const base = { exercise_id: 'b', name: 'Bench press', equipment: 'barbell', sets: 3, rep_low: 6, rep_high: 8, kg: 60 }
+  assert.equal(prescribed(base), '3 × 6–8 at 60 kg')
+  assert.equal(prescribed({ ...base, kg: 61.23, load_unit: 'lb', effort_kind: 'rpe', effort: 8, rest_seconds: 90, tempo: '3-1-X-0' }), '3 × 6–8 at 135 lb · RPE 8 · rest 90 s · tempo 3-1-X-0')
+})
