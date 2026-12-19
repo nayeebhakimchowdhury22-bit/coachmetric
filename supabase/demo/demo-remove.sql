@@ -47,6 +47,15 @@ begin
   delete from public.client_profiles where id = any(ids);
   delete from public.email_outbox where user_id = any(uids);
   delete from public.email_preferences where user_id = any(uids);
+  -- The demo noticeboard (demo-board.sql), if it was loaded: same titles, made with the demo clients.
+  if to_regclass('public.board_items') is not null then
+    execute $q$delete from public.board_items where workspace_id = $1 and created_at = $2 and title = any($3)$q$
+      using ws, t0, array['Start here: how your coaching works', 'How to log a workout (2 minute video)', 'Saturday park session',
+        'Live Q&A: eating well over the holidays', 'Winter 5k', 'Which evening suits a group strength class?',
+        'Christmas and New Year check-in times', 'Strength block: test week is next week', 'January step challenge',
+        'Studio closed for maintenance on Monday'];
+  end if;
+
   delete from public.email_suppressions where user_id = any(uids);
   delete from public.profiles where user_id = any(uids);
   delete from public.memberships where id = any(mids);

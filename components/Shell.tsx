@@ -219,7 +219,7 @@ export function Shell({ title, role, person, sections, footer, brand, alerts, wi
             </Link>
           ) : null}
           <details className="menu">
-            <summary aria-label="Account"><span className="avatar sm" aria-hidden="true">{initials}</span></summary>
+            <summary><span className="sr">Account</span><span className="avatar sm" aria-hidden="true">{initials}</span></summary>
             <div className="menupop">
               <strong>{person}</strong>
               <span className="muted small">{role}</span>

@@ -15,6 +15,7 @@ export const clientTabs = (ws: string, alerts = 0): NavSection[] => [
       { href: `/c/${ws}/train`, label: 'Train', icon: 'dumbbell', mobile: true },
       { href: `/c/${ws}/checkin`, label: 'Check-in', icon: 'check', mobile: true },
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
+      { href: `/c/${ws}/board`, label: 'Board', icon: 'megaphone' },
     ],
   },
   { title: 'Account', tabs: [{ href: `/c/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: alerts || undefined }, { href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
@@ -41,6 +42,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity', key: 'e' },
       { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame', key: 'h' },
       { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check', key: 'f' },
+      { href: `/coach/${ws}/board`, label: 'Noticeboard', short: 'Board', icon: 'megaphone', key: 'b' },
     ],
   },
   {

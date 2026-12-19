@@ -21,6 +21,16 @@ const sent = await one('select k.id from public.weekly_checkins k join public.ch
 const client = await one(`select cp.id from public.client_profiles cp where cp.workspace_id = $1 and cp.archived_at is null
   and exists (select 1 from public.client_phases p where p.client_id = cp.id) and exists (select 1 from public.programme_assignments a where a.client_id = cp.id) limit 1`, [ws])
 const prog = await one('select id from public.programmes where workspace_id = $1 limit 1', [ws])
+// Noticeboard items to scan: a live event with an answer, and a live poll with a vote.
+const owner = await one("select id from public.memberships where workspace_id = $1 and role = 'owner'", [ws])
+const bev = await one(`insert into public.board_items (workspace_id, kind, title, body, starts_at, time_zone, place, status, published_at, created_by)
+  values ($1, 'event', 'QA park session', 'Bring water.', now() + interval '9 days', 'Europe/London', 'Main gate', 'published', now(), $2) returning id`, [ws, owner.id])
+const bpoll = await one(`insert into public.board_items (workspace_id, kind, title, status, published_at, created_by)
+  values ($1, 'poll', 'QA which evening?', 'published', now(), $2) returning id`, [ws, owner.id])
+await db.query("insert into public.board_poll_options (item_id, position, label) values ($1, 1, 'Tuesday'), ($1, 2, 'Thursday')", [bpoll.id])
+await db.query(`insert into public.board_rsvps (item_id, workspace_id, client_id, response) values ($1, $2, $3, 'going')`, [bev.id, ws, client.id])
+await db.query(`insert into public.board_votes (item_id, workspace_id, client_id, option_id)
+  select $1, $2, $3, id from public.board_poll_options where item_id = $1 and position = 2`, [bpoll.id, ws, client.id])
 const pages = [
   '', '?preview=' + client.id, '/checkins', '/checkins?view=all', '/checkins?view=missing', '/checkins?view=skips', `/checkins?preview=${client.id}`,
   `/review/${waiting.id}`, `/review/${sent.id}`,
@@ -28,6 +38,7 @@ const pages = [
   ...['overview', 'progress', 'checkins', 'training', 'habits', 'goals', 'account'].map((t) => `/clients/${client.id}?tab=${t}`),
   '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/exercises', '/habits', '/forms', '/forms?form=intake',
   '/calendar', '/calendar?view=month', '/alerts', '/settings', '/billing', '/requests', '/invite', '/help',
+  '/board', '/board?view=drafts', '/board/new?kind=event', '/board/new?kind=poll', `/board/${bev.id}`, `/board/${bpoll.id}`, '/board/preview', `/board/preview/${bpoll.id}`,
 ]
 
 const browser = await chromium.launch()
