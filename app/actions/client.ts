@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { friendlyError, NOTICE_VERSION } from '@/lib/validation'
-import { toKg, type Units } from '@/lib/domain/units'
+import { type Units } from '@/lib/domain/units'
 
 // Every action acts as the signed-in person. The database works out which client record is
 // theirs; nothing here passes a client id, role or email from the browser.
@@ -21,14 +21,20 @@ export async function saveMetric(ws: string, metric: string, date: string, input
     .safeParse({ ws, metric, date, input, v: expectedVersion })
   if (!p.success) return { ok: false, error: 'Enter a number.' }
   const supabase = await userClient()
-  let value = p.data.input
-  if (value !== null && p.data.metric === 'weight') {
+  let call
+  if (p.data.metric === 'weight') {
+    // Weight keeps what the person typed and its unit. The database converts pounds to kilograms.
     const { data: w } = await supabase.from('workspaces').select('units').eq('id', p.data.ws).maybeSingle()
-    value = toKg(value, ((w?.units as Units) ?? 'metric'))
+    const unit = ((w?.units as Units) ?? 'metric') === 'imperial' ? 'lb' : 'kg'
+    call = supabase.rpc('save_weight', {
+      ws: p.data.ws, on_date: p.data.date, raw_value: p.data.input, raw_unit: p.data.input === null ? null : unit, expected_version: p.data.v,
+    })
+  } else {
+    call = supabase.rpc('save_metric', {
+      ws: p.data.ws, metric: p.data.metric, on_date: p.data.date, value: p.data.input, expected_version: p.data.v,
+    })
   }
-  const { data, error } = await supabase.rpc('save_metric', {
-    ws: p.data.ws, metric: p.data.metric, on_date: p.data.date, value, expected_version: p.data.v,
-  })
+  const { data, error } = await call
   if (error) {
     const res: SaveResult = { ok: false, error: friendlyError(error.message) }
     if (error.message.includes('conflict')) {

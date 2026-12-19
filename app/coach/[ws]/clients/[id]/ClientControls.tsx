@@ -1,6 +1,6 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { assignProgramme, setArchived, setTarget } from '@/app/actions/coaching'
+import { assignProgramme, setArchived, setTarget, startPhase, endPhase } from '@/app/actions/coaching'
 
 export function TargetForm({ ws, clientId, metric, label, current, today }: { ws: string; clientId: string; metric: string; label: string; current: number | null; today: string }) {
   const [value, setValue] = useState(current === null ? '' : String(current))
@@ -66,5 +66,61 @@ export function ArchiveButton({ ws, clientId, archived }: { ws: string; clientId
         ) : <button className="btn small secondary" type="button" onClick={() => setConfirming(true)}>Archive client</button>}
       <p role="alert">{msg}</p>
     </div>
+  )
+}
+
+// CM09: one open phase at a time. The goal sets which direction the weekly rate is compared in.
+export function PhaseForm({ ws, clientId, today, units, hasOpen }: { ws: string; clientId: string; today: string; units: 'metric' | 'imperial'; hasOpen: boolean }) {
+  const [name, setName] = useState('')
+  const [goal, setGoal] = useState<'lose' | 'gain' | 'maintain'>('lose')
+  const [starts, setStarts] = useState(today)
+  const [rate, setRate] = useState('')
+  const [base, setBase] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+  const unit = units === 'imperial' ? 'lb' : 'kg'
+  return (
+    <form onSubmit={(e) => {
+      e.preventDefault(); setMsg(null)
+      const r = rate.trim() === '' || goal === 'maintain' ? null : Number(rate)
+      const b = base.trim() === '' ? null : Math.round((units === 'imperial' ? Number(base) * 0.45359237 : Number(base)) * 10) / 10
+      start(async () => {
+        try {
+          const res = await startPhase(ws, clientId, { name, goal, starts, rate: r, baselineKg: b })
+          setMsg(res.ok ? (hasOpen ? 'Saved. The previous phase now ends the day before.' : 'Saved.') : res.error)
+          if (res.ok) { setName(''); setRate(''); setBase('') }
+        } catch { setMsg("We couldn't save that. Try again.") }
+      })
+    }}>
+      <div className="grid2">
+        <div><label htmlFor="ph-name">Phase name</label><input id="ph-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="For example, Spring cut" required /></div>
+        <div>
+          <label htmlFor="ph-goal">Goal</label>
+          <select id="ph-goal" value={goal} onChange={(e) => setGoal(e.target.value as typeof goal)}>
+            <option value="lose">Lose weight</option><option value="gain">Gain weight</option><option value="maintain">Maintain</option>
+          </select>
+        </div>
+        <div><label htmlFor="ph-start">Starts</label><input id="ph-start" type="date" value={starts} onChange={(e) => setStarts(e.target.value)} required /></div>
+        <div>
+          <label htmlFor="ph-rate">Planned rate (% of body weight a week)</label>
+          <input id="ph-rate" type="number" inputMode="decimal" step="0.05" min="0.05" max="2" value={goal === 'maintain' ? '' : rate} disabled={goal === 'maintain'}
+            onChange={(e) => setRate(e.target.value)} placeholder={goal === 'maintain' ? 'Not used' : 'For example, 0.5'} />
+        </div>
+        <div><label htmlFor="ph-base">Starting weight ({unit}, optional)</label><input id="ph-base" type="number" inputMode="decimal" step="0.1" value={base} onChange={(e) => setBase(e.target.value)} /></div>
+      </div>
+      <p><button className="btn small" disabled={pending} type="submit">Start phase</button> <span role="status" className="small">{msg}</span></p>
+    </form>
+  )
+}
+
+export function EndPhaseButton({ ws, clientId, today }: { ws: string; clientId: string; today: string }) {
+  const [msg, setMsg] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+  return (
+    <p className="small">
+      <button type="button" className="btn small secondary" disabled={pending} onClick={() => start(async () => {
+        try { const r = await endPhase(ws, clientId, today); setMsg(r.ok ? 'Phase ended today.' : r.error) } catch { setMsg("We couldn't save that. Try again.") }
+      })}>End this phase today</button> <span role="status">{msg}</span>
+    </p>
   )
 }
