@@ -85,7 +85,7 @@ await shot(q, '05b-coach-review-draft')
 const sendBtn = q.getByRole('button', { name: 'Send to client' })
 await sendBtn.dblclick()
 await q.waitForURL(`**/coach/${ws}/checkins`)
-ok('feedback sent, queue empty', await q.getByText("You're all caught up").isVisible())
+ok('feedback sent, queue empty', await q.getByText("You're all caught up").waitFor({ timeout: 8000 }).then(() => true, () => false))
 const sent = (await db.query('select (select count(*) from public.checkin_reviews)::int r, (select count(*) from public.checkin_review_items)::int i, (select count(*) from public.client_actions)::int a, (select count(*) from public.review_drafts)::int d')).rows[0]
 ok('double click sent once, with one action, draft cleared', sent.r === 1 && sent.i === 2 && sent.a === 1 && sent.d === 0, JSON.stringify(sent))
 // programme

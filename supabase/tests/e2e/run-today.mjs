@@ -16,9 +16,11 @@ const q = await ctx.newPage(); q.on('pageerror', (e) => errors.push(e.message))
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 ok('Today shows missing starting answers', await q.getByText('Starting answers missing').isVisible())
 
-// Search from the sidebar.
-await q.getByRole('searchbox', { name: 'Find a client' }).first().fill('blake')
-await q.keyboard.press('Enter'); await q.waitForURL('**/clients?q=blake')
+// Search from the top bar: the last option lists every matching client.
+await q.getByRole('button', { name: 'Search clients, pages and actions' }).click()
+await q.locator('dialog[open] input[role=combobox]').fill('blake')
+await q.getByRole('option', { name: 'Blake Example' }).waitFor()
+await q.keyboard.press('End'); await q.keyboard.press('Enter'); await q.waitForURL('**/clients?q=blake')
 ok('search finds Blake only', await q.getByText('Blake Example').isVisible() && !(await q.getByText('Avery Example').count()))
 await q.goto(`${B}/coach/${ws}/clients?q=${encodeURIComponent('%')}`, { waitUntil: 'networkidle' })
 ok('a % in the search matches literally', await q.getByText('No clients match').isVisible())

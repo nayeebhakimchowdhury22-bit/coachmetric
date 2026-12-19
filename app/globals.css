@@ -1,28 +1,45 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f4f7f5, #09110e);
-  --card: light-dark(#fff, #111c18);
-  --ink: light-dark(#0e1b16, #e6f0eb);
-  --mut: light-dark(#56675f, #9db0a7);
-  --line: light-dark(#dfe8e3, #22332c);
-  --em: light-dark(#047857, #34d399);
-  --onem: light-dark(#fff, #04241a);
-  --shadow: light-dark(0 1px 2px rgb(15 40 30 / .05), 0 1px 2px rgb(0 0 0 / .4));
-  --shadow-lg: light-dark(0 12px 32px -12px rgb(15 60 45 / .22), 0 12px 32px -12px rgb(0 0 0 / .7));
+  /* CoachMetric design tokens. Brand: charcoal #111827, deep surface #0B1017, emerald #059669 / #10B981,
+     background #F8FAFC, surface #FFFFFF, secondary text #64748B, borders #E2E8F0. */
+  --bg: light-dark(#f8fafc, #0b1017);
+  --card: light-dark(#ffffff, #111827);
+  --raise: light-dark(#f1f5f9, #18212f);
+  --ink: light-dark(#111827, #f1f5f9);
+  --mut: light-dark(#64748b, #94a3b8);
+  --line: light-dark(#e2e8f0, #1f2937);
+  --line2: light-dark(#cbd5e1, #334155);
+  /* brand emerald for marks and charts; action emerald passes 4.5:1 for text and button labels */
+  --brand: light-dark(#059669, #10b981);
+  --em: light-dark(#047857, #10b981);
+  --em-hi: light-dark(#10b981, #34d399);
+  --onem: light-dark(#ffffff, #0b1017);
+  --sel: color-mix(in srgb, var(--brand) 10%, transparent);
+  --hover: light-dark(rgb(15 23 42 / .045), rgb(241 245 249 / .06));
+  --shadow: none;
+  --shadow-lg: light-dark(0 10px 30px -12px rgb(15 23 42 / .25), 0 10px 30px -12px rgb(0 0 0 / .8));
+  --shadow-pop: light-dark(0 12px 32px -8px rgb(15 23 42 / .22), 0 16px 40px -8px rgb(0 0 0 / .75)), 0 0 0 1px var(--line);
+  /* radii, motion */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px;
+  --d1: 120ms; --d2: 180ms; --d3: 240ms; --ease: cubic-bezier(.2, .8, .2, 1);
   /* chart series: the validated reference palette, slots 1 and 2 */
   --s1: light-dark(#257de0, #338ced);
   --s2: light-dark(#f47230, #e76624);
-  --grid: light-dark(#e7ece9, #22302a);
-  --axis: light-dark(#c2cbc6, #47554f);
-  /* accent tones for icon chips */
+  --grid: light-dark(#eef2f6, #1c2533);
+  --axis: light-dark(#cbd5e1, #3b4757);
+  /* status tones (always with a word or icon, never colour alone) */
   --t-teal: light-dark(#0f766e, #2dd4bf);
   --t-blue: light-dark(#1d4ed8, #60a5fa);
   --t-violet: light-dark(#6d28d9, #a78bfa);
   --t-amber: light-dark(#b45309, #fbbf24);
   --t-rose: light-dark(#be123c, #fb7185);
-  --up: light-dark(#047857, #4ade80);
+  --up: light-dark(#047857, #34d399);
   --down: light-dark(#b42318, #f87171);
 }
+/* A theme chosen in the account menu beats the device setting. The build turns light-dark() into these two
+   switches for older browsers, so the chosen theme sets them as well as color-scheme. */
+:root[data-theme=dark] { color-scheme: dark; --lightningcss-light: ; --lightningcss-dark: initial; }
+:root[data-theme=light] { color-scheme: light; --lightningcss-light: initial; --lightningcss-dark: ; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-sans, Inter), system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
@@ -91,128 +108,7 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
   p, th { color: #333; }
 }
 
-/* ---------- app shell: sidebar on desktop, bottom bar on phones ---------- */
-body:has(.app) { background:
-  radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--em) 9%, transparent), transparent 60%),
-  radial-gradient(900px 400px at -10% 110%, color-mix(in srgb, var(--s1) 6%, transparent), transparent 60%),
-  var(--bg); background-attachment: fixed; }
-.skip { position: absolute; left: -9999px; top: 8px; z-index: 50; background: var(--card); padding: 8px 12px; border-radius: 8px; }
-.skip:focus { left: 8px; }
-.icon { flex: none; display: block; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 750; font-size: 19px; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
-.avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 700; font-size: 14px;
-  color: #fff; background: linear-gradient(135deg, #10b981, #0e7490); }
-.avatar.sm { width: 32px; height: 32px; font-size: 13px; }
-.content.content { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
-.app:has(.dash) .content { max-width: 1240px; }
-
-/* phone first */
-.mtop { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
-  background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-.mtop .brand { font-size: 17px; }
-.mtop .ws { margin-left: auto; color: var(--mut); font-size: 13px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
-.menu { position: relative; }
-.menu summary { list-style: none; min-height: 44px; min-width: 44px; display: grid; place-items: center; cursor: pointer; }
-.menu summary::-webkit-details-marker { display: none; }
-.menupop { position: absolute; right: 0; top: 48px; width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  padding: 12px 14px; box-shadow: var(--shadow-lg); display: grid; gap: 2px; }
-.side > :not(.nav) { display: none; }
-.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line); }
-.navsec, .navitems { display: contents; }
-.navtitle, .nav a:not(.m) { display: none; }
-.nav a { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; min-height: 52px;
-  color: var(--mut); text-decoration: none; font-size: 11.5px; font-weight: 600; border-radius: 14px; transition: color .15s, background .15s; }
-.nav a .long { display: none; }
-.nav a[aria-current=page] { color: var(--em); }
-.nav a[aria-current=page] .icon { background: color-mix(in srgb, var(--em) 14%, transparent); border-radius: 999px; padding: 3px 14px; box-sizing: content-box; margin: -3px 0; }
-.nav a:focus-visible { outline: 2px solid color-mix(in srgb, var(--em) 55%, transparent); outline-offset: -2px; }
-.badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--em); color: var(--onem); font-size: 11.5px; font-weight: 700;
-  display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
-.nav a .badge { position: absolute; top: 2px; left: calc(50% + 6px); height: 18px; min-width: 18px; font-size: 11px; padding: 0 5px; }
-
-/* tablet and desktop: sidebar with foldable sections; the account area stays pinned at the bottom */
-@media (min-width: 768px) {
-  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh;
-    background: linear-gradient(90deg, var(--card) 0 231px, var(--line) 231px 232px, transparent 232px); }
-  .mtop { display: none; }
-  .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 0;
-    background: var(--card); border-right: 1px solid var(--line); }
-  .side > :not(.nav) { display: flex; }
-  .sidetop { flex-direction: column; gap: 14px; padding: 18px 14px 10px; }
-  .sidetop .brand { font-size: 18px; padding: 0 4px; }
-  .nav { position: static; display: block; flex: 1; overflow-y: auto; padding: 4px 10px 12px; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
-    scrollbar-width: thin; }
-  .navsec { display: block; margin-top: 6px; }
-  .navitems { display: grid; gap: 1px; }
-  .navtitle { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 8px 8px 6px; border: 0; background: none; cursor: pointer;
-    font: 700 11px/1 var(--font-sans, Inter), system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); border-radius: 8px; }
-  .navtitle:hover { color: var(--ink); }
-  .navtitle .icon { margin-left: auto; transition: transform .15s; }
-  .navtitle .badge { height: 18px; min-width: 18px; font-size: 10.5px; letter-spacing: 0; }
-  .navsec.shut .navtitle .icon { transform: rotate(-90deg); }
-  .navsec.shut .navitems a:not([aria-current=page]) { display: none; }
-  .navtitle:focus-visible { outline: 2px solid color-mix(in srgb, var(--em) 55%, transparent); outline-offset: -2px; }
-  .nav a, .nav a:not(.m) { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 7px 10px; min-height: 36px; font-size: 14px; font-weight: 520;
-    color: color-mix(in srgb, var(--ink) 86%, var(--mut)); border-radius: 9px; }
-  .nav a .long { display: inline; }
-  .nav a .short { display: none; }
-  .nav a .icon { color: var(--mut); }
-  .nav a:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
-  .nav a[aria-current=page] { background: color-mix(in srgb, var(--em) 11%, transparent); color: var(--em); font-weight: 620; }
-  .nav a[aria-current=page] .icon { color: var(--em); background: none; padding: 0; margin: 0; }
-  .nav a .badge { position: static; margin-left: auto; height: 20px; }
-  .me { flex: none; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--card); }
-  .me .avatar { width: 34px; height: 34px; font-size: 13px; }
-  .metext { display: grid; line-height: 1.25; font-size: 13.5px; flex: 1; }
-  .metext strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .metext span { color: var(--mut); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .me .link { min-height: 32px; padding: 4px 6px; font-size: 12.5px; color: var(--mut); text-decoration: none; border-radius: 8px; }
-  .me .link:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-  .content.content { padding: 28px 28px 48px; }
-}
-@media (min-width: 1200px) { .app { grid-template-columns: 252px minmax(0, 1fr); background: linear-gradient(90deg, var(--card) 0 251px, var(--line) 251px 252px, transparent 252px); } }
-
-/* ---------- coach portal: full-width workspace and shared page parts ---------- */
-.app.wide .content.content { max-width: 1680px; }
-@media (min-width: 768px) { .app.wide .content.content { margin: 0 auto; width: 100%; } }
-@media (min-width: 1280px) { .app.wide .content.content { padding: 32px 40px 56px; } }
-.app.wide .card { border-radius: 16px; }
-@media (min-width: 768px) { .app.wide .card { padding: 20px; } }
-.app.wide h2 { font-size: 18px; }
-@media (min-width: 768px) {
-  .app.wide .btn { min-height: 42px; padding: 9px 16px; border-radius: 11px; font-size: 15px; }
-  .app.wide .btn.small { min-height: 34px; padding: 6px 12px; border-radius: 9px; font-size: 14px; }
-  .app.wide input, .app.wide select { min-height: 44px; border-radius: 10px; }
-}
-.app.wide .btn.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); }
-.app.wide .btn.secondary:hover { border-color: color-mix(in srgb, var(--em) 45%, var(--line)); color: var(--em); }
-.app.wide .btn:not(.secondary):not(.light):not(.ghost):not(.quiet) { box-shadow: 0 1px 2px rgb(0 0 0 / .08), inset 0 1px 0 rgb(255 255 255 / .12); }
-.btn.quiet { background: transparent; color: var(--em); border: 0; box-shadow: none; }
-.btn.quiet:hover { background: color-mix(in srgb, var(--em) 9%, transparent); transform: none; }
-.app.wide :focus-visible { outline-width: 2px; }
-
-.pagehead { display: grid; gap: 6px; margin: 0 0 20px; }
-.pagerow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-.pagetext { flex: 1 1 320px; }
-.pagetitle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pagehead h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.15; margin: 0; }
-.pagehead p { margin: 6px 0 0; max-width: 75ch; font-size: 15px; }
-.pageacts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.pageacts form .btn { margin-top: 0; }
-.backlink { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 550; color: var(--mut); text-decoration: none;
-  padding: 4px 8px 4px 4px; margin-left: -4px; border-radius: 8px; }
-.backlink:hover { color: var(--em); background: color-mix(in srgb, var(--em) 8%, transparent); }
-
-.emptystate { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 36px 16px; }
-.emptystate h2 { margin: 6px 0 0; font-size: 17px; }
-.emptybody { color: var(--mut); max-width: 56ch; display: grid; gap: 6px; }
-.emptybody p { margin: 0; }
-.emptyicon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: var(--em); background: color-mix(in srgb, var(--em) 11%, transparent); }
-.emptyacts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+/* app shell, coach portal layer and page parts: see app/ds.css */
 
 /* status badges: an icon-free dot + word, so state never relies on colour alone */
 .sbadge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap;
@@ -282,7 +178,7 @@ a.statcard:hover { border-color: color-mix(in srgb, var(--em) 40%, var(--line));
 .who a:hover strong { color: var(--em); text-decoration: underline; }
 .who .small { color: var(--mut); }
 .cellsub { display: block; font-size: 12.5px; color: var(--mut); }
-@container dtable (max-width: 720px) {
+@container dtable (max-width: 620px) {
   .dtable, .dtable tbody, .dtable tr, .dtable td { display: block; }
   .dtable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dtable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }

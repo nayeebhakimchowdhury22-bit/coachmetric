@@ -1,19 +1,29 @@
 import Link from 'next/link'
 import { Icon } from './Icon'
 
-// One heading block for every coach page: optional back link, title, a line of context, and the
-// page's own buttons on the right (they wrap underneath on narrow screens).
-export function PageHeader({ title, sub, actions, back, badge, children }: {
+// One heading block for every coach page: breadcrumbs (the parent pages), title, an optional short line
+// of context, and the page's own buttons on the right (they wrap underneath on narrow screens).
+export function PageHeader({ title, sub, actions, back, crumbs, badge, children }: {
   title: React.ReactNode
   sub?: React.ReactNode
   actions?: React.ReactNode
+  // The parent page. `crumbs` gives the whole trail when there is more than one level.
   back?: { href: string; label: string }
+  crumbs?: { href: string; label: string }[]
   badge?: React.ReactNode
   children?: React.ReactNode
 }) {
+  const trail = crumbs ?? (back ? [back] : [])
   return (
     <header className="pagehead">
-      {back ? <Link className="backlink" href={back.href}><Icon name="arrowLeft" size={16} /> {back.label}</Link> : null}
+      {trail.length ? (
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <ol>
+            {trail.map((c) => <li key={c.href}><Link href={c.href}>{c.label}</Link></li>)}
+            <li aria-current="page" className="sr">{title}</li>
+          </ol>
+        </nav>
+      ) : null}
       <div className="pagerow">
         <div className="pagetext">
           <div className="pagetitle"><h1>{title}</h1>{badge}</div>

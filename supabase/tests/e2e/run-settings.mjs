@@ -30,7 +30,7 @@ const saved = (p) => p.getByText(/All changes saved at/).waitFor({ timeout: 8000
 const q = await open('coach', { width: 1280, height: 900 }, { scale: 2 })
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 await q.getByRole('link', { name: 'Settings' }).click()
-await q.waitForURL(/\/settings$/)
+await q.waitForURL(/\/settings$/); await q.locator('main h2').first().waitFor()
 ok('Settings page has Profile, Preferences, Emails and Branding', (await q.locator('main h2').allInnerTexts()).join('|') === 'Profile|Preferences|Emails to you|Branding', (await q.locator('main h2').allInnerTexts()).join('|'))
 
 // 2. Profile saves only on Save, and the business name appears in the frame.

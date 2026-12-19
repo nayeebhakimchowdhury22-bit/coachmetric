@@ -59,7 +59,7 @@ ok('answers stored typed; optional number left out', rows.length === 2 && rows.s
 // ---- coach reviews it ----
 await q.goto(`${B}/coach/${ws}/checkins`, { waitUntil: 'networkidle' })
 await q.getByRole('link', { name: /Avery Example/ }).first().click(); await q.waitForURL('**/review/**')
-ok('review shows the scale answer', await q.getByText('7 / 10').isVisible())
+ok('review shows the scale answer', await q.getByText('7 / 10').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
 
 // ---- intake: the client answers the starter questions once ----
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
