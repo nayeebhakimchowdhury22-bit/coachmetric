@@ -25,7 +25,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const lastWeek = addDays(weekStart(today), -7)
 
   const thisWeek = weekStart(today)
-  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout] = await Promise.all([
+  const [defs, settings, obs, targets, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan] = await Promise.all([
     supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', client.id),
     supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', client.id).eq('local_date', date),
@@ -44,6 +44,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
       .eq('client_id', client.id).lte('starts_on', today).or(`ends_on.is.null,ends_on.gte.${today}`).order('starts_on', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('workout_logs').select('session_id, version_id, local_date').eq('client_id', client.id)
       .order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(1).maybeSingle(),
+    // A session the coach planned for today on the calendar comes first.
+    supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: today, to_d: today }),
   ])
   if (defs.error || settings.error || obs.error) throw new Error('load_failed')
 
@@ -67,8 +69,11 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   type PlanSessions = { programme_sessions: { id: string; name: string; position: number; session_exercises: { count: number }[] }[] } | null
   const planSessions = [...((plan.data?.programme_versions as unknown as PlanSessions)?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
   const last = lastWorkout.data
-  const next = nextSession(planSessions, last && last.version_id === plan.data?.version_id ? last.session_id : null)
   const doneToday = last && last.local_date === today ? planSessions.find((x) => x.id === last.session_id) ?? null : null
+  const plannedToday = ((todayPlan.data ?? []) as { session_id: string; local_time: string }[])
+    .map((p) => ({ s: planSessions.find((x) => x.id === p.session_id), time: p.local_time.slice(0, 5) }))
+    .find((p) => p.s && p.s.id !== doneToday?.id) ?? null
+  const next = plannedToday?.s ?? nextSession(planSessions, last && last.version_id === plan.data?.version_id ? last.session_id : null)
   const archived = !!client.archived_at
   const days7 = new Set((recent.data ?? []).map((r) => r.local_date)).size
   const first = client.display_name.split(/\s+/)[0]
@@ -108,9 +113,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
 
       {next && !archived ? (
         <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-          <span className="eyebrow">{doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
-          <strong>{doneToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
-          <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday ? 'open when you are ready' : 'tap to start'}</span>
+          <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
+          <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
+          <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
         </Link>
       ) : null}
 

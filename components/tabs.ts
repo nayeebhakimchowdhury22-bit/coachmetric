@@ -15,7 +15,7 @@ export const clientTabs = (ws: string): NavSection[] => [
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
     ],
   },
-  { title: 'Account', tabs: [{ href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }] },
+  { title: 'Account', tabs: [{ href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings', mobile: true }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]
 
 export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; imports?: boolean } = {}): NavSection[] => [
@@ -25,6 +25,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true },
       { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined },
       { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true },
+      { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar' },
       { href: `/coach/${ws}/requests`, label: 'Data requests', icon: 'shield', badge: badges.requests },
     ],
   },
@@ -40,5 +41,5 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       ...(badges.imports ? [{ href: `/coach/${ws}/import`, label: 'Import a list', icon: 'upload' as const }] : []),
     ],
   },
-  { title: 'Manage', tabs: [{ href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card' }] },
+  { title: 'Manage', tabs: [{ href: `/coach/${ws}/billing`, label: 'Billing', icon: 'card' }, { href: `/coach/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]

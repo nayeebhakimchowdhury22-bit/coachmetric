@@ -1,0 +1,41 @@
+// Help guide text, shared by the coach and client help pages. Written for CoachMetric; it only
+// describes features that exist.
+import type { Step } from '@/components/Guide'
+
+export const installSteps = (home: string): Step[] => [
+  { title: 'Open CoachMetric in your phone\'s browser', body: 'Use Safari on an iPhone or iPad, or Chrome on Android. Sign in as usual.' },
+  { title: 'iPhone or iPad: Add to Home Screen', body: 'Tap the Share button (the square with an arrow), scroll down and tap "Add to Home Screen", then "Add".' },
+  { title: 'Android: Install app', body: 'Tap the menu (three dots, top right) and choose "Install app" or "Add to Home screen". If you see an "Install CoachMetric" button on this page, you can use that instead.' },
+  { title: 'Open it from your home screen', body: 'CoachMetric opens full screen like an app. It still needs an internet connection, and you stay signed in the same way as in the browser.', href: home, link: 'Go to Today' },
+]
+
+export const coachGuides = (ws: string): { id: string; title: string; intro: string; steps: Step[]; install?: boolean }[] => [
+  {
+    id: 'setup', title: 'Set up your workspace', intro: 'From an empty workspace to a client with a plan, in five steps.',
+    steps: [
+      { title: 'Invite a client', body: 'Enter their email address. They get a one-time link to join, confirm they are 18 or over and read the privacy notice. Treat the link like a password.', href: `/coach/${ws}/invite`, link: 'Open Invite clients' },
+      { title: 'Check the forms', body: 'New clients answer the intake form once, then a weekly check-in. Both start from CoachMetric\'s built-in versions; change them under Forms and publish when ready.', href: `/coach/${ws}/forms`, link: 'Open Forms' },
+      { title: 'Build a programme', body: 'Add sessions and exercises with sets, reps and a starting weight, then publish it. Published versions never change, so clients keep the plan they were given.', href: `/coach/${ws}/programmes`, link: 'Open Programmes' },
+      { title: 'Assign it and plan their week', body: 'On the client\'s page, assign the programme, then use Weekly plan to choose which session falls on which day and time. The plan shows on your calendar and on their Train page.', href: `/coach/${ws}/clients`, link: 'Open Clients' },
+      { title: 'Add a Foundation habit', body: 'Habits are small daily behaviours your client ticks off on Today. Start with one Foundation habit; Growth and Mastery open once Foundation habits reach 75% over 30 days.', href: `/coach/${ws}/habits`, link: 'Open Habits' },
+    ],
+  },
+  {
+    id: 'search', title: 'Find anything fast', intro: 'Get to a client in a couple of keystrokes.',
+    steps: [
+      { title: 'Use Find a client', body: 'On a computer, the search box sits at the top of the sidebar. Press Ctrl+K (Cmd+K on a Mac) to jump straight to it from any page.' },
+      { title: 'Type part of a name', body: 'Press Enter. The Clients list shows everyone whose name matches, and keeps your search when you come back to it.', href: `/coach/${ws}/clients`, link: 'Open Clients' },
+      { title: 'On a phone', body: 'Tap Clients in the bottom bar and use the search box at the top of the list. Pages that don\'t fit in the bottom bar, like Calendar and Habits, are in the menu behind your initials.' },
+    ],
+  },
+  {
+    id: 'review', title: 'Review a check-in', intro: 'The weekly loop: their week comes in, your reply goes out once.',
+    steps: [
+      { title: 'Open Check-ins', body: 'Waiting check-ins are listed oldest first, with skip requests for you to approve or decline.', href: `/coach/${ws}/checkins`, link: 'Open Check-ins' },
+      { title: 'Read what changed', body: 'Each review starts with "What changed": weight against their phase, answers that moved since the week before, and training that week. Tap an item to jump to the detail.' },
+      { title: 'Write your reply', body: 'Pick feedback from your saved replies and up to five actions with due dates. Your draft saves itself after a moment, so you can leave and come back to it.' },
+      { title: 'Send to client', body: 'Press "Send to client". It goes once, even if you press it twice or the connection drops. Your client sees your feedback and their dated actions on Today.' },
+    ],
+  },
+  { id: 'install', title: 'Install the app on your phone', intro: 'Add CoachMetric to your home screen so it opens like an app.', steps: installSteps(`/coach/${ws}`), install: true },
+]

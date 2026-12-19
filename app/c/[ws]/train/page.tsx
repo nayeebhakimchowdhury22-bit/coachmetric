@@ -1,4 +1,6 @@
 import { loadMyClient } from '@/lib/app/context'
+import { addDays, weekStart } from '@/lib/domain/dates'
+import { sessionItems, STATUS_TEXT, type Planned } from '@/lib/app/calendar'
 import { WorkoutLogger, type Session } from './WorkoutLogger'
 import { toEditorExercise } from '@/lib/app/plan-rows'
 
@@ -20,7 +22,14 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     .select('id, local_date, session_id, version_id, programme_sessions(name), set_logs(exercise_id, set_number, kg, reps, warmup, substitute_for)')
     .eq('client_id', client.id).order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(30)
   if (error) throw new Error('load_failed')
-  const { data: exercises } = await supabase.from('exercises').select('id, name, cues, video_url').limit(1000)
+  const mon = weekStart(today)
+  const [{ data: exercises }, planned, weekLogs] = await Promise.all([
+    supabase.from('exercises').select('id, name, cues, video_url').limit(1000),
+    supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: mon, to_d: addDays(mon, 6) }),
+    supabase.from('workout_logs').select('id, client_id, session_id, local_date').eq('client_id', client.id).gte('local_date', mon).lte('local_date', addDays(mon, 6)).limit(50),
+  ])
+  const week = sessionItems(((planned.data ?? []) as Planned[]).map((p) => ({ ...p, local_time: p.local_time.slice(0, 5) })),
+    (weekLogs.data ?? []).map((l) => ({ ...l, session_name: null })), today).filter((i) => i.kind === 'session')
   const exName = (id: string) => exercises?.find((e) => e.id === id)?.name ?? 'Exercise'
 
   let sessions: Session[] = []
@@ -66,6 +75,17 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
   return (
     <>
       <h1>Training</h1>
+      {week.length ? (
+        <section className="card" aria-labelledby="wk-plan">
+          <h2 id="wk-plan" style={{ marginTop: 0 }}>This week</h2>
+          <ul className="weekplan">{week.map((i) => (
+            <li key={i.key} className={`st-${i.status}`}>
+              <span><strong>{label(i.date)}</strong>{i.time ? ` · ${i.time}` : ''} · {i.title}{i.note ? <span className="small muted"> ({i.note})</span> : null}</span>
+              <span className={`pill${i.status === 'missed' ? ' warn' : i.status === 'upcoming' ? ' grey' : ''}`}>{STATUS_TEXT[i.status]}</span>
+            </li>
+          ))}</ul>
+        </section>
+      ) : null}
       {!assignment || !sessions.length ? (
         <p className="empty card">Your coach hasn't given you a programme yet. It will appear here.</p>
       ) : client.archived_at ? (

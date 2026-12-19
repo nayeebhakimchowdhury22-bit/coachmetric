@@ -106,6 +106,16 @@ await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 const card = await c.locator('a.nextsession').innerText()
 ok('home moves on to the next session', card.includes('Done today: Upper A') && card.includes('Up next: Lower A'), card)
 await c.screenshot({ path: `${SHOTS}/38-client-home-next-session.png` })
+// A session the coach planned on the calendar for today comes first.
+const assignment = (await db.query('select id from public.programme_assignments where client_id = $1 and version_id = $2', [avery, vid])).rows[0].id
+const lowerB = (await db.query("select id from public.programme_sessions where version_id = $1 and name = 'Lower B'", [vid])).rows[0].id
+const owner = (await db.query("select m.id from public.memberships m where m.workspace_id = $1 and m.role = 'owner' limit 1", [ws])).rows[0].id
+const isoDow = ((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1
+await db.query("insert into public.session_rules (workspace_id, client_id, assignment_id, session_id, weekday, local_time, time_zone, valid_from, created_by) values ($1, $2, $3, $4, $5, '18:30', 'Europe/London', $6, $7)",
+  [ws, avery, assignment, lowerB, isoDow, today, owner])
+await c.reload({ waitUntil: 'networkidle' })
+const planned = await c.locator('a.nextsession').innerText()
+ok("home opens today's planned session first", planned.includes('Planned for today at 18:30') && planned.includes('Lower B') && (await c.locator('a.nextsession').getAttribute('href')).endsWith(lowerB), planned)
 await c.goto(`${B}/c/${ws}/train?session=${upperAId}`, { waitUntil: 'networkidle' })
 await c.selectOption(`#swap-${ex['Bench press']}`, ex['Incline DB press'])
 ok('last result appears for the exercise done last time', (await c.locator('section.logex').first().innerText()).includes('60 lb × 8'))

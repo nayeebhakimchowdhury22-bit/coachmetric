@@ -25,6 +25,12 @@ export function tokenFromHash(hash: string): string | null {
 const known: Record<string, string> = {
   alternatives_invalid: 'Alternatives must be up to two other exercises from your library that are not archived.',
   exercise_not_in_session: "That exercise isn't in this session. Reload the page to get your coach's latest plan.",
+  calendar_range_invalid: 'Choose a period of up to two months.',
+  schedule_no_programme: 'Assign a programme first, then plan its sessions.',
+  schedule_date_invalid: 'The plan can start today or within the next 60 days.',
+  schedule_invalid: 'Check each row: a session from the current programme, a day and a time. Up to 14 a week.',
+  session_not_found: 'That session is no longer planned. Reload the calendar.',
+  move_invalid: 'Choose a day from today onwards, within four weeks of the planned date, and a time.',
   invitation_invalid: 'This invitation link is not valid any more. Ask your coach to send a new one.',
   already_member: "You're already a member of this coaching business.",
   adult_required: 'CoachMetric is for adults only.',

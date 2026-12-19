@@ -47,5 +47,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.svg|robots.txt).*)'],
+  // Static files a signed-out browser must be able to fetch: the icon, the app manifest and its icons.
+  matcher: ['/((?!_next/static|_next/image|favicon.svg|robots.txt|manifest.webmanifest|icons/).*)'],
 }
