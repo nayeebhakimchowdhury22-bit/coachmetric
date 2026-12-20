@@ -153,6 +153,7 @@ ok('Blake sees an empty progress page, not Avery data', await b.page.getByText('
 
 // ---- skip request: Blake asks, the coach approves ----
 await b.page.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+await b.page.getByText("Can't check in this week?").click()
 await b.page.locator('select').nth(0).selectOption({ index: 0 })
 await b.page.locator('select').nth(1).selectOption('holiday')
 await b.page.getByRole('button', { name: 'Ask to skip' }).click()

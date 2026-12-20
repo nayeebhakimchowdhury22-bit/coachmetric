@@ -13,7 +13,7 @@ export default async function CoachAlerts({ params }: { params: Promise<{ ws: st
   const { items, more, muted } = await loadAlerts(supabase, ws, true)
   return (
     <>
-      <PageHeader title="Alerts" sub="Oldest first. Shown in the app only." />
+      <PageHeader title="Alerts" sub="Newest first. Shown in the app only." />
       <AlertList ws={ws} role="coach" rows={items} tz={workspace.time_zone} more={more} />
       <AlertSettings ws={ws} kinds={kindsFor('coach')} muted={muted} />
     </>

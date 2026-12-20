@@ -114,11 +114,13 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   const lateBy = new Map<string, number>()
   for (const a of lateActions.data ?? []) lateBy.set(a.client_id as string, (lateBy.get(a.client_id as string) ?? 0) + 1)
   const covered = new Set([...checkins.filter((k) => k.week_start === last).map((k) => k.client_id), ...(approvedSkips.data ?? []).map((s) => s.client_id as string)])
+  // Missing starting answers is counted once under "Also waiting", not repeated on every row, so the list
+  // holds only clients who need the coach now and matches the Clients page's Needs review and Needs attention.
   const attention = attentionQueue({
     now, today, lastWeek: last,
     clients: list.map((c) => ({ id: c.client_id, name: c.display_name, joined: joined.get(c.client_id) ?? today, daysLogged7: c.days_logged_7, lastEntry: c.last_entry })),
     waiting: reviews, drafts: draftIds, skips: new Set((skips.data ?? []).map((s) => s.client_id as string)), overdueActions: lateBy, coveredLastWeek: covered, intakeDone,
-  })
+  }).map((r) => ({ ...r, reasons: r.reasons.filter((x) => x.kind !== 'intake') })).filter((r) => r.reasons.length)
   const noIntake = list.filter((c) => !intakeDone.has(c.client_id)).length
   const names = new Map(list.map((c) => [c.client_id, c.display_name]))
   type S = { client_id: string; session_name: string; local_date: string; local_time: string | null; moved: boolean }

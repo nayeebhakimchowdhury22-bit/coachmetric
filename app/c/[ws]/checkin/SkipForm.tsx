@@ -25,9 +25,11 @@ export function SkipForm({ ws, weeks, requests }: { ws: string; weeks: { value: 
   const wl = (v: string) => weeks.find((w) => w.value === v)?.label ?? v
   const live = requests.filter((r) => weeks.some((w) => w.value === r.week_start))
 
+  // Folded away until it's needed, so the weekly form is the only thing asking for attention. It stays
+  // open while a request is live or a message is showing.
   return (
-    <section className="card">
-      <h2 style={{ marginTop: 0 }}>Can't check in this week?</h2>
+    <details className="card skipcard" open={live.length > 0 || !!msg || undefined}>
+      <summary><h2>Can't check in this week?</h2></summary>
       {live.map((r) => (
         <div key={r.id} className="spread" style={{ marginBottom: 10 }}>
           <span>{wl(r.week_start)}: {r.status === 'pending' ? 'waiting for your coach' : r.status === 'approved' ? 'skip agreed' : r.status === 'declined' ? 'your coach would like your check-in' : 'request withdrawn'}</span>
@@ -52,6 +54,6 @@ export function SkipForm({ ws, weeks, requests }: { ws: string; weeks: { value: 
         </form>
       ) : null}
       <p role="alert" className="small">{msg}</p>
-    </section>
+    </details>
   )
 }

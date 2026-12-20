@@ -36,7 +36,7 @@ export function AlertList({ ws, role, rows, tz, more }: { ws: string; role: Role
         {unread.length ? <form action={markAllAlertsRead.bind(null, ws)}><button className="link" type="submit">Mark all as read</button></form> : null}
       </div>
       {unread.length ? <ul className="alerts">{unread.map(item)}</ul> : <p className="muted">You&apos;re up to date.</p>}
-      {more ? <p className="small muted">Showing the oldest 100 unread alerts. Open or mark them read to see newer ones.</p> : null}
+      {more ? <p className="small muted">Showing the newest 100 unread alerts. Mark all as read to clear older ones.</p> : null}
       {role === 'coach' ? <p className="small muted">Reading an alert doesn&apos;t answer a check-in: it stays on the Check-ins page until you send feedback.</p> : null}
       {earlier.length ? (
         <>

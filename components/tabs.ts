@@ -4,7 +4,9 @@
 import type { IconName } from './Icon'
 
 // `key` is the letter for the G-then-letter keyboard shortcut (coach portal).
-export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string; also?: string[]; key?: string }
+// `hide` keeps a page out of the sidebar and More sheet (it is reached another way, such as the bell or the New menu)
+// but leaves it in search and the G-then-letter shortcuts.
+export type Tab = { href: string; label: string; icon: IconName; exact?: boolean; mobile?: boolean; badge?: number; short?: string; also?: string[]; key?: string; hide?: boolean }
 export type NavSection = { title: string; tabs: Tab[] }
 
 // `messages` is the unread count when the coach has turned messages on for this client, otherwise null.
@@ -32,12 +34,14 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
     title: 'Workspace',
     tabs: [
       { href: `/coach/${ws}`, label: 'Today', icon: 'home', exact: true, mobile: true, key: 't' },
-      { href: `/coach/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: badges.alerts || undefined, key: 'a' },
-      { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: (badges.reviews ?? 0) + (badges.skips ?? 0) || undefined, also: [`/coach/${ws}/review`], key: 'k' },
+      // Alerts live behind the bell in the top bar, so the sidebar doesn't repeat them with a second 99+ counter.
+      { href: `/coach/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: badges.alerts || undefined, key: 'a', hide: true },
+      { href: `/coach/${ws}/checkins`, label: 'Check-ins', icon: 'clipboard', mobile: true, badge: badges.reviews || undefined, also: [`/coach/${ws}/review`], key: 'k' },
       { href: `/coach/${ws}/clients`, label: 'Clients', icon: 'users', mobile: true, key: 'c' },
-      { href: `/coach/${ws}/messages`, label: 'Messages', icon: 'message', badge: badges.messages || undefined, key: 'm' },
-      { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'userPlus', key: 'i' },
-      { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar', mobile: true, key: 'l' },
+      { href: `/coach/${ws}/messages`, label: 'Messages', icon: 'message', mobile: true, badge: badges.messages || undefined, key: 'm' },
+      // Inviting starts from the New menu, Today and Clients; the page stays reachable by search and G then I.
+      { href: `/coach/${ws}/invite`, label: 'Invite clients', short: 'Invite', icon: 'userPlus', key: 'i', hide: true },
+      { href: `/coach/${ws}/calendar`, label: 'Calendar', icon: 'calendar', key: 'l' },
     ],
   },
   {

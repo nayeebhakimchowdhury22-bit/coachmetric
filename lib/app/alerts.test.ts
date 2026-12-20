@@ -6,10 +6,10 @@ const ws = '11111111-1111-4111-8111-111111111111'
 const row = (id: string, created_at: string, read_at: string | null = null, kind = 'checkin_submitted'): AlertRow =>
   ({ id, kind, created_at, read_at, client_id: 'c1', subject_id: 's1' })
 
-test('unread alerts come oldest first, then read ones newest first', () => {
+test('unread alerts come first, newest first, then read ones newest first', () => {
   const { unread, earlier } = splitAlerts([row('b', '2026-12-18T10:00:00Z'), row('a', '2026-12-17T10:00:00Z'),
     row('c', '2026-12-16T10:00:00Z', '2026-12-18T00:00:00Z'), row('d', '2026-12-18T09:00:00Z', '2026-12-18T11:00:00Z')])
-  assert.deepEqual(unread.map((r) => r.id), ['a', 'b'])
+  assert.deepEqual(unread.map((r) => r.id), ['b', 'a'])
   assert.deepEqual(earlier.map((r) => r.id), ['d', 'c'])
 })
 

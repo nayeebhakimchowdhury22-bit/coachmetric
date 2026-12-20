@@ -7,9 +7,11 @@ export type QueueCheckin = {
 }
 export type SkipRow = { id: string; client_id: string; name: string; week_start: string; reason: string; status: string; requested_at: string }
 export type View = 'all' | 'waiting' | 'overdue' | 'drafts' | 'reviewed' | 'missing' | 'skips'
-export const VIEWS: { key: View; label: string }[] = [
+// Overdue rows are flagged and sorted first inside To review, so Overdue is no longer a tab of its own
+// (?view=overdue still works for old links).
+export const VIEWS: { key: View; label: string; tab?: false }[] = [
   { key: 'waiting', label: 'To review' },
-  { key: 'overdue', label: 'Overdue' },
+  { key: 'overdue', label: 'Overdue', tab: false },
   { key: 'drafts', label: 'Drafts' },
   { key: 'reviewed', label: 'Replied' },
   { key: 'all', label: 'All' },
@@ -76,11 +78,12 @@ export function medianReplyHours(rows: QueueCheckin[]): number | null {
   return h.length % 2 ? h[m]! : (h[m - 1]! + h[m]!) / 2
 }
 
-// Rows for one tab, in a stable order: the oldest wait first for work still to do, newest first otherwise.
+// "To review" is every check-in still without a sent reply, drafts included, so it matches the sidebar badge,
+// Today and the review pager. Rows for one tab, in a stable order: the oldest wait first for work still to do, newest first otherwise.
 export function viewRows(rows: QueueCheckin[], view: View, now: Date, order: 'oldest' | 'newest' | null = null) {
   const pick = rows.filter((r) => {
     const s = statusOf(r, now)
-    return view === 'all' ? true : view === 'waiting' ? s === 'pending' || s === 'overdue' : view === 'overdue' ? s === 'overdue'
+    return view === 'all' ? true : view === 'waiting' ? s !== 'reviewed' : view === 'overdue' ? s === 'overdue'
       : view === 'drafts' ? s === 'draft' : view === 'reviewed' ? s === 'reviewed' : false
   })
   const dir = order ?? (view === 'waiting' || view === 'overdue' ? 'oldest' : 'newest')
