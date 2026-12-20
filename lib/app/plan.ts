@@ -95,10 +95,12 @@ export type StarterSession = { name: string; exercises: (Prescription & { exerci
 
 // Maps the starter's names to exercise ids, preferring the coach's own exercise of the same name over the
 // built-in. A name the library doesn't have is left out (and so are such alternatives).
-export function starterSessions(library: { id: string; name: string; workspace_id?: string | null; archived_at?: string | null }[]): StarterSession[] {
+export function starterSessions(library: { id: string; name: string; workspace_id?: string | null; archived_at?: string | null; catalogue_id?: string | null }[]): StarterSession[] {
   const byName = new Map<string, string>()
   const live = library.filter((x) => !x.archived_at)
-  for (const x of live) if (!x.workspace_id) byName.set(x.name.toLowerCase(), x.id)
+  // Original built-ins win over a catalogue movement with the same name, and the coach's own over both.
+  for (const x of live) if (!x.workspace_id && x.catalogue_id) byName.set(x.name.toLowerCase(), x.id)
+  for (const x of live) if (!x.workspace_id && !x.catalogue_id) byName.set(x.name.toLowerCase(), x.id)
   for (const x of live) if (x.workspace_id) byName.set(x.name.toLowerCase(), x.id)
   const idOf = (n: string) => byName.get(n.toLowerCase())
   return UPPER_LOWER.map((s) => ({

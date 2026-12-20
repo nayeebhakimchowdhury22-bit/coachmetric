@@ -44,7 +44,7 @@ export function ExerciseLibrary({ ws, rows }: { ws: string; rows: CatalogueRow[]
         <div><label htmlFor="ex-e">Equipment</label>
           <select id="ex-e" value={f.equipment} onChange={(e) => setF({ ...f, equipment: e.target.value })}><option value="">Any</option>{EQUIPMENT.map((m) => <option key={m} value={m}>{cap(m)}</option>)}</select></div>
         <div><label htmlFor="ex-v">Demonstration</label>
-          <select id="ex-v" value={f.video} onChange={(e) => setF({ ...f, video: e.target.value as Filters['video'] })}><option value="any">Any</option><option value="yes">Has a link</option><option value="no">No link</option></select></div>
+          <select id="ex-v" value={f.video} onChange={(e) => setF({ ...f, video: e.target.value as Filters['video'] })}><option value="any">Any</option><option value="yes">Has a link</option><option value="no">No link</option><option value="animated">Has an animation</option></select></div>
       </div>
       <div className="bulkbar" role="group" aria-label="Selected exercises">
         <label className="inline"><input type="checkbox" checked={allShownSelected} disabled={!shown.length}
@@ -62,13 +62,14 @@ export function ExerciseLibrary({ ws, rows }: { ws: string; rows: CatalogueRow[]
               <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
               <div className="exmain">
                 <Link href={`/coach/${ws}/exercises/${r.id}`}>{r.name}</Link>
-                <span className="small muted">{cap(r.muscle_group)} · {cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
+                <span className="small muted">{cap(r.muscle_group)} · {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
               </div>
               <span className="exbadges">
                 {r.source === 'workspace' ? <span className="pill">Yours</span> : <span className="pill grey">Built-in</span>}
                 {r.review_status === 'needs_review' ? <span className="pill warn">Needs review</span> : null}
                 {r.in_plan ? <span className="pill grey">In a plan</span> : null}
                 {r.video_url ? <span className="pill grey">Link</span> : null}
+                {r.animated ? <span className="pill">Animation</span> : null}
               </span>
               <button type="button" className="star" aria-pressed={r.favourite} disabled={pending} onClick={() => fav([r.id], !r.favourite)}
                 aria-label={r.favourite ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}>{r.favourite ? '★' : '☆'}</button>

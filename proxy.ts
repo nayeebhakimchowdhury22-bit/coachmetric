@@ -40,7 +40,8 @@ export async function proxy(request: NextRequest) {
     to.search = ''
     return NextResponse.redirect(to)
   }
-  response.headers.set('Content-Security-Policy', csp)
+  // The animation frame sends its own, stricter policy (see app/motion-frame).
+  if (!path.startsWith('/motion-frame/')) response.headers.set('Content-Security-Policy', csp)
   // Personal pages are never cached.
   if (signedIn) response.headers.set('Cache-Control', 'private, no-store')
   return response

@@ -6,6 +6,7 @@ import { toEditorExercise } from '@/lib/app/plan-rows'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { Photo } from '@/components/Photo'
 import { programmePhoto } from '@/lib/photos'
+import { motionIndex } from '@/lib/app/motion-data'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,21 +27,34 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     .eq('client_id', client.id).order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(30)
   if (error) throw new Error('load_failed')
   const mon = weekStart(today)
-  const [{ data: exercises }, planned, weekLogs] = await Promise.all([
-    supabase.from('exercises').select('id, name, cues, video_url').limit(1000),
+  const [planned, weekLogs, motion, { data: s }] = await Promise.all([
     supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: mon, to_d: addDays(mon, 6) }),
     supabase.from('workout_logs').select('id, client_id, session_id, local_date').eq('client_id', client.id).gte('local_date', mon).lte('local_date', addDays(mon, 6)).limit(50),
+    motionIndex(supabase, ws),
+    assignment
+      ? supabase.from('programme_sessions')
+        .select('id, name, position, session_exercises(exercise_id, position, sets, rep_low, rep_high, start_kg, load_unit, effort_kind, effort, rest_seconds, tempo, alternatives, note)')
+        .eq('version_id', assignment.version_id).order('position')
+      : Promise.resolve({ data: null }),
   ])
+  // Only the exercises this page shows: the plan, its alternatives and recent workouts.
+  const needed = [...new Set([
+    ...(s ?? []).flatMap((x) => x.session_exercises.flatMap((r) => [r.exercise_id as string, ...((r.alternatives ?? []) as string[])])),
+    ...(logs ?? []).flatMap((l) => l.set_logs.flatMap((x) => [x.exercise_id as string, ...(x.substitute_for ? [x.substitute_for as string] : [])])),
+  ])]
+  const exercises: { id: string; name: string; cues: string | null; video_url: string | null }[] = []
+  for (let i = 0; i < needed.length; i += 200) {
+    const { data } = await supabase.from('exercises').select('id, name, cues, video_url').in('id', needed.slice(i, i + 200))
+    exercises.push(...(data ?? []))
+  }
+  const demo = (id: string) => motion.get(id)?.asset ?? null
   const week = sessionItems(((planned.data ?? []) as Planned[]).map((p) => ({ ...p, local_time: p.local_time.slice(0, 5) })),
     (weekLogs.data ?? []).map((l) => ({ ...l, session_name: null })), today).filter((i) => i.kind === 'session')
-  const exName = (id: string) => exercises?.find((e) => e.id === id)?.name ?? 'Exercise'
+  const exName = (id: string) => exercises.find((e) => e.id === id)?.name ?? 'Exercise'
 
   let sessions: Session[] = []
   let suggested = ''
   if (assignment) {
-    const { data: s } = await supabase.from('programme_sessions')
-      .select('id, name, position, session_exercises(exercise_id, position, sets, rep_low, rep_high, start_kg, load_unit, effort_kind, effort, rest_seconds, tempo, alternatives, note)')
-      .eq('version_id', assignment.version_id).order('position')
     // Pre-fill each exercise with the last weight used for it, otherwise the coach's starting weight.
     const lastKg = (exId: string) => {
       for (const l of logs ?? []) {
@@ -57,15 +71,15 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
       }
       return null
     }
-    const info = (id: string) => exercises?.find((x) => x.id === id)
+    const info = (id: string) => exercises.find((x) => x.id === id)
     sessions = (s ?? []).map((x) => ({
       id: x.id, name: x.name,
       exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((row) => {
         const e = toEditorExercise(row)
         return {
-          ...e, name: exName(e.exercise_id), cues: info(e.exercise_id)?.cues ?? null, video: info(e.exercise_id)?.video_url ?? null,
+          ...e, name: exName(e.exercise_id), cues: info(e.exercise_id)?.cues ?? null, video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
           kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id),
-          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), cues: info(a)?.cues ?? null, video: info(a)?.video_url ?? null, kg: lastKg(a), last: lastResult(a) })),
+          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), cues: info(a)?.cues ?? null, video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
         }
       }),
     }))

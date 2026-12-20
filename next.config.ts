@@ -15,7 +15,12 @@ const config: NextConfig = {
   // Logo uploads (up to 2 MB) go through a server action.
   experimental: { serverActions: { bodySizeLimit: '3mb' } },
   async headers() {
-    return [{ source: '/:path*', headers: security }]
+    // The exercise animation frame may be framed by this site only; it sends its own frame headers.
+    const framed = security.filter((h) => h.key !== 'X-Frame-Options')
+    return [
+      { source: '/:path((?!motion-frame/).*)', headers: security },
+      { source: '/motion-frame/:path*', headers: framed },
+    ]
   },
 }
 

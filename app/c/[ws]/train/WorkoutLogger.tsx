@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { logWorkout } from '@/app/actions/client'
+import { MotionPlayer } from '@/components/MotionPlayer'
 import { fromStoredKg, toStoredKg, rxParts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
 
 type Last = { date: string; sets: { kg: number; reps: number }[] } | null
-export type Alt = { id: string; name: string; cues: string | null; video: string | null; kg: number | null; last: Last }
+export type Alt = { id: string; name: string; cues: string | null; video: string | null; motion?: string | null; kg: number | null; last: Last }
 export type SessionExercise = {
   exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null
-  cues?: string | null; video?: string | null
+  cues?: string | null; video?: string | null; motion?: string | null
   load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null
   alternatives: Alt[]; last: Last
 }
@@ -149,6 +150,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         const name = alt ? alt.name : x.name
         const cues = alt ? alt.cues : x.cues
         const video = alt ? alt.video : x.video
+        const motion = alt ? alt.motion : x.motion
         const last = alt ? alt.last : x.last
         const unit = x.load_unit
         const usable = x.alternatives.filter((a) => a.id === swaps[x.exercise_id] || !taken(x.exercise_id).has(a.id))
@@ -160,6 +162,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
             <p className="rx small">{rxParts({ ...x, start_kg: null }).map((t, n) => <span key={n}>{n ? ' · ' : ''}<span className="nowrap">{t}</span></span>)}</p>
             {x.note ? <p className="small coachnote"><span className="muted">From your coach:</span> {x.note}</p> : null}
             {cues ? <p className="small" style={{ margin: '2px 0 0', whiteSpace: 'pre-line' }}>{cues}</p> : null}
+            {motion ? <MotionPlayer key={motion} ws={ws} asset={motion} name={name} compact /> : null}
             {video ? <p className="small" style={{ margin: '2px 0 0' }}><a href={video} target="_blank" rel="noopener noreferrer">Watch how it&apos;s done</a></p> : null}
             <p className="small lasttime">{last ? <>Last time ({dayLabel(last.date)}): {last.sets.map((s) => `${fromStoredKg(s.kg, unit)} ${unit} × ${s.reps}`).join(', ')}</> : <span className="muted">No earlier result for this exercise yet.</span>}</p>
             {usable.length ? (
