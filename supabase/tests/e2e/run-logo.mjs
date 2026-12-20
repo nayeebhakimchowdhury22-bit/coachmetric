@@ -54,7 +54,7 @@ await q.waitForLoadState('networkidle')
 ok('settings shows the uploaded logo', await loaded(q.getByAltText('Your current logo')))
 ok('settings shows the new Home Screen icon', await loaded(q.getByAltText('Your Home Screen icon')))
 ok('the client app preview uses the logo', (await q.locator('.bpv-logo').count()) === 2)
-ok('the invitation email preview uses the logo', await q.locator('.mailband.logo img').isVisible())
+ok('the invitation email preview uses the logo', /<img src="[^"]+" alt="/.test(await q.locator('iframe.mailframe').getAttribute('srcdoc')))
 await q.locator('#s-logo').scrollIntoViewIfNeeded()
 await q.screenshot({ path: `${shots}/87-settings-logo.png`, clip: await q.locator('section[aria-labelledby=s-logo]').boundingBox() })
 

@@ -28,7 +28,9 @@ test('reminder emails are generic: no names, no measurements, link to sign-in on
     const m = reminderEmail(k, 'https://staging.example.com/')
     assert.equal(m.subject, 'You have an update in CoachMetric')
     assert.match(m.text, /https:\/\/staging\.example\.com\/sign-in/)
-    assert.doesNotMatch(m.text + m.html, /\b(weight|kg|sleep|steps|energy|hunger)\b/i)
+    // Content only: the markup's own CSS (font-weight and so on) is not content.
+    const words = m.html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ')
+    assert.doesNotMatch(m.text + words, /\b(weight|kg|sleep|steps|energy|hunger)\b/i)
     assert.doesNotMatch(m.html, /<img|<script/i)
   }
 })

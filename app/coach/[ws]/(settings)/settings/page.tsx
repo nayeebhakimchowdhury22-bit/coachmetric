@@ -7,6 +7,8 @@ import { brandAssetPath } from '@/lib/app/logo-check'
 import { PreferencesForm } from './PreferencesForm'
 import { EmailReminders } from '@/components/EmailReminders'
 import { MessageSettingsForm } from './MessageSettingsForm'
+import Link from 'next/link'
+import { isMotionAdmin } from '@/lib/app/motion-data'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,11 +17,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const { ws } = await params
   const { supabase, workspace } = await loadCoach(ws)
   const uid = await currentUserId()
-  const [me, row, user, reminders] = await Promise.all([
+  const [me, row, user, reminders, founder] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     supabase.from('workspaces').select('invite_theme, invite_reply_to, brand_revision, message_hours, reply_hours').eq('id', ws).single(),
     supabase.auth.getUser(),
     supabase.rpc('my_email_reminders'),
+    isMotionAdmin(supabase),
   ])
   if (row.error) throw new Error('load_failed')
   const zones = Intl.supportedValuesOf('timeZone')
@@ -27,6 +30,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const coach = me.data?.display_name ?? 'Coach'
   return (
     <>
+      {founder ? (
+        <section className="card row" aria-label="Founder tools" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <span><b>Founder tools</b><br /><span className="small muted">Only platform admins see this.</span></span>
+          <span className="row tight"><Link className="btn small" href="/admin/coaches">Coaches and plans</Link><Link className="btn small secondary" href="/admin/motion">Exercise animations</Link></span>
+        </section>
+      ) : null}
       <div className="settingsgrid">
       <section className="card" aria-labelledby="s-profile">
         <h2 id="s-profile" className="sechead">Profile</h2>

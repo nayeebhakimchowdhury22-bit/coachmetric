@@ -164,3 +164,22 @@ main.admin table { width: 100%; }
 @media (max-width: 760px) { .mp-review { grid-template-columns: 1fr; } }
 .mpchecks label { display: flex; gap: 10px; align-items: center; margin: 6px 0; font-weight: 400; }
 .mpchecks input[type=checkbox] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
+
+/* founder: coaches and their client places */
+.fcstats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 0 0 16px; }
+.fcstats .card { display: grid; gap: 2px; margin: 0; }
+.fcstats small { color: var(--mut); font-size: 12.5px; }
+.fcstats b { font: 700 28px/1.1 var(--font-display, var(--font-sans)), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.fcstats b.bad { color: var(--red-ink, #b91c1c); } .fcstats b.warn { color: var(--amber-ink, #b45309); }
+.fcstats span { color: var(--mut); font-size: 13px; }
+.fctable { overflow-x: auto; padding: 0; }
+.fctable table { border-collapse: collapse; min-width: 760px; }
+.fctable th, .fctable td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+.fctable thead th { font-size: 12px; font-weight: 500; color: var(--mut); background: var(--raise); }
+.fctable tr.fc-full th[scope=row] { box-shadow: inset 3px 0 0 var(--red-ink, #b91c1c); }
+.fctable tr.fc-near th[scope=row] { box-shadow: inset 3px 0 0 var(--amber-ink, #b45309); }
+.fcuse { display: block; font-variant-numeric: tabular-nums; }
+.fcbar { display: block; width: 120px; height: 6px; margin: 5px 0 6px; border-radius: 3px; background: var(--raise); overflow: hidden; }
+.fcbar i { display: block; height: 100%; background: var(--em); border-radius: 3px; }
+.fc-near .fcbar i { background: var(--amber-ink, #b45309); } .fc-full .fcbar i { background: var(--red-ink, #b91c1c); }
+.pill.bad { background: color-mix(in srgb, var(--t-red, #dc2626) 14%, transparent); color: var(--red-ink, #b91c1c); }
