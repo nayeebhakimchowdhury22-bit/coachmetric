@@ -49,6 +49,19 @@ export function rxParts(x: Prescription): string[] {
   return parts
 }
 
+// The same prescription as labelled tiles for the client's workout page: Sets, Load, Effort, Rest, Tempo.
+// Each tile carries a tone so it reads like the coach's exercise page (colour always beside a word).
+export type RxFact = { key: 'sets' | 'load' | 'effort' | 'rest' | 'tempo'; label: string; value: string }
+export function rxFacts(x: Prescription): RxFact[] {
+  const out: RxFact[] = [{ key: 'sets', label: 'Sets', value: `${x.sets} × ${repsText(x.rep_low, x.rep_high)}` }]
+  if (x.start_kg !== null) out.push({ key: 'load', label: 'Load', value: `${fromStoredKg(x.start_kg, x.load_unit)} ${x.load_unit}` })
+  const e = effortText(x.effort_kind, x.effort)
+  if (e) out.push({ key: 'effort', label: 'Effort', value: e })
+  if (x.rest_seconds) out.push({ key: 'rest', label: 'Rest', value: restText(x.rest_seconds) })
+  if (x.tempo) out.push({ key: 'tempo', label: 'Tempo', value: x.tempo })
+  return out
+}
+
 export function move<T>(list: T[], from: number, by: -1 | 1): T[] {
   const to = from + by
   if (to < 0 || to >= list.length) return list

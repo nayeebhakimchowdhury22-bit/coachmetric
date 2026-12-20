@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { logWorkout } from '@/app/actions/client'
 import { MotionPlayer } from '@/components/MotionPlayer'
-import { fromStoredKg, toStoredKg, rxParts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
-import { toLines } from '@/lib/app/exercises'
+import { fromStoredKg, toStoredKg, rxFacts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
+import { toLines, toneOf, cap } from '@/lib/app/exercises'
 
 type Last = { date: string; sets: { kg: number; reps: number }[] } | null
-export type Alt = { id: string; name: string; cues: string | null; video: string | null; motion?: string | null; kg: number | null; last: Last }
+export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; video: string | null; motion?: string | null; kg: number | null; last: Last }
 export type SessionExercise = {
   exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null
+  muscle?: string | null; equipment?: string | null
   cues?: string | null; video?: string | null; motion?: string | null
   load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null
   alternatives: Alt[]; last: Last
@@ -134,38 +135,74 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   // An alternative already prescribed in this session, or already chosen for another exercise, is not offered.
   const taken = (slot: string) => new Set([...session.exercises.map((x) => x.exercise_id), ...Object.entries(swaps).filter(([s]) => s !== slot).map(([, a]) => a)])
 
+  // Prescription tiles: the same tones as the coach's exercise page, so a client reads them at a glance.
+  const RX_TONE = { sets: 'used', load: 'equip', effort: 'cat', rest: 'core', tempo: 'equip' } as const
+
   return (
-    <div className="card logger">
-      <label htmlFor="session">Session</label>
-      <select id="session" value={sid} onChange={(e) => setSid(e.target.value)}>
-        {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id === suggested ? ' (next up)' : ''}</option>)}
-      </select>
-      {resumedAt ? (
-        <div className="resume" role="status">
-          <span>You started this session earlier. Your sets from {timeLabel(resumedAt)} are kept on this phone.</span>
-          <button type="button" className="link small" onClick={startOver}>Start over</button>
-        </div>
-      ) : null}
-      {session.exercises.map((x) => {
+    <div className="logger">
+      <div className="card lxsession">
+        <label htmlFor="session">Session</label>
+        <select id="session" value={sid} onChange={(e) => setSid(e.target.value)}>
+          {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id === suggested ? ' (next up)' : ''}</option>)}
+        </select>
+        <p className="small muted lxcount">{session.exercises.length} exercise{session.exercises.length === 1 ? '' : 's'} · {rows.length} sets</p>
+        {resumedAt ? (
+          <div className="resume" role="status">
+            <span>You started this session earlier. Your sets from {timeLabel(resumedAt)} are kept on this phone.</span>
+            <button type="button" className="link small" onClick={startOver}>Start over</button>
+          </div>
+        ) : null}
+      </div>
+      {session.exercises.map((x, n) => {
         const alt = x.alternatives.find((a) => a.id === swaps[x.exercise_id]) ?? null
         const name = alt ? alt.name : x.name
         const cues = alt ? alt.cues : x.cues
         const video = alt ? alt.video : x.video
         const motion = alt ? alt.motion : x.motion
         const last = alt ? alt.last : x.last
+        const muscle = alt ? alt.muscle : x.muscle
+        const equipment = alt ? alt.equipment : x.equipment
+        const tone = muscle ? toneOf(muscle) : 'full'
         const unit = x.load_unit
         const usable = x.alternatives.filter((a) => a.id === swaps[x.exercise_id] || !taken(x.exercise_id).has(a.id))
+        const cueLines = cues ? toLines(cues) : []
         return (
-          <section key={x.exercise_id} className="logex" aria-label={name}>
-            <div className="spread">
-              <strong>{name}{alt ? <span className="small muted"> instead of {x.name}</span> : null}</strong>
+          <section key={x.exercise_id} className={`card logex tn-${tone}`} aria-label={name}>
+            <div className="lxhead">
+              <span className="lxnum" aria-hidden="true">{n + 1}</span>
+              <div className="lxtitle">
+                <h3>{name}{alt ? <span className="small muted"> instead of {x.name}</span> : null}</h3>
+                {muscle || equipment ? (
+                  <span className="exmeta small muted">{muscle ? <span className={`mtag sm tn-${tone}`}>{cap(muscle)}</span> : null}{equipment ? <span>{cap(equipment)}</span> : null}</span>
+                ) : null}
+              </div>
             </div>
-            <p className="rx small">{rxParts({ ...x, start_kg: null }).map((t, n) => <span key={n}>{n ? ' · ' : ''}<span className="nowrap">{t}</span></span>)}</p>
-            {x.note ? <p className="small coachnote"><span className="muted">From your coach:</span> {x.note}</p> : null}
-            {cues && toLines(cues).length ? <div className="logcues" aria-label="Coaching cues"><ul className="cuelist">{toLines(cues).map((c, n) => <li key={n}>{c}</li>)}</ul></div> : null}
+            <dl className="exfacts rxfacts">
+              {rxFacts({ ...x, start_kg: null }).map((f) => (
+                <div key={f.key} className={`fact tn-${f.key === 'sets' ? tone : RX_TONE[f.key]}`}><dt>{f.label}</dt><dd>{f.value}</dd></div>
+              ))}
+              <div className="fact tn-src"><dt>Last time</dt><dd>{last
+                ? <>{last.sets.map((s) => `${fromStoredKg(s.kg, unit)} ${unit} × ${s.reps}`).join(', ')}<span className="sub">{dayLabel(last.date)}</span></>
+                : <span className="sub lxnone">No earlier result</span>}</dd></div>
+            </dl>
+            {x.note || cueLines.length ? (
+              <div className="exnotes-view lxnotes">
+                {x.note ? (
+                  <section className="notebox coachnote-box" aria-label="From your coach">
+                    <h4>From your coach</h4>
+                    <p>{x.note}</p>
+                  </section>
+                ) : null}
+                {cueLines.length ? (
+                  <section className="notebox cues" aria-label="Coaching cues">
+                    <h4>Coaching cues</h4>
+                    <ul className="cuelist">{cueLines.map((c, i) => <li key={i}>{c}</li>)}</ul>
+                  </section>
+                ) : null}
+              </div>
+            ) : null}
             {motion ? <MotionPlayer key={motion} ws={ws} asset={motion} name={name} compact /> : null}
             {video ? <p className="small" style={{ margin: '2px 0 0' }}><a href={video} target="_blank" rel="noopener noreferrer">Watch how it&apos;s done</a></p> : null}
-            <p className="small lasttime">{last ? <>Last time ({dayLabel(last.date)}): {last.sets.map((s) => `${fromStoredKg(s.kg, unit)} ${unit} × ${s.reps}`).join(', ')}</> : <span className="muted">No earlier result for this exercise yet.</span>}</p>
             {usable.length ? (
               <div className="swap">
                 <label className="small" htmlFor={`swap-${x.exercise_id}`}>Exercise to do</label>
@@ -175,21 +212,25 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
                 </select>
               </div>
             ) : null}
-            <div className="sets small muted" aria-hidden="true"><span>Set</span><span>{unit}</span><span>Reps</span><span>Warm-up</span></div>
-            {rows.map((r, i) => r.slot !== x.exercise_id ? null : (
-              <div className="sets" key={i}>
-                <span>{r.set_number}</span>
-                <input aria-label={`${name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step={unit === 'lb' ? 1 : 0.5} value={r.kg} onChange={(e) => update(i, 'kg', e.target.value)} />
-                <input aria-label={`${name} set ${r.set_number} reps`} inputMode="numeric" type="number" min={0} max={200} step={1} value={r.reps} onChange={(e) => update(i, 'reps', e.target.value)} />
-                <label className="wu"><input type="checkbox" checked={!!r.warmup} onChange={() => toggleWarmup(i)} aria-label={`${name} set ${r.set_number} is a warm-up`} /></label>
-              </div>
-            ))}
+            <div className="setgrid">
+              <div className="sets small muted sethead" aria-hidden="true"><span>Set</span><span>{unit}</span><span>Reps</span><span>Warm-up</span></div>
+              {rows.map((r, i) => r.slot !== x.exercise_id ? null : (
+                <div className={`sets${r.reps.trim() !== '' ? ' done' : ''}`} key={i}>
+                  <span>{r.set_number}</span>
+                  <input aria-label={`${name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step={unit === 'lb' ? 1 : 0.5} value={r.kg} onChange={(e) => update(i, 'kg', e.target.value)} />
+                  <input aria-label={`${name} set ${r.set_number} reps`} inputMode="numeric" type="number" min={0} max={200} step={1} value={r.reps} onChange={(e) => update(i, 'reps', e.target.value)} />
+                  <label className="wu"><input type="checkbox" checked={!!r.warmup} onChange={() => toggleWarmup(i)} aria-label={`${name} set ${r.set_number} is a warm-up`} /></label>
+                </div>
+              ))}
+            </div>
           </section>
         )
       })}
-      <p className="small muted">Leave reps empty for a set you skipped. What you type is kept on this phone until you save.</p>
-      <p role="status" aria-live="polite">{msg}</p>
-      <button className="btn" type="button" disabled={pending} onClick={submit}>{pending ? 'Saving…' : 'Save workout'}</button>
+      <div className="card lxsave">
+        <p className="small muted">Leave reps empty for a set you skipped. What you type is kept on this phone until you save.</p>
+        <p role="status" aria-live="polite">{msg}</p>
+        <button className="btn" type="button" disabled={pending} onClick={submit}>{pending ? 'Saving…' : 'Save workout'}</button>
+      </div>
     </div>
   )
 }

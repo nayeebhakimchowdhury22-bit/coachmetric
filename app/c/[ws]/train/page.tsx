@@ -7,6 +7,7 @@ import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { Photo } from '@/components/Photo'
 import { programmePhoto } from '@/lib/photos'
 import { motionIndex } from '@/lib/app/motion-data'
+import { toneOf, cap } from '@/lib/app/exercises'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,15 +43,16 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     ...(s ?? []).flatMap((x) => x.session_exercises.flatMap((r) => [r.exercise_id as string, ...((r.alternatives ?? []) as string[])])),
     ...(logs ?? []).flatMap((l) => l.set_logs.flatMap((x) => [x.exercise_id as string, ...(x.substitute_for ? [x.substitute_for as string] : [])])),
   ])]
-  const exercises: { id: string; name: string; cues: string | null; video_url: string | null }[] = []
+  const exercises: { id: string; name: string; cues: string | null; video_url: string | null; muscle_group: string | null; equipment: string | null }[] = []
   for (let i = 0; i < needed.length; i += 200) {
-    const { data } = await supabase.from('exercises').select('id, name, cues, video_url').in('id', needed.slice(i, i + 200))
+    const { data } = await supabase.from('exercises').select('id, name, cues, video_url, muscle_group, equipment').in('id', needed.slice(i, i + 200))
     exercises.push(...(data ?? []))
   }
   const demo = (id: string) => motion.get(id)?.asset ?? null
   const week = sessionItems(((planned.data ?? []) as Planned[]).map((p) => ({ ...p, local_time: p.local_time.slice(0, 5) })),
     (weekLogs.data ?? []).map((l) => ({ ...l, session_name: null })), today).filter((i) => i.kind === 'session')
   const exName = (id: string) => exercises.find((e) => e.id === id)?.name ?? 'Exercise'
+  const muscleOf = (id: string) => exercises.find((e) => e.id === id)?.muscle_group ?? null
 
   let sessions: Session[] = []
   let suggested = ''
@@ -77,9 +79,9 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
       exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((row) => {
         const e = toEditorExercise(row)
         return {
-          ...e, name: exName(e.exercise_id), cues: info(e.exercise_id)?.cues ?? null, video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
+          ...e, name: exName(e.exercise_id), muscle: info(e.exercise_id)?.muscle_group ?? null, equipment: info(e.exercise_id)?.equipment ?? null, cues: info(e.exercise_id)?.cues ?? null, video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
           kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id),
-          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), cues: info(a)?.cues ?? null, video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
+          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: info(a)?.cues ?? null, video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
         }
       }),
     }))
@@ -93,13 +95,14 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     <>
       <PageHeader title="Train" sub={assignment && sessions.length ? 'Pick a session, log each set as you go, then save.' : undefined} />
       {pv && sessions.length ? (
-        <section className="card progcard">
+        <section className="card progcard" aria-label="Your programme">
           <span className="progcover" aria-hidden="true"><Photo k={programmePhoto(pv.programmes.name, pv.programmes.id)} sizes="96px" /></span>
-          <div>
-            <span className="eyebrow small muted">Your programme</span>
-            <h2>{pv.programmes.name}</h2>
-            <span className="small muted">{sessions.length} session{sessions.length === 1 ? '' : 's'} · <span className="pill grey">version {pv.version}</span></span>
-          </div>
+          <dl className="exfacts progfacts">
+            <div className="fact big tn-used"><dt>Your programme</dt><dd>{pv.programmes.name}<span className="sub">Version {pv.version}</span></dd></div>
+            <div className="fact tn-equip"><dt>Sessions</dt><dd>{sessions.length}<span className="sub">in this programme</span></dd></div>
+            {week.length ? <div className="fact tn-core"><dt>This week</dt><dd>{week.filter((i) => i.status === 'done').length} of {week.length}<span className="sub">sessions done</span></dd></div> : null}
+            <div className="fact tn-cat"><dt>Next up</dt><dd>{sessions.find((x) => x.id === suggested)?.name ?? sessions[0]!.name}</dd></div>
+          </dl>
         </section>
       ) : null}
       {week.length ? (
@@ -129,10 +132,10 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
           for (const s of l.set_logs) byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), { set_number: s.set_number, kg: Number(s.kg), reps: s.reps }])
           return (
             <details className="card" key={l.id}>
-              <summary><span className="wdate">{label(l.local_date)}</span> <span>{(l.programme_sessions as unknown as { name: string } | null)?.name}</span></summary>
+              <summary><span className="wdate">{label(l.local_date)}</span> <span>{(l.programme_sessions as unknown as { name: string } | null)?.name}</span><span className="small muted wcount">{byEx.size} exercise{byEx.size === 1 ? '' : 's'} · {l.set_logs.length} sets</span></summary>
               <table><tbody>
                 {[...byEx].map(([ex, sets]) => (
-                  <tr key={ex}><th scope="row">{exName(ex)}{insteadOf.has(ex) ? <span className="small muted"> (instead of {exName(insteadOf.get(ex)!)})</span> : null}</th><td>{sets.sort((a, b) => a.set_number - b.set_number).map((s) => `${s.kg}×${s.reps}`).join(', ')}</td></tr>
+                  <tr key={ex}><th scope="row">{muscleOf(ex) ? <span className={`mtag sm tn-${toneOf(muscleOf(ex)!)}`}>{cap(muscleOf(ex)!)}</span> : null} {exName(ex)}{insteadOf.has(ex) ? <span className="small muted"> (instead of {exName(insteadOf.get(ex)!)})</span> : null}</th><td>{sets.sort((a, b) => a.set_number - b.set_number).map((s) => `${s.kg}×${s.reps}`).join(', ')}</td></tr>
                 ))}
               </tbody></table>
             </details>

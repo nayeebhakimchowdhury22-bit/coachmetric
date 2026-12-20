@@ -45,10 +45,10 @@ export default async function ClientProgress({ params, searchParams }: { params:
         {RANGES.map((x) => <Link key={x.k} href={x.k === '4' ? base : `${base}?range=${x.k}`} aria-current={x.k === r.k ? 'page' : undefined}>{x.label}</Link>)}
       </nav>
       <div className="progresskpis" aria-label={`Summary ${period}`}>
-        <div><b>{logged}<span className="small muted">/{r.days}</span></b><span>Days logged</span></div>
-        <div><b>{workouts.count ?? 0}</b><span>Workouts</span></div>
-        <div><b>{aSteps === null ? '–' : Math.round(aSteps).toLocaleString('en-GB')}</b><span>Average steps</span></div>
-        <div><b>{aSleep === null ? '–' : `${aSleep.toFixed(1)} h`}</b><span>Average sleep</span></div>
+        <div className="tn-used"><b>{logged}<span className="small muted">/{r.days}</span></b><span>Days logged</span></div>
+        <div className="tn-equip"><b>{workouts.count ?? 0}</b><span>Workouts</span></div>
+        <div className="tn-core"><b>{aSteps === null ? '–' : Math.round(aSteps).toLocaleString('en-GB')}</b><span>Average steps</span></div>
+        <div className="tn-cat"><b>{aSleep === null ? '–' : `${aSleep.toFixed(1)} h`}</b><span>Average sleep</span></div>
       </div>
       {(() => {
         // Only metrics with something logged in the period get a chart; the rest share one line, so the page

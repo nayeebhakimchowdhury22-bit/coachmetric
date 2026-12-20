@@ -9,7 +9,8 @@
 }
 .app.client .tb-fill { flex: 1; }
 .app.client .tb-title { display: block; color: var(--ink); }
-@media (min-width: 768px) { .app.client .topbar .tb-title { display: block; } .app.client .topbar > .brand { display: inline-flex; } }
+/* Wide screens: like the coach's top bar, the logo lives in the sidebar only; the bar names the business quietly. */
+@media (min-width: 768px) { .app.client .topbar .tb-title { display: block; color: var(--mut); font-weight: 500; } .app.client .topbar > .brand { display: none; } }
 .app.client .content { font-size: 15px; }
 .app.client p { font-size: 15px; }
 .app.client .small { font-size: 13px; }
@@ -133,10 +134,14 @@
 @media (min-width: 720px) { .app.client .chartpair { grid-template-columns: 1fr 1fr; } }
 .app.client .chartpair > .card { margin: 0; }
 .app.client .chartbox { min-width: 0; }
-.progresskpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 0 0 14px; }
-.progresskpis > div { background: var(--card); padding: 12px 14px; display: grid; gap: 2px; }
-.progresskpis b { font-size: 22px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.progresskpis span { font-size: 12.5px; color: var(--mut); }
+/* Summary tiles: the coach's coloured fact tiles (tone bar on the left, tinted fill) */
+.progresskpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.progresskpis > div { position: relative; overflow: hidden; display: grid; gap: 4px; padding: 12px 14px 12px 17px; border-radius: 12px;
+  background: color-mix(in srgb, var(--tone, var(--mut)) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--tone, var(--mut)) 22%, var(--line)); }
+.progresskpis > div::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone, var(--mut)); }
+.progresskpis b { order: 2; font-size: 22px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.progresskpis > div > span { order: 1; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--tone, var(--mut)) 80%, var(--ink)); }
+.progresskpis b span { font-size: 13px; }
 @media (min-width: 720px) { .progresskpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* Settings: grouped rows */
@@ -151,18 +156,66 @@
   .app.client .row .field, .app.client .row select { width: 100%; }
 }
 
-/* Workout logger on a phone: each exercise its own block, big set inputs, Save always in reach */
-.app.client .logger { padding: 14px; }
-.app.client .logex { margin: 14px -14px 0; padding: 14px; border-top: 1px solid var(--line); }
-.app.client .logex > .spread strong { font-size: 16px; }
-.app.client .sets { grid-template-columns: 2.2rem 1fr 1fr 4rem; }
+/* ---------- Train: the coach's exercise-page look (fact tiles, tinted cue panels) ---------- */
+/* Programme strip: cover photo beside coloured fact tiles */
+.app.client .progcard { grid-template-columns: 88px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.app.client .progcard .progcover { width: 88px; height: auto; min-height: 88px; }
+.progfacts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+@media (max-width: 560px) {
+  .app.client .progcard { grid-template-columns: 1fr; }
+  .app.client .progcard .progcover { width: 100%; height: 96px; min-height: 0; }
+  .progfacts { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .progfacts .fact.big { grid-column: 1 / -1; }
+}
+
+/* Workout logger: a card per exercise, prescription as tiles, sets in a tidy grid, Save always in reach */
+.app.client .logger { display: grid; gap: 14px; margin: 0 0 18px; }
+.app.client .logger > .card { margin: 0; }
+.lxsession label { margin-top: 0; }
+.lxcount { margin: 8px 0 0; }
+.app.client .logex { margin: 0; padding: 16px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.app.client .logex > * { margin: 0; }
+.lxhead { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; }
+.lxnum { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--tone, var(--mut)) 14%, var(--card)); color: color-mix(in srgb, var(--tone, var(--mut)) 80%, var(--ink));
+  border: 1px solid color-mix(in srgb, var(--tone, var(--mut)) 26%, var(--line)); }
+.app.client .lxtitle h3 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; line-height: 1.3; }
+.lxtitle .exmeta { margin-top: 4px; }
+.rxfacts { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.rxfacts .fact { padding: 10px 12px 10px 15px; gap: 4px; border-radius: 10px; }
+.rxfacts .fact dt { font-size: 10.5px; }
+.rxfacts .fact dd { font-size: 15px; }
+.rxfacts .lxnone { margin: 0; font-size: 13.5px; }
+.lxnotes { margin: 0; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.lxnotes .notebox { padding: 12px 14px; }
+.lxnotes h4 { margin: 0 0 6px; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.lxnotes h4::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--em-hi); }
+.lxnotes p { margin: 0; color: var(--ink); line-height: 1.5; font-size: 14.5px; }
+.notebox.coachnote-box { --tone: light-dark(#b45309, #fbbf24); background: color-mix(in srgb, var(--tone) 7%, var(--card)); border-color: color-mix(in srgb, var(--tone) 24%, var(--line)); }
+.notebox.coachnote-box h4::before { background: var(--tone); }
+.app.client .logex .swap { max-width: 420px; }
+.setgrid { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.app.client .setgrid .sets { margin: 0; padding: 6px 10px; grid-template-columns: 2.2rem 1fr 1fr 4rem; gap: 8px; border-top: 1px solid var(--line); }
+.app.client .setgrid .sethead { border-top: 0; background: var(--raise); padding: 8px 10px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.app.client .setgrid .sets.done { background: color-mix(in srgb, var(--tone, var(--em-hi)) 5%, var(--card)); }
+.app.client .setgrid .sets > span:first-child { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--raise); font-weight: 650; font-size: 13.5px; }
+.app.client .setgrid .sethead > span:first-child { background: none; width: auto; height: auto; place-items: start; }
+.app.client .setgrid .sets.done > span:first-child { background: color-mix(in srgb, var(--tone, var(--em-hi)) 18%, var(--card)); color: color-mix(in srgb, var(--tone, var(--em-hi)) 80%, var(--ink)); }
 .app.client .sets input { text-align: center; font-size: 18px !important; font-weight: 600; min-height: 48px !important; }
 .app.client .sets.small.muted span { text-align: center; }
-.app.client .sets.small.muted span:first-child, .app.client .sets > span:first-child { text-align: left; font-weight: 600; }
-.app.client .lasttime { background: var(--raise); border-radius: 8px; padding: 6px 10px; margin: 8px 0 4px; }
+.lxsave { display: grid; gap: 8px; }
+.lxsave p { margin: 0; }
+.lxsave p[role=status]:empty { display: none; }
+@media (min-width: 768px) { .lxsave .btn { justify-self: start; } }
 @media (max-width: 767px) {
-  .app.client .logger > .btn { width: 100%; position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 6px 18px rgb(15 23 42 / .18); }
+  .app.client .logex { padding: 14px 12px; }
+  .rxfacts { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rxfacts .fact:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .app.client .setgrid .sets { grid-template-columns: 2rem 1fr 1fr 3.2rem; padding: 6px 8px; }
+  .app.client .lxsave .btn { width: 100%; position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 6px 18px rgb(15 23 42 / .18); }
 }
+.wlist summary .wcount { margin-left: auto; }
+.app.client .wlist th .mtag { margin-right: 6px; vertical-align: 1px; }
 
 /* ---------- Today: daily check-in beside to-dos on wide screens ---------- */
 .cgrid { display: flex; flex-direction: column; gap: 14px; }
@@ -210,3 +263,9 @@
 .app.client details.skipcard > summary h2 { margin: 0; font-size: 15px; }
 .app.client details.skipcard[open] > summary { margin-bottom: 10px; }
 .app.client .stat.statlink { color: inherit; text-decoration: none; }
+/* A single chart uses the full width instead of leaving half the row empty */
+.app.client .chartpair > .card:only-child { grid-column: 1 / -1; }
+.app.client .chartpair { margin-bottom: 14px; }
+/* Daily log: a colour dot per metric, the same tones as the coach's fact tiles */
+.dmetric .numrow > label::before, .dmetric .scale5 > legend::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 2px; background: var(--tone, var(--mut)); }
+.dmetric.filled .numfield input { border-color: color-mix(in srgb, var(--tone, var(--brand)) 45%, var(--line2)); background: color-mix(in srgb, var(--tone, var(--brand)) 6%, var(--card)); }

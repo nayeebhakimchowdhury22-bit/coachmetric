@@ -4,6 +4,9 @@ import { useRouter } from 'next/navigation'
 import { saveMetric } from '@/app/actions/client'
 import { PROVIDER, isProvider } from '@/lib/wearables/catalogue'
 
+// Each metric keeps one colour, matching the coach's coloured tiles (the word is always shown too).
+const METRIC_TONE: Record<string, string> = { steps: 'core', sleep_hours: 'equip', energy: 'cat', hunger: 'chest', body_weight: 'used', weight: 'used' }
+
 export type MetricRow = {
   key: string; label: string; unit: string; min: number; max: number; step: number
   value: number | null; version: number | null; target: number | null
@@ -91,7 +94,7 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
         const msg = status[r.key] ?? (s.saved === null ? 'Not recorded' : '')
         const bad = !!status[r.key] && !/^(Saving…|Saved|Cleared)$/.test(status[r.key]!)
         return (
-          <div className={`dmetric${s.saved !== null ? ' filled' : ''}`} key={r.key}>
+          <div className={`dmetric tn-${METRIC_TONE[r.key] ?? 'full'}${s.saved !== null ? ' filled' : ''}`} key={r.key}>
             {scale ? (
               <fieldset className="scale5" disabled={readOnly}>
                 <legend>{r.label}{r.source && isProvider(r.source) && s.saved === r.value ? <span className="srcbadge">From {PROVIDER[r.source].label}</span> : null}</legend>
