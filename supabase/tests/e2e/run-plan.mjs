@@ -52,8 +52,8 @@ ok('editor shows the load back in pounds', (await q.inputValue('#load-0-0')) ===
 
 // ---- list, duplicate, validation ----
 await q.goto(`${B}/coach/${ws}/programmes`, { waitUntil: 'networkidle' })
-const row = q.locator('.proglist li', { hasText: 'Upper/lower 4 days' })
-ok('list shows session count and ordered labels', (await row.innerText()).includes('4 sessions: Upper A, Lower A, Upper B, Lower B'))
+const row = q.locator('.pg-card', { hasText: 'Upper/lower 4 days' })
+ok('list shows session count and ordered labels', (await row.locator(".pg-sessions li").allInnerTexts()).map((t) => t.replace(/^\d+\s*/, "")).join(",") === "Upper A,Lower A,Upper B,Lower B" && (await row.innerText()).includes("4 sessions"))
 await q.screenshot({ path: `${SHOTS}/36-coach-programmes-list.png` })
 await row.getByRole('button', { name: 'Duplicate Upper/lower 4 days' }).click()
 await q.waitForURL((u) => /programmes\/[0-9a-f-]{36}$/.test(u.pathname) && !u.pathname.endsWith(pid))
