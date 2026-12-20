@@ -23,6 +23,8 @@ export function tokenFromHash(hash: string): string | null {
 
 // Database errors are mapped to plain messages. Unknown errors never leak details.
 const known: Record<string, string> = {
+  business_invalid: 'Enter your business name (up to 80 characters).',
+  busy: 'Lots of coaches are joining right now. Please try again in a few minutes.',
   motion_import_invalid: 'That file has no rows this page can import.',
   motion_renderer_invalid: 'Those renderer files are not the packaged vector.js and press.js.',
   motion_renderer_missing: 'Upload the renderer files (vector.js and press.js) before the manifest.',
@@ -60,7 +62,7 @@ const known: Record<string, string> = {
   already_member: "You're already a member of this coaching business.",
   adult_required: 'CoachMetric is for adults only.',
   plan_capacity: 'This coaching plan is full. Your coach needs to free up a place first.',
-  approval_invalid: "We couldn't find an approval for this email.",
+  approval_invalid: "We couldn't find a sign-up for this email, or it has expired. Start again from Join now.",
   forbidden: "You don't have access to do that.",
   paused: 'This is paused for a short while. Please try again later.',
   name_invalid: 'Enter your name.',

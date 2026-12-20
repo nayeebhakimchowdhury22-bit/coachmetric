@@ -1,0 +1,66 @@
+'use client'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState, useTransition } from 'react'
+import { startCoachSignup } from '@/app/actions/coach'
+import { verifyCode } from '@/app/actions/auth'
+import { AuthFrame } from '@/components/AuthFrame'
+
+// "Join now": a coach creates their account. Business name and email, then the emailed code; after that
+// /home sends them to /welcome to create the workspace (free Starter plan) and set up their authenticator.
+export default function Start() {
+  const router = useRouter()
+  const [step, setStep] = useState<'details' | 'code'>('details')
+  const [business, setBusiness] = useState('')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+  const [plan, setPlan] = useState<string | null>(null)
+  useEffect(() => { const p = new URLSearchParams(location.search).get('plan'); if (p === 'pro' || p === 'elite') setPlan(p === 'pro' ? 'Pro' : 'Elite') }, [])
+
+  const send = (e: React.FormEvent) => {
+    e.preventDefault(); setMsg(null)
+    start(async () => {
+      const r = await startCoachSignup(email, business)
+      if (!r.ok) return setMsg(r.error)
+      setStep('code')
+    })
+  }
+  const check = (e: React.FormEvent) => {
+    e.preventDefault(); setMsg(null)
+    start(async () => {
+      const r = await verifyCode(email, code)
+      if (!r.ok) return setMsg(r.error)
+      router.replace('/home')
+    })
+  }
+
+  return (
+    <AuthFrame mood="setup" eyebrow="Join CoachMetric" title="Create your coach account"
+      intro={<p>Free for up to 5 clients, with every feature. No card and no password: we email you a code.</p>}>
+      {plan ? <p className="notice small">You’ll start free on Starter. Move up to {plan} when you need more than 5 client places.</p> : null}
+      {step === 'details' ? (
+        <form onSubmit={send} className="card" noValidate>
+          <label htmlFor="business">Business name</label>
+          <input id="business" autoComplete="organization" required maxLength={80} value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="As your clients know it" />
+          <label htmlFor="email">Email address</label>
+          <input id="email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-describedby="start-msg" />
+          <p id="start-msg" role="alert">{msg}</p>
+          <button className="btn" disabled={pending} type="submit">{pending ? 'Sending…' : 'Join now'}</button>
+          <p className="small muted">CoachMetric is for coaching adults (18 and over).</p>
+        </form>
+      ) : (
+        <form onSubmit={check} className="card" noValidate>
+          <p>We’ve sent a code to {email}. It expires in a few minutes.</p>
+          <label htmlFor="code">Code</label>
+          <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6,10}" maxLength={10} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-describedby="code-msg" />
+          <p id="code-msg" role="alert">{msg}</p>
+          <button className="btn" disabled={pending} type="submit">{pending ? 'Checking…' : 'Continue'}</button>{' '}
+          <button className="link" type="button" onClick={() => { setStep('details'); setCode(''); setMsg(null) }}>Change my details</button>
+        </form>
+      )}
+      <p className="small">Already have an account? <Link href="/sign-in">Sign in</Link>. Joining as a client? Use the invitation link your coach sent you.</p>
+    </AuthFrame>
+  )
+}

@@ -7,17 +7,18 @@ import { Icon } from './Icon'
 export const CONTACT = 'hello@coachmetric.app'
 type Plan = { key: string; name: string; price: number | null; upTo: number | null; blurb: string; points: string[]; cta: string }
 export const PLANS: Plan[] = [
-  { key: 'starter', name: 'Starter', price: 0, upTo: 5, blurb: 'Try it properly with your first few clients.', cta: 'Request an invite',
+  { key: 'starter', name: 'Starter', price: 0, upTo: 5, blurb: 'Try it properly with your first few clients.', cta: 'Join now',
     points: ['Up to 5 active clients', 'Every feature included', 'Free for as long as you stay at 5'] },
-  { key: 'pro', name: 'Pro', price: 25, upTo: 40, blurb: 'For a coaching business that is finding its feet.', cta: 'Request an invite',
+  { key: 'pro', name: 'Pro', price: 25, upTo: 40, blurb: 'For a coaching business that is finding its feet.', cta: 'Join now',
     points: ['Up to 40 active clients', 'Every feature included', 'Room to grow from 6 to 40 clients'] },
-  { key: 'elite', name: 'Elite', price: 50, upTo: 150, blurb: 'For a full roster and a busy Monday.', cta: 'Request an invite',
+  { key: 'elite', name: 'Elite', price: 50, upTo: 150, blurb: 'For a full roster and a busy Monday.', cta: 'Join now',
     points: ['Up to 150 active clients', 'Every feature included', 'Built to stay quick past 100 clients'] },
   { key: 'enterprise', name: 'Enterprise', price: null, upTo: null, blurb: 'Coaching more than 150 people? We will shape a plan around you.', cta: 'Get in touch',
     points: ['More than 150 active clients', 'Every feature included', 'Pricing agreed with you'] },
 ]
 const MAX = 200
 const fitFor = (n: number) => PLANS.findIndex((p) => p.upTo === null || n <= p.upTo)
+const join = (plan: string) => `/start?plan=${plan}`
 const mail = (plan: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(`CoachMetric ${plan} plan`)}&body=${encodeURIComponent('Name:\nBusiness name:\nRoughly how many clients:\n')}`
 
 // Counts up to the price the first time the card is seen (or straight away with reduced motion).
@@ -82,7 +83,7 @@ export function Pricing() {
             </p>
             <p className="pblurb">{p.blurb}</p>
             <ul className="pticks">{p.points.map((x) => <li key={x}><Icon name="check" size={16} /> {x}</li>)}</ul>
-            <a className={`btn${i === fit ? '' : ' secondary'}`} href={mail(p.name)}>{p.cta}</a>
+            <a className={`btn${i === fit ? '' : ' secondary'}`} href={p.price === null ? mail(p.name) : join(p.key)}>{p.cta}</a>
           </li>
         ))}
       </ul>
