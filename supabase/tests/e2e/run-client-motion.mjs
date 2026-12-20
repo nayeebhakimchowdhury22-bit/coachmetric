@@ -1,5 +1,5 @@
 // Client portal premium layer in a real browser: full-width desktop frame like the coach portal (Today and
-// Check-in in two columns), magnetic hero buttons, tilting hero tiles, card spotlight, scroll reveal, sticky
+// Check-in in two columns), no decorative motion (cursor, magnetic, tilt, spotlight, scroll reveal), sticky
 // top bar, hover feedback, the Log dropdown, custom cursor (mouse only), smooth scrolling and back to top.
 // Phones and reduced motion stay still and fully visible. Run after reset.sh. Invented people only.
 // SHOTS=<dir> saves screenshots.
@@ -44,31 +44,17 @@ ok('Today: daily check-in and to-dos side by side', side.x > main.x + main.width
 ok('smooth scrolling on', (await p.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)) === 'smooth')
 await shot(p, 'client-desktop-today')
 
-// 2. Custom cursor (mouse), hidden until the pointer moves.
-ok('cursor ring present but hidden before moving', (await p.locator('.cursor.gone').count()) === 1)
-await p.mouse.move(700, 500); await wait(120)
-ok('cursor follows the pointer', /700px 500px/.test(await p.locator('.cursor').evaluate((el) => el.style.translate)) && !(await p.locator('.cursor').evaluate((el) => el.classList.contains('gone'))))
-
-// 3. Magnetic hero button.
-const cta = p.getByRole('link', { name: 'Log today' })
+// 2-5. The decorative layer is gone: no cursor ring, no magnetic or tilting elements, no pointer spotlight.
+ok('no custom cursor ring', (await p.locator('.cursor').count()) === 0)
+const cta = p.locator('.cacts').getByRole('link', { name: 'Log today' })
 const bb = await cta.boundingBox()
 await p.mouse.move(bb.x + bb.width * 0.9, bb.y + bb.height * 0.2); await wait(150)
-ok('hero button is magnetic', await cta.evaluate((el) => el.classList.contains('magnet') && getComputedStyle(el).transform !== 'none'))
-await p.mouse.move(700, 600); await wait(200)
-ok('it springs back', !(await cta.evaluate((el) => el.classList.contains('magnet'))))
-
-// 4. Tilt on the hero tiles.
-const tile = p.locator('.stats3 .stat[data-tilt]').first()
-const tb = await tile.boundingBox()
-await p.mouse.move(tb.x + tb.width * 0.9, tb.y + tb.height * 0.9); await wait(150)
-ok('hero tile tilts toward the pointer', await tile.evaluate((el) => el.classList.contains('tilting') && el.style.getPropertyValue('--ry') !== ''))
-
-// 5. Spotlight on cards.
+ok('header button stays put under the pointer', await cta.evaluate((el) => !el.classList.contains('magnet') && getComputedStyle(el).transform === 'none'))
+ok('week figures are a plain strip (no tilting tiles)', (await p.locator('.weekstrip > div').count()) === 3 && (await p.locator('[data-tilt]').count()) === 0)
 const card = p.locator('.dailycard')
 const cb = await card.boundingBox()
 await p.mouse.move(cb.x + 120, cb.y + 80); await wait(150)
-ok('card spotlight follows the pointer', (await card.evaluate((el) => el.style.getPropertyValue('--mx'))) === '120px')
-ok('spotlight shows on hover', (await card.evaluate((el) => getComputedStyle(el, '::before').opacity)) !== '0')
+ok('cards have no pointer spotlight', (await card.evaluate((el) => el.style.getPropertyValue('--mx'))) === '')
 
 // 6. Log dropdown.
 await p.getByRole('button', { name: 'Log' }).click(); await wait(150)
@@ -76,12 +62,10 @@ const items = await p.locator('#cm-new .mitem').allInnerTexts()
 ok('Log dropdown lists quick actions', items.length >= 4 && items.some((t) => /Daily log/.test(t)) && items.some((t) => /Progress photo/.test(t)), items.join(', '))
 await p.keyboard.press('Escape')
 
-// 7. Scroll: reveal, sticky top bar, back to top.
+// 7. Scroll: content is visible without waiting to be scrolled to, sticky top bar, back to top.
 await p.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' })
-const lowCard = p.locator('.content .card[data-reveal]').last()
-ok('cards below the fold wait to reveal', await lowCard.evaluate((el) => !el.classList.contains('in')))
+ok('cards below the fold are already visible (no scroll reveal)', await p.locator('.content .card').last().evaluate((el) => getComputedStyle(el).opacity === '1' && !el.hasAttribute('data-reveal')))
 await p.mouse.wheel(0, 3000); await wait(1200)
-ok('they appear once scrolled to', await lowCard.evaluate((el) => el.classList.contains('in')))
 const top = await p.locator('.topbar').boundingBox()
 ok('top bar stays at the top when scrolled', top.y <= 1 && await p.evaluate(() => document.documentElement.classList.contains('scrolled')))
 const up = p.getByRole('button', { name: 'Back to top' })
@@ -101,7 +85,7 @@ await ph.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 const pt = await ph.locator('.tasklist').boundingBox(), pd = await ph.locator('.dailycard').boundingBox()
 ok('phone: to-dos sit above the daily check-in', pt.y + pt.height <= pd.y + 1)
 ok('phone: no custom cursor', (await ph.locator('.cursor').count()) === 0)
-ok('phone: hero button full width-ish', (await ph.getByRole('link', { name: 'Log today' }).boundingBox()).width > 250)
+ok('phone: header actions share the full width', (await ph.locator('.cacts').boundingBox()).width > 340)
 await shot(ph, 'client-phone-today')
 
 // 10. Reduced motion: still and fully visible.

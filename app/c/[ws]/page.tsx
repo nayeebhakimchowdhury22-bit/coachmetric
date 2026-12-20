@@ -11,11 +11,9 @@ import { DayPicker } from '@/components/client/DayPicker'
 import { TaskRow } from '@/components/client/TaskRow'
 import { myThread } from '@/lib/app/message-data'
 import { PhotoPicker, type DayPhoto } from '@/components/client/PhotoPicker'
-import { greeting } from '@/lib/app/dashboard'
 import { nextSession } from '@/lib/app/plan'
 import { Icon } from '@/components/Icon'
 import { ActionTicks } from '@/components/ActionTicks'
-import { Photo } from '@/components/Photo'
 import '@/app/wearables.css'
 import { loadAutofill } from '@/lib/wearables/autofill'
 import { Autofill } from '@/components/wearables/Autofill'
@@ -74,27 +72,23 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const dayName = isToday ? 'Today' : new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
   return (
     <div className="ctoday">
-      <section className="hero withphoto chero rise">
-        <Photo k="clientToday" className="herophoto" priority sizes="(min-width: 768px) 1200px, 100vw" position="50% 45%" />
+      <header className="chead">
         <div>
-          <p className="eyebrow">{fmt(date)}</p>
-          <h1>{isToday ? `${greeting(new Date(), workspace.time_zone)}, ${first}` : 'Looking back'}</h1>
-          <p className="herosub">{days7 >= 5 ? 'Great consistency this week. Keep it going.' : 'Small entries every day add up. Log what you can.'}</p>
-          {isToday && !archived ? (
-            <div className="heroacts">
-              <a className="btn light" href="#daily" data-magnetic>Log today</a>
-              {next ? <Link className="btn ghostlight" href={`/c/${ws}/train?session=${next.id}`} data-magnetic>Start {next.name}</Link> : null}
-            </div>
-          ) : null}
+          <p className="cdate">{fmt(date)}</p>
+          <h1>{isToday ? `Hi, ${first}` : dayName}</h1>
         </div>
-        <div className="stats3" aria-label="Your week">
-          <div className="stat" data-tilt="10"><b>{days7}/7</b><span>Days logged</span><span className="ring" style={{ ['--p' as string]: Math.round((days7 / 7) * 100) }}><i /></span></div>
-          <div className="stat" data-tilt="10"><b>{trained.count ?? 0}</b><span>Workouts this week</span></div>
-          {lastCheckin.data || archived
-            ? <div className="stat" data-tilt="10"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Weekly check-in'}</span></div>
-            : <Link className="stat statlink" href={`/c/${ws}/checkin`} data-tilt="10"><b>Due</b><span>Weekly check-in</span></Link>}
-        </div>
-      </section>
+        {isToday && !archived ? (
+          <div className="cacts">
+            {next ? <Link className="btn" href={`/c/${ws}/train?session=${next.id}`}>Start {next.name}</Link> : null}
+            <a className={next ? 'btn secondary' : 'btn'} href="#daily">Log today</a>
+          </div>
+        ) : null}
+      </header>
+      <dl className="weekstrip" aria-label="Your week">
+        <div><dt>Days logged</dt><dd>{days7}<span>/7</span></dd></div>
+        <div><dt>Workouts this week</dt><dd>{trained.count ?? 0}</dd></div>
+        <div><dt>Weekly check-in</dt><dd>{lastCheckin.data ? 'Sent' : archived ? '–' : <Link href={`/c/${ws}/checkin`}>Due</Link>}</dd></div>
+      </dl>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
 
       {/* Desktop: the daily check-in on the left, to-dos and the rest beside it. Phones: one column, to-dos first. */}
@@ -133,8 +127,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           ) : null}
 
           {next && !archived ? (
-            <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession withcover" data-tilt="4" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-              <span className="nscover" aria-hidden="true"><Photo k="strength" sizes="96px" /></span>
+            <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession">
               <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
               <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
               <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>

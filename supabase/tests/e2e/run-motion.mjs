@@ -1,6 +1,6 @@
 // Interaction layer in a real browser: smooth scroll, sticky nav, Features dropdown (mouse, keyboard, Escape),
-// magnetic buttons, tilt cards, pointer spotlight, scroll reveal, custom cursor, back to top, and that reduced
-// motion and touch screens get a still, fully visible page. Run after reset.sh. Invented people only.
+// back to top, and that the decorative layer removed in the Dec 2026 redesign (custom cursor, magnetic buttons,
+// tilt, pointer spotlight, scroll reveal) stays gone; reduced motion and touch screens get a still page. Run after reset.sh. Invented people only.
 // SHOTS=<dir> saves screenshots there.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -26,23 +26,14 @@ const tf = (loc) => loc.evaluate((el) => getComputedStyle(el).transform)
 const p = await page(null)
 await p.goto(B + '/', { waitUntil: 'networkidle' })
 ok('smooth scrolling on', (await p.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)) === 'smooth')
-ok('custom cursor ring present', (await p.locator('.cursor').count()) === 1)
-await p.mouse.move(400, 400); await wait(100)
-ok('cursor follows the pointer', /400px 400px/.test(await p.locator('.cursor').evaluate((el) => el.style.translate)))
-ok('system pointer stays', (await p.evaluate(() => getComputedStyle(document.body).cursor)) !== 'none')
-
-// Reveal: a section below the fold starts hidden and shows once scrolled to.
-const below = p.locator('.faqlist[data-reveal]') // the last revealed block before the footer
-ok('below-fold section waits to reveal', await below.evaluate((el) => !el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) < 0.01), await below.evaluate((el) => el.className + ' ' + getComputedStyle(el).opacity + ' ' + el.getBoundingClientRect().top + ' ' + scrollY))
+ok('no custom cursor ring', (await p.locator('.cursor').count()) === 0)
+ok('nothing waits to be scrolled into view', (await p.locator('[data-reveal]').count()) === 0 && (await p.locator('.faqlist').evaluate((el) => getComputedStyle(el).opacity)) === '1')
 ok('hero is visible at once', (await p.locator('.lphero h1').evaluate((el) => getComputedStyle(el).opacity)) === '1')
-
-// Magnetic hero button.
 const cta = p.locator('.lpcta .btn').first()
 const bb = await cta.boundingBox()
 await p.mouse.move(bb.x + bb.width * 0.85, bb.y + bb.height * 0.3); await wait(150)
-ok('magnetic button drifts toward the pointer', (await tf(cta)) !== 'none' && await cta.evaluate((el) => el.classList.contains('magnet')))
+ok('buttons do not drift toward the pointer', (await tf(cta)) === 'none' && !(await cta.evaluate((el) => el.classList.contains('magnet'))))
 await p.mouse.move(10, 600); await wait(250)
-ok('magnetic button springs back', !(await cta.evaluate((el) => el.classList.contains('magnet'))))
 
 // Features dropdown: hover, click, keyboard, Escape.
 const menuBtn = p.getByRole('button', { name: 'Features' })
@@ -62,19 +53,15 @@ ok('menu closed after choosing', (await menuBtn.getAttribute('aria-expanded')) =
 ok('nav marked scrolled', await p.evaluate(() => document.documentElement.classList.contains('scrolled')))
 ok('nav pinned to the top', Math.round((await p.locator('.lnavwrap').boundingBox()).y) === 0)
 
-// Tilt and spotlight on a photo tile.
-await p.locator('#styles').scrollIntoViewIfNeeded(); await wait(900)
+// Photo tiles hold still under the pointer.
+await p.locator('#styles').scrollIntoViewIfNeeded(); await wait(300)
 const tile = p.locator('.lptile').first()
 const tb = await tile.boundingBox()
-await p.mouse.move(tb.x + tb.width * 0.85, tb.y + tb.height * 0.2); await wait(500)
-ok('tile tilts toward the pointer', /matrix3d/.test(await tf(tile)))
-ok('spotlight follows inside the tile', (await tile.evaluate((el) => el.style.getPropertyValue('--mx'))) !== '')
-ok('spotlight shows on hover', (await tile.evaluate((el) => getComputedStyle(el, '::before').opacity)) === '1')
-if (SHOTS) await p.screenshot({ path: `${SHOTS}/96-landing-tilt.png` })
+await p.mouse.move(tb.x + tb.width * 0.85, tb.y + tb.height * 0.2); await wait(300)
+ok('tiles do not tilt', (await tf(tile)) === 'none')
 
-// Reveal happened, back to top appears and works.
-await p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await wait(1200)
-ok('scrolled sections revealed', (await below.evaluate((el) => getComputedStyle(el).opacity)) === '1')
+// Back to top appears and works.
+await p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await wait(800)
 const top = p.getByRole('button', { name: 'Back to top' })
 ok('back to top visible far down', await top.isVisible())
 await top.click(); await wait(1500)
@@ -100,18 +87,14 @@ ok('phone: no cursor ring', (await m.locator('.cursor').count()) === 0)
 ok('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
 await m.context().close()
 
-// 4. Coach portal: spotlight on KPI cards, magnetic Today buttons, back to top, no cursor ring.
+// 4. Coach portal: still figures, back to top, no cursor ring, menus open on top.
 const c = await page('coach')
 await c.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 ok('portal: no cursor ring', (await c.locator('.cursor').count()) === 0)
 const kpi = c.locator('.statcard').first()
 const kb = await kpi.boundingBox()
-await c.mouse.move(kb.x + 30, kb.y + 20); await wait(500)
-ok('portal: KPI spotlight', (await kpi.evaluate((el) => getComputedStyle(el, '::before').opacity)) === '1')
-const inv = c.locator('.wacts').getByRole('link', { name: 'Invite client' })
-const ib = await inv.boundingBox()
-await c.mouse.move(ib.x + ib.width * 0.85, ib.y + ib.height * 0.3); await wait(150)
-ok('portal: magnetic Invite button', await inv.evaluate((el) => el.classList.contains('magnet')))
+await c.mouse.move(kb.x + 30, kb.y + 20); await wait(300)
+ok('portal: no spotlight on KPI figures', (await kpi.evaluate((el) => el.style.getPropertyValue('--mx'))) === '')
 ok('portal: Today panels visible', (await c.locator('.todaygrid').evaluate((el) => getComputedStyle(el).opacity)) === '1')
 ok('portal: back to top present but hidden at the top', (await c.locator('.totop').count()) === 1 && !(await c.locator('.totop').isVisible()))
 // Account menu (an existing dropdown) still opens above the page.
@@ -121,7 +104,7 @@ await c.keyboard.press('Escape')
 await c.locator('.topbar').getByRole('button', { name: 'New', exact: true }).click(); await wait(200)
 const nb = await c.locator('#cm-new').boundingBox()
 ok('portal: New menu opens on top of the cards', await c.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('#cm-new'), { x: nb.x + nb.width / 2, y: nb.y + nb.height - 8 }))
-if (SHOTS) await c.screenshot({ path: `${SHOTS}/97-today-spotlight.png` })
+if (SHOTS) await c.screenshot({ path: `${SHOTS}/97-today.png` })
 await c.context().close()
 
 await browser.close()

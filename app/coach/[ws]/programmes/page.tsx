@@ -2,8 +2,6 @@ import Link from 'next/link'
 import { loadCoach } from '@/lib/app/context'
 import { DuplicateButton } from './DuplicateButton'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
-import { Photo } from '@/components/Photo'
-import { programmePhoto } from '@/lib/photos'
 import { cap } from '@/lib/app/exercises'
 import { focusOf, sessionTone, totalSets, matchesFilter, parseFilter, PROG_FILTERS } from '@/lib/app/programmes'
 
@@ -87,9 +85,6 @@ export default async function Programmes({ params, searchParams }: { params: Pro
             <ul className="pg-grid">
               {shownCards.map((p) => (
                 <li key={p.id} className="pg-card">
-                  <span className="pg-cover" aria-hidden="true">
-                    <Photo k={programmePhoto(p.name, p.id)} sizes="(max-width: 640px) 100vw, 360px" />
-                  </span>
                   <span className="pg-state">
                     {p.live !== null ? <span className="pg-badge live">Live · v{p.live}</span> : null}
                     {p.draft ? <span className="pg-badge draft">{p.live !== null ? 'Draft changes' : 'Draft'}</span> : null}
@@ -116,7 +111,7 @@ export default async function Programmes({ params, searchParams }: { params: Pro
                     </span>
                     <span className="pg-actions">
                       <DuplicateButton ws={ws} programmeId={p.id} name={p.name} compact />
-                      <Link className="btn small" href={`/coach/${ws}/programmes/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>
+                      <Link className="btn small secondary" href={`/coach/${ws}/programmes/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>
                     </span>
                   </div>
                 </li>

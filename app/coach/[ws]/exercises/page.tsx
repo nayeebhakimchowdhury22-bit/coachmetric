@@ -37,7 +37,7 @@ export default async function Exercises({ params }: { params: Promise<{ ws: stri
 
   return (
     <>
-      <PageHeader title="Exercises" sub="Editing a built-in exercise makes your own copy. Catalogue exercises with an approved animation appear in the programme builder; star any other to add it there too."
+      <PageHeader title="Exercises" sub="Built-in exercises open as your own copy when you edit them. Star an exercise to offer it in the programme builder."
         actions={<>{admin ? <Link className="btn secondary" href="/admin/motion">Review animations</Link> : null}<Link className="btn" href={`/coach/${ws}/exercises/new`}>New exercise</Link></>} />
       <ExerciseLibrary ws={ws} rows={rows} />
     </>

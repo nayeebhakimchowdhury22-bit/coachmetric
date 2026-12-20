@@ -7,7 +7,7 @@ import { Icon } from '../Icon'
 // Slide-over panel shown beside a list (client preview). It is part of the page, so it works without
 // JavaScript and its URL can be shared. Escape or the close button returns to the list, and focus goes
 // back to the control that opened it.
-export function Drawer({ title, label, closeHref, returnTo, children }: { title: string; label?: string; closeHref: string; returnTo?: string; children: React.ReactNode }) {
+export function Drawer({ title, label, closeHref, returnTo, wide, closeLabel = 'Close preview', children }: { title: string; label?: string; closeHref: string; returnTo?: string; wide?: boolean; closeLabel?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null)
   const router = useRouter()
   useEffect(() => {
@@ -26,10 +26,10 @@ export function Drawer({ title, label, closeHref, returnTo, children }: { title:
   return (
     <>
       <Link className="drawerscrim" href={closeHref} scroll={false} aria-hidden="true" tabIndex={-1} />
-      <aside className="drawer" ref={ref} tabIndex={-1} aria-label={label ?? title} role="complementary">
+      <aside className={wide ? 'drawer wide' : 'drawer'} ref={ref} tabIndex={-1} aria-label={label ?? title} role="complementary">
         <div className="drawerbar">
           <h2 id="drawer-title">{title}</h2>
-          <Link className="iconbtn" href={closeHref} scroll={false} aria-label="Close preview" title="Close (Esc)"><Icon name="x" size={16} /></Link>
+          <Link className="iconbtn" href={closeHref} scroll={false} aria-label={closeLabel} title="Close (Esc)"><Icon name="x" size={16} /></Link>
         </div>
         <div className="drawerbody">{children}</div>
       </aside>

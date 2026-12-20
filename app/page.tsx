@@ -77,7 +77,7 @@ export default function Landing() {
             <a href="#faq">FAQs</a>
           </span>
           <Link className="lsignin" href="/sign-in">Sign in</Link>
-          <Link className="btn small" href="/start" data-magnetic>Join now</Link>
+          <Link className="btn small" href="/start">Join now</Link>
         </nav>
       </header>
 
@@ -87,8 +87,8 @@ export default function Landing() {
           <h1>Coach more clients. <span>Keep every one on track.</span></h1>
           <p className="lead">Check-ins, training, habits and progress for online coaches and their clients. One app, made for the phone in their pocket.</p>
           <div className="row lpcta">
-            <Link className="btn lg" href="/start" data-magnetic>Join now <Icon name="chevron" size={18} /></Link>
-            <a className="btn lg secondary" href="#loop" data-magnetic>See how it works</a>
+            <Link className="btn lg" href="/start">Join now <Icon name="chevron" size={18} /></Link>
+            <a className="btn lg secondary" href="#loop">See how it works</a>
           </div>
           <ul className="lpticks">
             <li><Icon name="check" size={16} /> Built for phones first</li>
@@ -97,18 +97,18 @@ export default function Landing() {
           </ul>
         </div>
         <div className="lpart">
-          <div className="lpframe" data-tilt="5"><Photo k="heroCoach" priority sizes="(min-width: 960px) 50vw, 100vw" position="60% 40%" /></div>
+          <div className="lpframe"><Photo k="heroCoach" priority sizes="(min-width: 960px) 50vw, 100vw" position="60% 40%" /></div>
           <div className="lfloat lf-1" aria-hidden="true"><span className="tick"><Icon name="check" size={16} /></span><span><b>Check-in reviewed</b><small>Reply sent · Example</small></span></div>
           <div className="lfloat lf-2" aria-hidden="true"><small>Days logged this week</small><b>6/7</b><span className="ldots">{[1, 1, 1, 0, 1, 1, 1].map((d, i) => <i key={i} className={d ? 'on' : ''} />)}</span></div>
         </div>
       </section>
 
-      <section className="lwrap lpstyles" id="styles" data-reveal aria-labelledby="styles-h">
+      <section className="lwrap lpstyles" id="styles" aria-labelledby="styles-h">
         <p className="eyebrow2 dark">Who it’s for</p>
         <h2 id="styles-h" className="display">However you coach, it fits.</h2>
         <div className="lptiles">
           {STYLES.map((s) => (
-            <div key={s.h} className="lptile" data-tilt="7" data-spotlight data-reveal>
+            <div key={s.h} className="lptile">
               <Photo k={s.k} sizes="(min-width: 960px) 25vw, 50vw" />
               <div className="lptilet"><h3>{s.h}</h3><p>{s.p}</p></div>
             </div>
@@ -118,9 +118,9 @@ export default function Landing() {
 
       <section className="lwrap lprows" id="features" aria-label="Features">
         {ROWS.map((r, i) => (
-          <article key={r.h} id={r.id} className={`lprow${i % 2 ? ' flip' : ''}`} data-reveal>
+          <article key={r.h} id={r.id} className={`lprow${i % 2 ? ' flip' : ''}`}>
             <div className="lprowart" aria-hidden="true">
-              <div className="lpframe sq" data-tilt="4"><Photo k={r.k} sizes="(min-width: 960px) 45vw, 100vw" /></div>
+              <div className="lpframe sq"><Photo k={r.k} sizes="(min-width: 960px) 45vw, 100vw" /></div>
               {r.card}
             </div>
             <div className="lprowtext">
@@ -133,7 +133,7 @@ export default function Landing() {
         ))}
       </section>
 
-      <section className="lwrap ltour" id="tour" aria-labelledby="tour-h" data-reveal>
+      <section className="lwrap ltour" id="tour" aria-labelledby="tour-h">
         <p className="eyebrow2 dark">Take the tour</p>
         <h2 id="tour-h" className="display">See inside before you sign up.</h2>
         <p className="lsub">Real screens from CoachMetric, filled with made-up clients. Choose a stop, or let the tour run.</p>
@@ -141,7 +141,7 @@ export default function Landing() {
       </section>
 
       <section className="lband" id="loop" aria-labelledby="loop-h">
-        <div className="lwrap" data-reveal>
+        <div className="lwrap">
           <p className="eyebrow2">The weekly loop</p>
           <h2 id="loop-h" className="display">Their week comes to you.<br /><span>Your feedback goes straight back.</span></h2>
           <p className="lsub">The same simple rhythm for every client, every week. Here's what it looks like.</p>
@@ -149,12 +149,12 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="lwrap lfeats" id="more" aria-labelledby="feat-h" data-reveal>
+      <section className="lwrap lfeats" id="more" aria-labelledby="feat-h">
         <p className="eyebrow2 dark">And the rest</p>
         <h2 id="feat-h" className="display">Less spreadsheet. More coaching.</h2>
         <div className="feats four">
           {FEATS.map((f) => (
-            <div key={f.h} className="card feat" data-spotlight data-tilt="5">
+            <div key={f.h} className="card feat">
               <span className="chip"><Icon name={f.icon} /></span>
               <h3>{f.h}</h3>
               <p>{f.p}</p>
@@ -163,7 +163,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="lwrap lprice" id="pricing" aria-labelledby="price-h" data-reveal>
+      <section className="lwrap lprice" id="pricing" aria-labelledby="price-h">
         <p className="eyebrow2 dark">Pricing</p>
         <h2 id="price-h" className="display">Start free. Pay as your roster grows.</h2>
         <p className="lsub">Every plan has every feature. The only difference is how many clients you can coach. Your clients never pay a penny.</p>
@@ -172,12 +172,12 @@ export default function Landing() {
       </section>
 
       <section className="lwrap lfaq" id="faq" aria-labelledby="faq-h">
-        <div className="lfaqhead" data-reveal>
+        <div className="lfaqhead">
           <p className="eyebrow2 dark">FAQs</p>
           <h2 id="faq-h" className="display">Questions coaches ask us.</h2>
           <p className="lsub">Can’t see yours? Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> and the founder will reply.</p>
         </div>
-        <div className="faqlist" data-reveal>
+        <div className="faqlist">
           {FAQS.map(([q, a]) => (
             <details key={q} name="faq" className="faq">
               <summary>{q}<span className="faqicon" aria-hidden="true" /></summary>
@@ -188,12 +188,12 @@ export default function Landing() {
       </section>
 
       <section className="lwrap">
-        <div className="lpcta2" data-reveal data-spotlight>
+        <div className="lpcta2">
           <Photo k="group" sizes="(min-width: 1200px) 1160px, 100vw" position="50% 35%" />
           <div className="lpcta2t">
             <h2 className="display">Ready when you are.</h2>
             <p>Create your account in a minute. Free for up to 5 clients, with every feature.</p>
-            <Link className="btn lg light" href="/start" data-magnetic>Join now <Icon name="chevron" size={18} /></Link>
+            <Link className="btn lg light" href="/start">Join now <Icon name="chevron" size={18} /></Link>
           </div>
         </div>
       </section>

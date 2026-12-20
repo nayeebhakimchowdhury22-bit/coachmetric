@@ -13,9 +13,6 @@ import { Icon, type IconName } from '@/components/Icon'
 import { Kpi } from '@/components/Kpi'
 import { EmptyState } from '@/components/PageHeader'
 import { AdherenceChart } from '@/components/AdherenceChart'
-import { Photo } from '@/components/Photo'
-import { greeting } from '@/lib/app/dashboard'
-import { currentUserId } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,8 +58,6 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   const starts = weekStarts(last, WEEKS)
   const from = starts[0]!
 
-  // The coach's own name, for the greeting. Started first so it runs beside the reads below.
-  const mePromise = currentUserId().then((uid) => uid ? supabase.from('profiles').select('display_name').eq('user_id', uid).maybeSingle() : null)
   const [queue, list, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, approvedSkips, intakes, lateActions, sessions, activity] = await Promise.all([
     supabase.rpc('review_queue', { ws, max_rows: 99 }),
     allClients(supabase, ws),
@@ -91,8 +86,6 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     supabase.rpc('calendar_sessions', { ws, client: null, from_d: today, to_d: addDays(today, 6) }),
     latestAlerts(supabase, ws, true, 8).catch(() => []),
   ])
-  const me = await mePromise
-  const firstName = (me?.data?.display_name as string | undefined)?.split(/\s+/)[0] ?? null
   if (queue.error) throw new Error('load_failed')
 
   const reviews = (queue.data ?? []) as { checkin_id: string; client_id: string; display_name: string; week_start: string; submitted_at: string }[]
@@ -152,24 +145,22 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
 
   return (
     <div className="today">
-      <section className="welcome" aria-labelledby="today-h">
+      <header className="welcome" aria-labelledby="today-h">
         <div className="wtext">
-          <p className="wgreet">{greeting(now, tz)}{firstName ? `, ${firstName}` : ''}</p>
           <h1 id="today-h">Today</h1>
           <p className="wsub">{subline}</p>
-          <div className="wacts">
-            {firstReview ? <Link className="btn" href={`/coach/${ws}/review/${firstReview.checkin_id}`} data-magnetic><Icon name="check" size={15} /> Start reviewing</Link> : null}
-            <Link className="btn secondary" href={`/coach/${ws}/invite`} data-magnetic><Icon name="userPlus" size={15} /> Invite client</Link>
-          </div>
         </div>
-        <div className="wart" aria-hidden="true"><Photo k="todayCoach" sizes="(min-width: 768px) 45vw, 100vw" position="55% 40%" /></div>
-      </section>
+        <div className="wacts">
+          <Link className="btn secondary" href={`/coach/${ws}/invite`}>Invite client</Link>
+          {firstReview ? <Link className="btn" href={`/coach/${ws}/review/${firstReview.checkin_id}`}>Start reviewing</Link> : null}
+        </div>
+      </header>
 
       {requests.count ? (
         <p className="card notice"><strong>{requests.count === 1 ? '1 data request' : `${requests.count} data requests`}</strong> from clients need a reply within one month. <Link href={`/coach/${ws}/requests`}>See requests</Link></p>
       ) : null}
 
-      <section className="statgrid stat5" aria-label="Key numbers" data-reveal>
+      <section className="statgrid stat5" aria-label="Key numbers">
         <Kpi label="Active clients" value={String(active)} sub={places ? `${Math.max(0, places - active)} of ${places} places free` : 'Today'}
           trend={weeks.map((w) => w.active)} delta={{ value: change(active, activeAgo), unit: 'count', vs: 'vs 4 weeks ago' }} href={`/coach/${ws}/clients`}
           define="Clients who have joined and are not archived, today." />
@@ -186,7 +177,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
           define="Workouts clients logged, by the day they trained." />
       </section>
 
-      <div className="todaygrid" data-reveal>
+      <div className="todaygrid">
         <div className="todaymain">
           <section className="card panel" aria-labelledby="attn-h">
             <header className="panelbar">
@@ -212,7 +203,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
                       <span className="attnwhy">{r.reasons.map((x) => <span key={x.kind} className={`sbadge ${TONE[x.tone]}`}>{x.text}</span>)}</span>
                     </span>
                     {r.checkinId
-                      ? <Link className="btn small" href={`/coach/${ws}/review/${r.checkinId}`}>Review</Link>
+                      ? <Link className="btn small secondary" href={`/coach/${ws}/review/${r.checkinId}`}>Review</Link>
                       : <Link className="btn small secondary" href={`/coach/${ws}/clients/${r.client.id}`} aria-label={`Open ${r.client.name}`}>Open</Link>}
                     <Link className="iconbtn" id={`pv-${r.client.id}`} href={`/coach/${ws}?${range !== '8' ? `range=${range}&` : ''}preview=${r.client.id}`} scroll={false}
                       aria-label={`Preview ${r.client.name}`} title="Preview"><Icon name="panel" size={16} /></Link>

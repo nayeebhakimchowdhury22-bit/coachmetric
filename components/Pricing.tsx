@@ -75,7 +75,7 @@ export function Pricing() {
 
       <ul className="plans">
         {PLANS.map((p, i) => (
-          <li key={p.key} className={`plan2${i === fit ? ' fit' : ''}`} style={{ '--i': i } as React.CSSProperties} data-spotlight>
+          <li key={p.key} className={`plan2${i === fit ? ' fit' : ''}`} style={{ '--i': i } as React.CSSProperties}>
             {i === fit ? <span className="pfit">Fits {label} clients</span> : null}
             <h3>{p.name}</h3>
             <p className="pprice">

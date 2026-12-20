@@ -34,11 +34,6 @@ export function AdherenceChart({ points, names }: { points: Point[]; names: [str
     })
     return d
   }
-  const area = (k: 'a' | 'b') => {
-    const idx = points.map((p, i) => (p[k] === null ? -1 : i)).filter((i) => i >= 0)
-    if (idx.length < 2) return ''
-    return `${path(k)}L${x(idx[idx.length - 1]!).toFixed(1)},${y(0)}L${x(idx[0]!).toFixed(1)},${y(0)}Z`
-  }
   const pct = (v: number | null) => (v === null ? 'no clients' : `${Math.round(v * 100)}%`)
   const every = w < 480 ? Math.ceil(n / 4) : 1
   const pick = (clientX: number) => {
@@ -74,7 +69,6 @@ export function AdherenceChart({ points, names }: { points: Point[]; names: [str
           {points.map((pt, i) => ((i % every === 0 && n - 1 - i >= every) || i === n - 1 ? (
             <text key={pt.label} x={x(i)} y={h - 8} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="tick">{pt.label}</text>
           ) : null))}
-          <path d={area('a')} fill="var(--s1)" opacity={0.08} />
           <path className="draw" pathLength={1} d={path('a')} fill="none" stroke="var(--s1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           <path className="draw late" pathLength={1} d={path('b')} fill="none" stroke="var(--s2)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {at !== null ? <line x1={x(at)} x2={x(at)} y1={m.t} y2={m.t + ih} stroke="var(--axis)" strokeWidth={1} /> : null}

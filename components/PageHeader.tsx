@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { Icon } from './Icon'
-import { Photo } from './Photo'
 import type { PhotoKey } from '@/lib/photos'
 
 // One heading block for every coach page: breadcrumbs (the parent pages), title, an optional short line
@@ -39,7 +38,7 @@ export function PageHeader({ title, sub, actions, back, crumbs, badge, children 
 }
 
 // A short explained empty state with an optional next step. Used when a list has nothing to show.
-// `photo` swaps the icon for a small photo, for the first-run states where a page is still empty.
+// `photo` is accepted for older callers and ignored: empty states carry an icon, a title and the next step only.
 export function EmptyState({ icon = 'inbox', photo, title, children, action }: {
   icon?: Parameters<typeof Icon>[0]['name']
   photo?: PhotoKey
@@ -48,10 +47,8 @@ export function EmptyState({ icon = 'inbox', photo, title, children, action }: {
   action?: React.ReactNode
 }) {
   return (
-    <div className={photo ? 'emptystate withphoto' : 'emptystate'}>
-      {photo
-        ? <span className="emptyphoto" aria-hidden="true"><Photo k={photo} sizes="160px" /></span>
-        : <span className="emptyicon" aria-hidden="true"><Icon name={icon} size={22} /></span>}
+    <div className="emptystate" data-photo={photo ? '' : undefined}>
+      <span className="emptyicon" aria-hidden="true"><Icon name={icon} size={20} /></span>
       <h2>{title}</h2>
       {children ? <div className="emptybody">{children}</div> : null}
       {action ? <div className="emptyacts">{action}</div> : null}
