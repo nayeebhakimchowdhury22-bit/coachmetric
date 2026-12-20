@@ -110,8 +110,10 @@ export function workoutRows(w: WhoopWorkout, tz: string): ObsRow[] {
   return out
 }
 
+// A cycle with no end is still running (or was abandoned when the strap stopped recording): its strain and
+// energy are partial, so it is skipped until WHOOP closes it and the next sync picks it up.
 export function cycleRows(c: WhoopCycle, tz: string): ObsRow[] {
-  if (c.score_state !== 'SCORED' || !c.score) return []
+  if (c.score_state !== 'SCORED' || !c.score || !c.end) return []
   const off = parseOffset(c.timezone_offset)
   const base = { at: c.start, end: c.end, offset: off, tz, date: localDate(c.start, off, tz), record: `cycle:${c.id}`, updated: c.updated_at, device: DEVICE }
   return [

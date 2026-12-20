@@ -7,7 +7,7 @@ approval or the phone app. Synthetic data only until the founder approves otherw
 
 | Provider | How the client connects | Code | Tested against | Can real clients use it? |
 | --- | --- | --- | --- | --- |
-| WHOOP (API v2) | Sign in on the web (OAuth 2.0) | **Built end to end**: sign-in, token refresh, 30-day import, incremental sync, webhooks, corrections, deletions, revocation | A local stand-in that follows WHOOP's published API (`supabase/tests/e2e/stub-whoop.mjs`) | **Not yet.** Needs a WHOOP developer app, its credentials in Vercel, and one successful test with a real WHOOP account. Not production-ready until then. |
+| WHOOP (API v2) | Sign in on the web (OAuth 2.0) | **Built end to end**: sign-in, token refresh, 30-day import, incremental sync, webhooks, corrections, deletions, revocation | A local stand-in that follows WHOOP's published API (`supabase/tests/e2e/stub-whoop.mjs`) | **Partly.** 20 Dec 2026: sign-in, token exchange, account link and the first import worked on staging with the founder's real WHOOP account and app. Still to confirm with live data: sleep, recovery and workout records (the test account had none in the last 30 days), token refresh after an hour, and a signed webhook from WHOOP. WHOOP's app approval is needed before inviting clients. |
 | Oura (API v2) | Sign in on the web (OAuth 2.0) | Adapter written (OAuth, daily activity, readiness, sleep, signature check), switched off in the app | Unit tests on sample payloads only | No. Needs an Oura developer app, then end-to-end testing. Shows "Coming soon". |
 | Garmin Connect (Health API) | Sign in on the web (OAuth 2.0 with PKCE) | Catalogue, consent and storage ready; no adapter yet | – | No. Garmin must approve the business (Connect Developer Program). Shows "Coming soon". |
 | Fitbit via the Google Health API | Sign in with Google (OAuth 2.0) | Catalogue, consent and storage ready; no adapter yet | – | No. The scopes are Google "restricted" scopes, so the app needs Google's verification and a security assessment. The old Fitbit Web API is not used. Shows "Coming soon". |
@@ -157,10 +157,12 @@ trailing slash. Vercel Deployment Protection must leave the main address reachab
 1. Sign in at developer.whoop.com with a WHOOP account and create a Team, then an App.
 2. Name: CoachMetric. Contact email, your privacy policy URL and logo.
 3. Redirect URL: the WHOOP callback above.
-4. Scopes: `offline` (refresh tokens), `read:recovery`, `read:cycles`, `read:sleep`, `read:workout`,
-   `read:profile` (to link the account), `read:body_measurement` (weight). Nothing else.
+4. Scopes: tick `read:recovery`, `read:cycles`, `read:sleep`, `read:workout`, `read:profile` (to link the
+   account) and `read:body_measurement` (weight). Nothing else. `offline` (refresh tokens) is not a checkbox in
+   the portal: CoachMetric asks for it at sign-in.
 5. Webhooks: v2, URL above. WHOOP signs each event with the app's client secret.
-6. Copy the Client ID and Client Secret into Vercel as `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET`, add
+6. Copy the Client ID and Client Secret (each from its own field; swapping them gives `invalid_client` at
+   WHOOP's page or "unauthorised" in the logs after sign-in) into Vercel as `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET`, add
    `WEARABLE_TOKEN_KEY`, redeploy.
 7. Test with your own WHOOP account (Connected devices → WHOOP → Sign in with WHOOP). Check WHOOP's current limits on
    members for apps that are not yet approved, and apply for approval before inviting clients.

@@ -94,9 +94,11 @@ test('WHOOP sleep, recovery, workout and cycle records become standard readings 
   assert.equal(wr.workout_duration!.value, 62); assert.equal(wr.workout_energy!.value, 375); assert.equal(wr.workout_energy!.original_unit, 'kJ')
   assert.deepEqual(wr.workout_duration!.details, { sport: 'weightlifting', zones: [5, 10, 15, 15, 10, 0] })
   assert.equal(wr.training_strain!.value, 8.2); assert.equal(wr.workout_duration!.date, '2026-12-11')
-  const cy = cycleRows({ id: 93845, user_id: 1, created_at: '', updated_at: 'x', start: '2026-12-11T06:45:00Z', end: null, timezone_offset: '+00:00', score_state: 'SCORED',
-    score: { strain: 12.04, kilojoule: 9000, average_heart_rate: 70, max_heart_rate: 160 } }, 'UTC')
+  const cycle = { id: 93845, user_id: 1, created_at: '', updated_at: 'x', start: '2026-12-11T06:45:00Z', end: '2026-12-12T06:30:00Z', timezone_offset: '+00:00', score_state: 'SCORED' as const,
+    score: { strain: 12.04, kilojoule: 9000, average_heart_rate: 70, max_heart_rate: 160 } }
+  const cy = cycleRows(cycle, 'UTC')
   assert.deepEqual(cy.map((x) => [x.metric, x.value]), [['day_strain', 12], ['total_energy', 2151]])
+  assert.deepEqual(cycleRows({ ...cycle, end: null, score: { ...cycle.score, kilojoule: 0 } }, 'UTC'), [], 'an open cycle is partial and skipped')
 })
 
 test('WHOOP webhooks: signature over timestamp and raw body, old timestamps refused', () => {
