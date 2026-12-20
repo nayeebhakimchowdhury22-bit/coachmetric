@@ -4,10 +4,11 @@ import { useRouter } from 'next/navigation'
 import { browserClient } from '@/lib/supabase/browser'
 import { AuthFrame } from '@/components/AuthFrame'
 
-// Coach owners must use an authenticator app. Until they do, the database gives them no owner access.
+// Coach owners set up an authenticator app once, at registration. Until they do, the database gives them no
+// owner access. Once it is verified they are not asked for a code again (see migration 0033).
 export default function Mfa() {
   const router = useRouter()
-  const [state, setState] = useState<'loading' | 'enrol' | 'challenge'>('loading')
+  const [state, setState] = useState<'loading' | 'enrol'>('loading')
   const [factorId, setFactorId] = useState('')
   const [qr, setQr] = useState('')
   const [secret, setSecret] = useState('')
@@ -20,12 +21,8 @@ export default function Mfa() {
       const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel()
       if (aal?.currentLevel === 'aal2') return router.replace('/home')
       const { data } = await sb.auth.mfa.listFactors()
-      const verified = data?.totp?.find((f) => f.status === 'verified')
-      if (verified) {
-        setFactorId(verified.id)
-        setState('challenge')
-        return
-      }
+      // Already set up: nothing to ask. (Someone who lands here by mistake goes straight on.)
+      if (data?.totp?.some((f) => f.status === 'verified')) return router.replace('/home')
       const { data: en, error } = await sb.auth.mfa.enroll({ factorType: 'totp' })
       if (error || !en) return setMsg("We couldn't start set-up. Reload to try again.")
       setFactorId(en.id)
@@ -44,10 +41,10 @@ export default function Mfa() {
   }
 
   return (
-    <AuthFrame mood="coach" eyebrow="Keeping client records safe" title={state === 'enrol' ? 'Set up two-step sign-in' : 'Enter your authenticator code'}>
+    <AuthFrame mood="coach" eyebrow="Keeping client records safe" title="Set up two-step sign-in">
       {state === 'enrol' ? (
         <div className="card">
-          <p>Coach accounts protect client records, so they need an authenticator app such as Google Authenticator or 1Password.</p>
+          <p>Coach accounts protect client records, so they need an authenticator app such as Google Authenticator or 1Password. You only do this once: after today we won't ask for the code when you sign in.</p>
           {/* The QR code is an SVG data URL returned by Supabase. */}
           {qr ? <img src={qr} alt="QR code to add CoachMetric to your authenticator app" width={180} height={180} /> : null}
           <p className="small">Can't scan? Enter this key: <code>{secret}</code></p>

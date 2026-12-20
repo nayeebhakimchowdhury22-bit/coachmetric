@@ -54,4 +54,5 @@ Design notes:
 - Invitation token lives in the URL **fragment**, which is never sent to servers; the page removes it from history on load. Opening the page changes nothing; joining needs a code from the invited inbox and a POST.
 - Sign-in replies are identical whether or not an account exists.
 - Owners and the platform admin need an `aal2` (MFA) session for any access; this is checked in the database, not the UI.
+  (Changed 20 Dec, migration 0033: they need a verified authenticator, set up once; the code is not asked at each sign-in.)
 - Coach onboarding is manual: the founder runs `approve_coach()` in the SQL editor.
