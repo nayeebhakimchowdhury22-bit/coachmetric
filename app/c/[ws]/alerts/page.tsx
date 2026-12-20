@@ -13,7 +13,7 @@ export default async function ClientAlerts({ params }: { params: Promise<{ ws: s
   const { items, more, muted } = await loadAlerts(supabase, ws, false)
   return (
     <>
-      <PageHeader title="Alerts" sub="News from your coach, oldest first. Shown here in the app only." />
+      <PageHeader title="Alerts" sub="News from your coach, newest first. Shown here in the app only." />
       <AlertList ws={ws} role="client" rows={items} tz={workspace.time_zone} more={more} />
       <AlertSettings ws={ws} kinds={kindsFor('client')} muted={muted} />
     </>

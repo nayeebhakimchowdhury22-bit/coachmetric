@@ -39,7 +39,7 @@ test('status: reply beats draft, draft beats waiting time, overdue from two days
   assert.equal(statusOf(row({ draft_at: '2026-12-15T09:00:00Z', reviewed_at: '2026-12-15T10:00:00Z' }), now), 'reviewed')
 })
 
-test('tabs: to review holds pending and overdue, oldest first; others newest first', () => {
+test('tabs: to review holds everything without a sent reply (drafts too), oldest first; others newest first', () => {
   const now = new Date('2026-12-16T09:00:00Z')
   const rows = [
     row({ id: 'p', submitted_at: '2026-12-15T09:00:00Z' }),
@@ -47,7 +47,7 @@ test('tabs: to review holds pending and overdue, oldest first; others newest fir
     row({ id: 'd', submitted_at: '2026-12-12T09:00:00Z', draft_at: '2026-12-13T09:00:00Z' }),
     row({ id: 'r', submitted_at: '2026-12-11T09:00:00Z', reviewed_at: '2026-12-11T15:00:00Z' }),
   ]
-  assert.deepEqual(viewRows(rows, 'waiting', now).map((r) => r.id), ['o', 'p'])
+  assert.deepEqual(viewRows(rows, 'waiting', now).map((r) => r.id), ['o', 'd', 'p'])
   assert.deepEqual(viewRows(rows, 'overdue', now).map((r) => r.id), ['o'])
   assert.deepEqual(viewRows(rows, 'drafts', now).map((r) => r.id), ['d'])
   assert.deepEqual(viewRows(rows, 'reviewed', now).map((r) => r.id), ['r'])

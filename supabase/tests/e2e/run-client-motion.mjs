@@ -73,7 +73,7 @@ ok('spotlight shows on hover', (await card.evaluate((el) => getComputedStyle(el,
 // 6. Log dropdown.
 await p.getByRole('button', { name: 'Log' }).click(); await wait(150)
 const items = await p.locator('#cm-new .mitem').allInnerTexts()
-ok('Log dropdown lists quick actions', items.length >= 4 && items.some((t) => /Daily check-in/.test(t)) && items.some((t) => /Progress photo/.test(t)), items.join(', '))
+ok('Log dropdown lists quick actions', items.length >= 4 && items.some((t) => /Daily log/.test(t)) && items.some((t) => /Progress photo/.test(t)), items.join(', '))
 await p.keyboard.press('Escape')
 
 // 7. Scroll: reveal, sticky top bar, back to top.

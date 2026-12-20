@@ -54,6 +54,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
           <div className="pageacts noprint">
             {row.checkinId ? <Link className="btn" href={`/coach/${ws}/review/${row.checkinId}`}><Icon name="check" size={15} /> Review check-in</Link> : null}
             {!client.archived_at && !row.programme ? <Link className="btn secondary" href={`${base}?tab=training#programme`}>Assign programme</Link> : null}
+            {!client.archived_at ? <Link className="btn secondary" href={`/coach/${ws}/messages/${id}`}><Icon name="message" size={15} /> Message</Link> : null}
             <Link className="btn secondary" href={`${base}/report`}><Icon name="printer" size={15} /> Print report</Link>
           </div>
         </div>

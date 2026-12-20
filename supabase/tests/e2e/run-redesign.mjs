@@ -93,10 +93,13 @@ ok('Today no longer carries the email setting', !(await q.getByText('Missed chec
 
 // 3. Check-ins: summary cards, tabs, table, badges.
 await go('/checkins')
-const stat = async (t) => text(q.locator('.statcard').filter({ has: q.locator('.stattop', { hasText: new RegExp(`^${t}$`) }) }).locator('.statval'))
-ok('summary cards count each state', (await stat('To review')) === '3' && (await stat('Overdue')) === '1' && (await stat('Drafts')) === '1' && (await stat('Replied')) === '4' && (await stat('Not in yet')) === '2',
-  [await stat('To review'), await stat('Overdue'), await stat('Drafts'), await stat('Replied'), await stat('Not in yet')].join(','))
-ok('to review lists the longest wait first', JSON.stringify(await rowNames()) === JSON.stringify(['Blake Example', 'Casey Example', 'Avery Example']), (await rowNames()).join(','))
+// One row of tabs carries the counts (no separate summary cards); To review includes drafts, Overdue is a flag inside it.
+const stat = async (t) => text(q.locator('.stabs a').filter({ hasText: new RegExp(`^${t}`) }).locator('.tcount'))
+ok('no duplicate summary cards', (await q.locator('.statcard').count()) === 0)
+ok('tabs count each state', (await stat('To review')) === '4' && (await stat('Drafts')) === '1' && (await stat('Replied')) === '4' && (await stat('Not in yet')) === '2'
+  && (await q.locator('#cklist .sbadge', { hasText: 'Overdue' }).count()) === 1 && (await q.locator('.stabs a', { hasText: 'Overdue' }).count()) === 0,
+  [await stat('To review'), await stat('Drafts'), await stat('Replied'), await stat('Not in yet')].join(','))
+ok('to review lists the longest wait first, drafts included', JSON.stringify(await rowNames()) === JSON.stringify(['Blake Example', 'Devon Example', 'Casey Example', 'Avery Example']), (await rowNames()).join(','))
 ok('status badges say overdue and pending', (await text(q.locator('tr', { hasText: 'Blake Example' }).locator('.sbadge'))) === 'Overdue' && (await text(q.locator('tr', { hasText: 'Avery Example' }).locator('.sbadge'))) === 'Pending')
 await q.screenshot({ path: `${shots}/47-coach-checkins.png` })
 await q.selectOption('#ck-order', 'newest'); await q.waitForURL('**order=newest')

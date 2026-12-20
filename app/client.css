@@ -201,3 +201,12 @@
 
 /* Messages: a centred conversation column on wide screens, like a chat app, instead of bubbles at the far edges. */
 @media (min-width: 768px) { .app.client .content.content:has(.chat) { max-width: 860px; } }
+
+/* Skip request: a quiet fold under the weekly form. */
+.app.client details.skipcard > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app.client details.skipcard > summary::-webkit-details-marker { display: none; }
+.app.client details.skipcard > summary::after { content: '+'; font-size: 20px; line-height: 1; color: var(--mut); }
+.app.client details.skipcard[open] > summary::after { content: '\2212'; }
+.app.client details.skipcard > summary h2 { margin: 0; font-size: 15px; }
+.app.client details.skipcard[open] > summary { margin-bottom: 10px; }
+.app.client .stat.statlink { color: inherit; text-decoration: none; }

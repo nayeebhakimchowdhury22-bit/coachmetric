@@ -85,7 +85,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         <div className="stats3" aria-label="Your week">
           <div className="stat" data-tilt="10"><b>{days7}/7</b><span>Days logged</span><span className="ring" style={{ ['--p' as string]: Math.round((days7 / 7) * 100) }}><i /></span></div>
           <div className="stat" data-tilt="10"><b>{trained.count ?? 0}</b><span>Workouts this week</span></div>
-          <div className="stat" data-tilt="10"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Check-in due'}</span></div>
+          {lastCheckin.data || archived
+            ? <div className="stat" data-tilt="10"><b>{lastCheckin.data ? <Icon name="check" size={22} /> : '–'}</b><span>{lastCheckin.data ? 'Check-in sent' : 'Weekly check-in'}</span></div>
+            : <Link className="stat statlink" href={`/c/${ws}/checkin`} data-tilt="10"><b>Due</b><span>Weekly check-in</span></Link>}
         </div>
       </section>
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
@@ -96,7 +98,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           <section className="card dailycard" id="daily" aria-labelledby="daily-h">
             <div className="dailytop">
               <div>
-                <h2 id="daily-h">Daily check-in</h2>
+                <h2 id="daily-h">Daily log</h2>
                 <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
               </div>
             </div>

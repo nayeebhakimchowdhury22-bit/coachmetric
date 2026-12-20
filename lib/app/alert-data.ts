@@ -5,11 +5,11 @@ import type { AlertRow } from './alerts'
 
 const COLS = 'id, kind, created_at, read_at, client_id, subject_id'
 
-// The caller's own alerts (row-level security), up to 100 unread oldest first and the 30 latest read,
+// The caller's own alerts (row-level security), up to 100 unread newest first and the 30 latest read,
 // with the client names and check-in weeks the text needs.
 export async function loadAlerts(supabase: SupabaseClient, ws: string, coach: boolean) {
   const [unread, read, mutes] = await Promise.all([
-    supabase.from('notifications').select(COLS).eq('workspace_id', ws).is('read_at', null).order('created_at').order('id').limit(101),
+    supabase.from('notifications').select(COLS).eq('workspace_id', ws).is('read_at', null).order('created_at', { ascending: false }).order('id').limit(101),
     supabase.from('notifications').select(COLS).eq('workspace_id', ws).not('read_at', 'is', null).order('created_at', { ascending: false }).limit(30),
     supabase.from('notification_mutes').select('kind'),
   ])

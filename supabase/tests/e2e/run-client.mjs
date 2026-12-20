@@ -53,8 +53,8 @@ await p.locator('.tb-phone[popovertarget=cm-account]').click()
 ok('account menu offers light and dark', await p.locator('#cm-account').getByRole('button', { name: 'Dark' }).isVisible())
 await p.keyboard.press('Escape')
 
-// 2. Daily check-in on Today.
-ok('Today leads with the daily check-in', await p.getByRole('heading', { name: 'Daily check-in' }).isVisible())
+// 2. Daily log on Today.
+ok('Today leads with the daily log', await p.getByRole('heading', { name: 'Daily log' }).isVisible())
 const strip = p.locator('nav.daypick a')
 ok('seven days in the strip, today chosen', (await strip.count()) === 7 && (await strip.last().getAttribute('aria-current')) === 'date')
 ok('a fully logged day says so', /everything logged/.test(await strip.nth(5).getAttribute('aria-label')))
@@ -74,7 +74,7 @@ ok('Today has no sideways scroll', await noOverflow(p))
 
 // 3. Check-in page shows today's daily status above the weekly form.
 await go(p, '/checkin')
-ok('Check-in shows the daily status', await p.locator('.taskrow', { hasText: 'Daily check-in' }).getByText('2 of 4 logged today').isVisible())
+ok('Check-in shows the daily status', await p.locator('.taskrow', { hasText: 'Daily log' }).getByText('2 of 4 logged today').isVisible())
 ok('the weekly form is still here', await p.getByRole('button', { name: 'Send to my coach' }).isVisible())
 await shot(p, 'c3-checkin')
 

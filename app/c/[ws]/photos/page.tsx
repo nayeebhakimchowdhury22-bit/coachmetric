@@ -22,7 +22,7 @@ export default async function ClientPhotos({ params, searchParams }: { params: P
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Today</h2>
         <PhotoPicker ws={ws} date={today} photos={todays} readOnly={!!client.archived_at} />
-        <p className="small muted" style={{ margin: 0 }}>To add photos for an earlier day, pick the day in the <Link className="link" href={`/c/${ws}#daily`}>daily check-in</Link>.</p>
+        <p className="small muted" style={{ margin: 0 }}>To add photos for an earlier day, pick the day in the <Link className="link" href={`/c/${ws}#daily`}>daily log</Link>.</p>
       </section>
       {rows.length ? <PhotoCompare ws={ws} rows={rows} base={`/c/${ws}/photos`} a={a} b={b} pose={pose} />
         : <div className="card"><EmptyState photo="progress" title="No photos yet">Photos taken in the same spot and light every week or two show changes the scales miss.</EmptyState></div>}

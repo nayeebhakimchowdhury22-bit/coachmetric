@@ -3,7 +3,6 @@ import { loadCoach, uuid } from '@/lib/app/context'
 import { loadClientRow, type ProfileClient } from '@/lib/app/client-profile'
 import { ClientPreview } from '@/components/clients/ClientPreview'
 import { RowKeys } from '@/components/clients/RowKeys'
-import { Kpi } from '@/components/Kpi'
 import { addDays, weekStart } from '@/lib/domain/dates'
 import {
   missingFor, hoursSince, viewRows, statusOf, medianReplyHours, nameMatches, pickRange, waitText,
@@ -117,7 +116,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
   const first = viewRows(all, 'waiting', now)[0] ?? null
   const header = (
     <PageHeader title="Check-ins"
-      sub={roster.length ? `${counts.waiting ? `${counts.waiting} to review${counts.overdue ? `, ${counts.overdue} overdue` : ''}` : 'Nothing to review'} · ${range.label}` : undefined}
+      sub={roster.length ? `${counts.waiting ? `${counts.waiting} to review${counts.overdue ? `, ${counts.overdue} overdue` : ''}` : 'Nothing to review'}${median === null ? '' : ` · Typical reply ${waitText(median)}`} · ${range.label}` : undefined}
       actions={<>
         {first ? <Link className="btn" href={`/coach/${ws}/review/${first.id}`}><Icon name="check" size={15} /> Start reviewing</Link> : null}
         {formsLink}
@@ -185,18 +184,6 @@ export default async function Checkins({ params, searchParams }: { params: Promi
     <>
       {header}
 
-      <section className="statgrid stat5" aria-label="Summary">
-        <Kpi label="To review" value={String(counts.waiting)} sub={counts.overdue ? `${counts.overdue} overdue` : 'None overdue'} href={href('waiting')} current={view === 'waiting'}
-          define="Check-ins in this range still waiting for your first reply, drafts not included." />
-        <Kpi label="Overdue" value={String(counts.overdue)} sub={`Waiting ${OVERDUE_DAYS}+ days`} href={href('overdue')} current={view === 'overdue'}
-          define={`Waiting ${OVERDUE_DAYS} days or more for your first reply.`} />
-        <Kpi label="Drafts" value={String(counts.drafts)} sub="Replies you started" href={href('drafts')} current={view === 'drafts'}
-          define="Replies you have started and not sent." />
-        <Kpi label="Replied" value={String(counts.reviewed)} sub={median === null ? 'No replies in this range' : `Median reply time ${waitText(median)}`} href={href('reviewed')} current={view === 'reviewed'}
-          define="Check-ins in this range you have replied to. Reply time runs from when the client sent it to when you replied." />
-        <Kpi label="Not in yet" value={String(counts.missing)} sub={`Week of ${label(lastWeek)}`} href={href('missing')} current={view === 'missing'}
-          define={`Active clients with no check-in and no agreed skip for the week of ${label(lastWeek)}.`} />
-      </section>
 
       <form className="filterbar" method="get" action={`/coach/${ws}/checkins`} role="search" aria-label="Filter check-ins">
         {view !== 'waiting' ? <input type="hidden" name="view" value={view} /> : null}
@@ -224,7 +211,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
       </form>
 
       <nav className="stabs" aria-label="Check-in status">
-        {VIEWS.map((v) => (
+        {VIEWS.filter((v) => v.tab !== false || view === v.key).map((v) => (
           <Link key={v.key} href={href(v.key)} aria-current={view === v.key ? 'page' : undefined}>
             {v.label}<span className={`tcount${v.key === 'overdue' && counts.overdue && view !== 'overdue' ? ' alert' : ''}`}>{counts[v.key]}</span>
           </Link>

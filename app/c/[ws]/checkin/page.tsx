@@ -58,7 +58,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       {!client.archived_at && daily.rows.length ? (
         <div className="tasklist" style={{ marginBottom: 14 }}>
           <TaskRow href={`/c/${ws}#daily`} icon={now.state === 'all' ? 'checkCircle' : 'activity'} tone={now.state === 'all' ? 'em' : undefined}
-            title={now.state === 'all' ? 'Daily check-in done' : 'Daily check-in'}
+            title={now.state === 'all' ? 'Daily log done' : 'Daily log'}
             sub={now.state === 'all' ? 'Everything is logged for today.' : `${now.logged} of ${now.of} logged today. Tap to fill in the rest.`} />
         </div>
       ) : null}
