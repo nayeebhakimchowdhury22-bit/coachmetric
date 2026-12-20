@@ -2,7 +2,8 @@
 import { useEffect } from 'react'
 
 // List keyboard shortcuts: J and K move between rows, Enter opens the row (the browser follows the
-// focused link), and P opens the row's preview when it has one. Ignored while typing or in a dialog.
+// focused link), and P opens the row's preview when it has one. While a preview is open, J and K move it
+// to the next or previous client. Ignored while typing or in a dialog.
 export function RowKeys({ within }: { within: string }) {
   useEffect(() => {
     let g = 0 // G then a letter is the app's go-to shortcut, so a letter just after G is left to it
@@ -15,6 +16,13 @@ export function RowKeys({ within }: { within: string }) {
       if (k === 'g' && !e.shiftKey) { g = Date.now(); return }
       if (g && Date.now() - g < 1500) { g = 0; return }
       if (k !== 'j' && k !== 'k' && k !== 'p') return
+      // With a preview open, J and K step through the same filtered list inside the preview.
+      const drawer = document.querySelector('.drawer')
+      if (drawer && k !== 'p') {
+        const to = drawer.querySelector<HTMLElement>(k === 'j' ? '[data-pvnext]' : '[data-pvprev]')
+        if (to) { to.click(); e.preventDefault() }
+        return
+      }
       const root = document.querySelector(within)
       if (!root) return
       const rows = [...root.querySelectorAll<HTMLElement>('[data-row]')]

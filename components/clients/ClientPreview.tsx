@@ -1,3 +1,4 @@
+import '@/app/clients.css'
 import Link from 'next/link'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addDays, sevenDayMean } from '@/lib/domain/dates'
@@ -8,12 +9,16 @@ import { Icon } from '../Icon'
 import { DayStrip } from '../charts/DayGrid'
 import { Drawer } from './Drawer'
 import { NextCheckin, initials, short, signedWeight } from './bits'
+import { InlineTarget } from './InlineTarget'
+
+export type PreviewNav = { prevHref: string | null; nextHref: string | null; prevName: string | null; nextName: string | null; at: number; total: number; view: string }
 
 // Quick look at one client from a list: status and why, the last two weeks of logging, this week's
-// averages against targets, open actions and the next planned sessions. Read-only; every change is
-// made on the profile.
-export async function ClientPreview({ supabase, ws, row, today, units, closeHref }: {
-  supabase: SupabaseClient; ws: string; row: DirRow; today: string; units: Units; closeHref: string
+// averages against targets (editable in place), open actions and the next planned sessions. From the
+// Clients list it also steps to the previous or next client in the same filtered list, and carries
+// the latest check-ins and the reply composer (children).
+export async function ClientPreview({ supabase, ws, row, today, units, closeHref, nav, children }: {
+  supabase: SupabaseClient; ws: string; row: DirRow; today: string; units: Units; closeHref: string; nav?: PreviewNav; children?: React.ReactNode
 }) {
   const id = row.id
   const from = addDays(today, -27)
@@ -47,7 +52,16 @@ export async function ClientPreview({ supabase, ws, row, today, units, closeHref
   }
 
   return (
-    <Drawer title="Client preview" label={`Preview of ${row.name}`} closeHref={closeHref} returnTo={`pv-${id}`}>
+    <Drawer title="Client preview" label={`Preview of ${row.name}`} closeHref={closeHref} returnTo={`pv-${id}`}
+      bar={nav ? (
+        <nav className="pvnav" aria-label="Clients in this list">
+          <span className="small muted tnum" aria-live="polite">{nav.at + 1} of {nav.total} · {nav.view}</span>
+          {nav.prevHref ? <Link className="iconbtn" href={nav.prevHref} scroll={false} data-pvprev aria-label={`Previous client: ${nav.prevName}`} title="Previous (K)"><Icon name="arrowUp" size={16} /></Link>
+            : <span className="iconbtn" aria-disabled="true"><Icon name="arrowUp" size={16} /></span>}
+          {nav.nextHref ? <Link className="iconbtn" href={nav.nextHref} scroll={false} data-pvnext aria-label={`Next client: ${nav.nextName}`} title="Next (J)"><Icon name="arrowDown" size={16} /></Link>
+            : <span className="iconbtn" aria-disabled="true"><Icon name="arrowDown" size={16} /></span>}
+        </nav>
+      ) : null}>
       <div className="pvhead">
         <span className="avatar lg" aria-hidden="true">{initials(row.name)}</span>
         <div>
@@ -59,7 +73,8 @@ export async function ClientPreview({ supabase, ws, row, today, units, closeHref
       {row.reasons.length ? <ul className="pvreasons">{row.reasons.map((r) => <li key={r.kind}>{r.text}</li>)}</ul> : null}
       <div className="pvacts">
         <Link className="btn" href={`/coach/${ws}/clients/${id}`}>Open profile</Link>
-        {row.checkinId ? <Link className="btn secondary" href={`/coach/${ws}/review/${row.checkinId}`}><Icon name="check" size={15} /> Review check-in</Link> : null}
+        {row.checkinId ? <Link className="btn secondary" href={`/coach/${ws}/review/${row.checkinId}`}><Icon name="check" size={15} /> Full review</Link> : null}
+        <Link className="btn secondary" href={`/coach/${ws}/messages/${id}`}><Icon name="message" size={15} /> Message</Link>
       </div>
 
       <section className="pvsec" aria-labelledby="pv-log">
@@ -83,6 +98,18 @@ export async function ClientPreview({ supabase, ws, row, today, units, closeHref
           ) : null}
         </dl>
       </section>
+
+      {children}
+
+      {row.status !== 'archived' ? (
+        <section className="pvsec" aria-labelledby="pv-tg">
+          <h3 id="pv-tg">Daily targets</h3>
+          <dl className="pvfacts">
+            <InlineTarget ws={ws} clientId={id} metric="steps" label="Steps target" value={target('steps')} today={today} unit="steps" step={500} min={1000} max={40000} />
+            <InlineTarget ws={ws} clientId={id} metric="sleep_hours" label="Sleep target" value={target('sleep_hours')} today={today} unit="hours" step={0.25} min={4} max={12} />
+          </dl>
+        </section>
+      ) : null}
 
       {actions.data?.length ? (
         <section className="pvsec" aria-labelledby="pv-acts">
