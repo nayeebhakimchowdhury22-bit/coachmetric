@@ -199,7 +199,7 @@ export default function Landing() {
 
       <footer className="lfoot lwrap">
         <span className="brand"><Logo size={24} id="cm-logo-foot" /> CoachMetric</span>
-        <span className="small muted">Private pilot. Invitation only. Photos are AI-generated.</span>
+        <span className="small muted">Private pilot. Invitation only.</span>
       </footer>
       <BackToTop />
       <Effects scope="landing" />
