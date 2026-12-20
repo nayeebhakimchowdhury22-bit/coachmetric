@@ -11,7 +11,7 @@ type Ex = {
 type Sess = { uid: number; name: string; exercises: Ex[] }
 export type EditorExercise = Prescription & { exercise_id: string; alternatives: string[]; note: string | null }
 export type EditorInput = { programmeId: string | null; name: string; sessions: { name: string; exercises: EditorExercise[] }[] }
-type LibraryItem = { id: string; name: string; muscle_group: string; archived_at?: string | null }
+type LibraryItem = { id: string; name: string; muscle_group: string; archived_at?: string | null; animated?: boolean }
 
 export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }: { ws: string; initial: EditorInput; library: LibraryItem[]; liveVersion: number | null; defaultUnit?: LoadUnit }) {
   const router = useRouter()
@@ -93,7 +93,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
                   </span>
                 </div>
                 <select id={`e-${i}-${k}`} value={e.exercise_id} onChange={(ev) => setE(i, k, { exercise_id: ev.target.value, alt1: e.alt1 === ev.target.value ? '' : e.alt1, alt2: e.alt2 === ev.target.value ? '' : e.alt2 })}>
-                  {usable(e.exercise_id).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.muscle_group}){x.archived_at ? ' (archived)' : ''}</option>)}
+                  {usable(e.exercise_id).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.muscle_group}){x.animated ? ' · animation' : ''}{x.archived_at ? ' (archived)' : ''}</option>)}
                 </select>
                 <div className="rxgrid">
                   <div className="f-sets"><label className="small" htmlFor={id('sets')}>Sets</label>
@@ -134,7 +134,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
                         <select id={id(f)} value={e[f]} onChange={(ev) => setE(i, k, { [f]: ev.target.value })}>
                           <option value="">None</option>
                           {usable(e[f]).filter((x) => x.id !== e.exercise_id && x.id !== (f === 'alt1' ? e.alt2 : e.alt1))
-                            .map((x) => <option key={x.id} value={x.id}>{x.name}{x.archived_at ? ' (archived)' : ''}</option>)}
+                            .map((x) => <option key={x.id} value={x.id}>{x.name}{x.animated ? ' · animation' : ''}{x.archived_at ? ' (archived)' : ''}</option>)}
                         </select></div>
                     ))}
                   </div>

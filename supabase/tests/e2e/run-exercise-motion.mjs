@@ -177,10 +177,20 @@ await coach.getByRole('button', { name: 'Hide from my clients' }).waitFor()
 await coach.goto(`${B}/coach/${ws}/exercises`, { waitUntil: 'networkidle' })
 const all = Number(await coach.getByRole('button', { name: /^All \d+$/ }).locator('.count').innerText())
 ok('library shows every exercise', all === (await q1('select count(*)::int n from public.exercises where workspace_id is null')).n, String(all))
-await coach.selectOption('#ex-v', 'animated')
-ok('animation filter', (await coach.locator('.exlist li').count()) === 1)
+await coach.fill('#ex-q', '3/4 Sit')
+ok('animated exercise is badged', await coach.locator('.exlist li', { hasText: '3/4 Sit-Up' }).locator('.pill', { hasText: 'Animation' }).isVisible())
+ok('no Demonstration filter', (await coach.locator('#ex-v').count()) === 0)
+const mopts = await coach.locator('#ex-m option').allInnerTexts()
+ok('biceps and triceps replace arms', mopts.includes('Biceps') && mopts.includes('Triceps') && !mopts.includes('Arms'))
 
-// 9. The workout still saves as before.
+// 9. The programme builder offers approved animated exercises, marked, and not unapproved catalogue ones.
+await coach.goto(`${B}/coach/${ws}/programmes/new`, { waitUntil: 'networkidle' })
+await coach.getByRole('button', { name: /add exercise/i }).first().click().catch(() => {})
+const opts = await coach.locator('select option').allInnerTexts()
+ok('builder offers the approved animated exercise, marked', opts.some((t) => t.startsWith('3/4 Sit-Up') && t.includes('· animation')))
+ok('builder leaves out unapproved catalogue exercises', !opts.some((t) => t.startsWith('Ab Wheel Plank')))
+
+// 10. The workout still saves as before.
 await client.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
 await client.getByRole('button', { name: 'Save workout' }).click()
 await client.getByText('Workout saved. Nice work.').waitFor()

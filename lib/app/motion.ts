@@ -16,7 +16,7 @@ const LEVELS = new Set(['Beginner', 'Intermediate', 'Advanced', 'Unrated'])
 const BY_TARGET: Record<string, Muscle> = {
   quads: 'legs', glutes: 'legs', hamstrings: 'legs', calves: 'legs', 'lower body': 'legs', adductors: 'legs', abductors: 'legs', 'hip flexors': 'legs',
   chest: 'chest', shoulders: 'shoulders', traps: 'shoulders', neck: 'shoulders',
-  triceps: 'arms', biceps: 'arms', forearms: 'arms',
+  triceps: 'triceps', biceps: 'biceps', forearms: 'biceps',
   lats: 'back', 'middle back': 'back', 'lower back': 'back', rhomboids: 'back', back: 'back',
   core: 'core', 'cardiovascular system': 'cardio',
 }
