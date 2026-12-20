@@ -23,7 +23,8 @@ export const webhookPath = (p: ProviderKey) => `/api/wearables/${p}/webhook`
 export function providerConfig(p: ProviderKey, e: EnvLike): ProviderConfig | null {
   const names = CREDS[p]
   if (!names) return null
-  const [id, secret] = [e[names[0]], e[names[1]]]
+  // Trimmed: a space pasted into the hosting dashboard would otherwise make the provider reject the client.
+  const [id, secret] = [e[names[0]]?.trim(), e[names[1]]?.trim()]
   if (!id || !secret || !e.APP_ORIGIN) return null
   // A local stand-in for provider servers, for automated tests only. The env check refuses it elsewhere.
   const base = e.APP_ENV === 'local' && e.WEARABLE_PROVIDER_BASE ? e.WEARABLE_PROVIDER_BASE : undefined

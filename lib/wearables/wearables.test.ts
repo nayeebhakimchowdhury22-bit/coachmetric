@@ -133,6 +133,8 @@ test('availability is honest: built and configured, not configured, coming soon,
   assert.equal(availability('apple_health', env), 'native_app')
   assert.equal(providerConfig('whoop', { ...env, WEARABLE_PROVIDER_BASE: 'http://127.0.0.1:9' })!.base, undefined, 'stub base only locally')
   assert.equal(providerConfig('whoop', env)!.redirectUri, 'https://app.example/api/wearables/whoop/callback')
+  const pasted = providerConfig('whoop', { ...env, WHOOP_CLIENT_ID: ' cid-from-portal\n', WHOOP_CLIENT_SECRET: '\tsecret ' })!
+  assert.deepEqual([pasted.clientId, pasted.clientSecret], ['cid-from-portal', 'secret'], 'pasted whitespace is trimmed')
 })
 
 test('Oura daily activity and sleep map to the same standard readings', () => {
