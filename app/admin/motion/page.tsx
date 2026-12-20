@@ -44,7 +44,7 @@ export default async function MotionQueue({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Exercise animations" sub="Check each animation against its exact exercise before clients can see it."
-        actions={<Link className="btn secondary" href="/admin/motion/import">Import files</Link>} />
+        actions={<><Link className="btn secondary" href="/admin/muscle-map">Muscle map coverage</Link><Link className="btn secondary" href="/admin/motion/import">Import files</Link></>} />
       <nav className="row tight" aria-label="Status">
         {STATUS.map((s) => (
           <Link key={s.k} href={href(s.k)} className={`btn small ${s.k === status ? '' : 'secondary'}`} aria-current={s.k === status ? 'page' : undefined}>

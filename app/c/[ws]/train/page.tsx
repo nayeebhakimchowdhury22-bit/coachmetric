@@ -4,6 +4,10 @@ import { sessionItems, STATUS_TEXT, type Planned } from '@/lib/app/calendar'
 import { WorkoutLogger, type Session } from './WorkoutLogger'
 import { toEditorExercise } from '@/lib/app/plan-rows'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
+import Link from 'next/link'
+import { Figure } from '@/components/anatomy/Figure'
+import { Icon } from '@/components/Icon'
+import '@/app/library.css'
 import { Photo } from '@/components/Photo'
 import { programmePhoto } from '@/lib/photos'
 import { motionIndex } from '@/lib/app/motion-data'
@@ -94,6 +98,11 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHeader title="Train" sub={assignment && sessions.length ? 'Pick a session, log each set as you go, then save.' : undefined} />
+      <Link href={`/c/${ws}/train/library`} className="card libentry">
+        <span className="libentry-fig" aria-hidden="true"><Figure view="front" className="fig-mini" state={(m) => (m === 'chest' ? 'primary' : m === 'shoulders' || m === 'triceps' ? 'secondary' : undefined)} /></span>
+        <span className="libentry-text"><strong>Muscle map &amp; exercise library</strong><span>Tap a muscle to find exercises for it, with demonstrations.</span></span>
+        <Icon name="chevron" size={18} />
+      </Link>
       {pv && sessions.length ? (
         <section className="card progcard" aria-label="Your programme">
           <span className="progcover" aria-hidden="true"><Photo k={programmePhoto(pv.programmes.name, pv.programmes.id)} sizes="96px" /></span>
