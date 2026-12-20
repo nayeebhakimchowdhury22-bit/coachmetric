@@ -122,3 +122,8 @@
   .tourshot, .tourshot.on, .plan2 { transition: none; }
   .tourshot.on .tourphone, .pricing.seen .plan2, .psfitin, .pfit, .faq[open] .faqa { animation: none; }
 }
+
+/* nav: quiet Sign in link before the Join now button */
+.lnav .lsignin { margin-left: auto; padding: 8px 10px; color: var(--mut); font-size: 15px; font-weight: 600; text-decoration: none; border-radius: 10px; }
+.lnav .lsignin:hover { color: var(--ink); background: var(--raise); }
+.lnav .lsignin + .btn { margin-left: 0; }

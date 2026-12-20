@@ -51,7 +51,9 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 82
   ok(`${tag}: 150 clients fits Elite`, (await fitAt(150)) === 'Elite')
   ok(`${tag}: 151 clients fits Enterprise`, (await fitAt(151)) === 'Enterprise')
   ok(`${tag}: one plan marked as the fit`, (await p.locator('.plan2.fit').count()) === 1 && (await p.locator('.pfit').count()) === 1)
-  ok(`${tag}: plan buttons email the team`, (await p.locator('.plan2 a.btn').evaluateAll((a) => a.every((x) => x.href.startsWith('mailto:'))) ))
+  const hrefs = await p.locator('.plan2 a.btn').evaluateAll((a) => a.map((x) => x.getAttribute('href')))
+  ok(`${tag}: plan buttons join, Enterprise emails`, hrefs.slice(0, 3).every((h) => h.startsWith('/start')) && hrefs[3].startsWith('mailto:'), hrefs.join(' '))
+  ok(`${tag}: plan buttons say Join now`, (await p.locator('.plan2 a.btn').allInnerTexts()).slice(0, 3).every((t) => t.trim() === 'Join now'))
 
   // FAQs
   const faqs = p.locator('.faq')

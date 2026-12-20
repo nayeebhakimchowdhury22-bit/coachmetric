@@ -76,17 +76,18 @@ export default function Landing() {
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQs</a>
           </span>
-          <Link className="btn small" href="/sign-in" data-magnetic>Sign in</Link>
+          <Link className="lsignin" href="/sign-in">Sign in</Link>
+          <Link className="btn small" href="/start" data-magnetic>Join now</Link>
         </nav>
       </header>
 
       <section className="lphero">
         <div className="rise lcopy">
-          <p className="lpkick"><span className="dot" aria-hidden="true" /> Private pilot · invitation only</p>
+          <p className="lpkick"><span className="dot" aria-hidden="true" /> Free for up to 5 clients</p>
           <h1>Coach more clients. <span>Keep every one on track.</span></h1>
           <p className="lead">Check-ins, training, habits and progress for online coaches and their clients. One app, made for the phone in their pocket.</p>
           <div className="row lpcta">
-            <Link className="btn lg" href="/sign-in" data-magnetic>Sign in <Icon name="chevron" size={18} /></Link>
+            <Link className="btn lg" href="/start" data-magnetic>Join now <Icon name="chevron" size={18} /></Link>
             <a className="btn lg secondary" href="#loop" data-magnetic>See how it works</a>
           </div>
           <ul className="lpticks">
@@ -167,7 +168,7 @@ export default function Landing() {
         <h2 id="price-h" className="display">Start free. Pay as your roster grows.</h2>
         <p className="lsub">Every plan has every feature. The only difference is how many clients you can coach. Your clients never pay a penny.</p>
         <Pricing />
-        <p className="small muted pnote">Prices in pounds sterling, billed monthly. CoachMetric is in a private pilot, so for now every coach joins by invitation.</p>
+        <p className="small muted pnote">Prices in pounds sterling, billed monthly. Everyone starts free on Starter, with no card needed.</p>
       </section>
 
       <section className="lwrap lfaq" id="faq" aria-labelledby="faq-h">
@@ -190,16 +191,16 @@ export default function Landing() {
         <div className="lpcta2" data-reveal data-spotlight>
           <Photo k="group" sizes="(min-width: 1200px) 1160px, 100vw" position="50% 35%" />
           <div className="lpcta2t">
-            <h2 className="display">Already invited?</h2>
-            <p>Sign in with your email. We'll send you a one-time code.</p>
-            <Link className="btn lg light" href="/sign-in" data-magnetic>Sign in <Icon name="chevron" size={18} /></Link>
+            <h2 className="display">Ready when you are.</h2>
+            <p>Create your account in a minute. Free for up to 5 clients, with every feature.</p>
+            <Link className="btn lg light" href="/start" data-magnetic>Join now <Icon name="chevron" size={18} /></Link>
           </div>
         </div>
       </section>
 
       <footer className="lfoot lwrap">
         <span className="brand"><Logo size={24} id="cm-logo-foot" /> CoachMetric</span>
-        <span className="small muted">Private pilot. Invitation only.</span>
+        <span className="small muted">Free for up to 5 clients.</span>
       </footer>
       <BackToTop />
       <Effects scope="landing" />

@@ -1,0 +1,55 @@
+// "Join now" in a real browser: landing and pricing buttons lead to /start, a new coach gives a business name and
+// email, enters the emailed code, creates the workspace on the free Starter plan and lands on authenticator set-up.
+// Run after reset.sh. Invented addresses only (the local auth stub accepts code 123456 for @example.com).
+import { chromium } from 'playwright'
+import pg from 'pg'
+const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
+const B = 'http://localhost:3000'
+const errors = [], results = []
+const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`)
+const browser = await chromium.launch()
+const email = `joiner-${Date.now()}@example.com`
+
+for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
+  const ctx = await browser.newContext({ viewport: vp, reducedMotion: 'reduce' })
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(B + '/', { waitUntil: 'networkidle' })
+  ok(`${tag}: nav has Join now`, (await p.locator('.lnav a.btn').innerText()).trim() === 'Join now' && (await p.locator('.lnav a.btn').getAttribute('href')) === '/start')
+  ok(`${tag}: no "invitation only" on the landing page`, !/invitation only/i.test(await p.locator('main').innerText()))
+  await p.locator('.plan2 a.btn', { hasText: 'Join now' }).nth(1).click(); await p.waitForURL('**/start?plan=pro')
+  ok(`${tag}: Pro button opens Join now with a Starter note`, /start free on Starter/i.test(await p.locator('main').innerText()))
+  ok(`${tag}: start page fits the screen`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  await ctx.close()
+}
+
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const p = await ctx.newPage()
+p.on('pageerror', (e) => errors.push(e.message))
+await p.goto(B + '/start', { waitUntil: 'networkidle' })
+await p.locator('button[type=submit]').click()
+await p.locator('#start-msg').filter({ hasText: /\w/ }).waitFor({ timeout: 10000 }).catch(() => {})
+ok('empty form explains what is missing', /valid email|business name/i.test(await p.locator('#start-msg').innerText()))
+await p.fill('#business', 'Joiner Strength Co')
+await p.fill('#email', email)
+await p.locator('button[type=submit]').click()
+await p.locator('#code').waitFor()
+const a = (await db.query('select source, business_name from public.coach_approvals where email = $1', [email])).rows[0]
+ok('sign-up recorded as a self approval', a?.source === 'self' && a?.business_name === 'Joiner Strength Co')
+await p.fill('#code', '123456'); await p.locator('button[type=submit]').click()
+await p.waitForURL('**/welcome')
+ok('code leads to workspace set-up', p.url().endsWith('/welcome'))
+await p.getByRole('button', { name: /create workspace/i }).click()
+await p.waitForURL('**/mfa')
+ok('workspace created, then authenticator set-up', p.url().endsWith('/mfa'))
+const s = (await db.query(`select w.name, s.plan, s.status from public.coach_approvals a join public.workspaces w on w.id = a.workspace_id
+  join public.workspace_subscriptions s on s.workspace_id = w.id where a.email = $1`, [email])).rows[0]
+ok('new workspace is on the free Starter plan', s?.name === 'Joiner Strength Co' && s?.plan === 'starter' && s?.status === 'active', JSON.stringify(s))
+await ctx.close()
+
+await browser.close(); await db.end()
+ok('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
+console.log(results.join('\n'))
+const failed = results.filter((r) => r.startsWith('FAIL')).length
+console.log(`${results.length - failed}/${results.length} passed`)
+process.exit(failed ? 1 : 0)
