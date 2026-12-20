@@ -17,8 +17,7 @@ import type { ShellLogo } from '@/lib/app/logo-check'
 // Loaded the first time someone opens it, so pages don't carry it up front.
 const CommandPalette = dynamic(() => import('./shell/CommandPalette'), { ssr: false })
 
-// Browser-only preferences: folded sidebar sections and the compact (icons only) sidebar.
-const FOLD = 'cm-nav-closed'
+// Browser-only preference: the compact (icons only) sidebar.
 const MINI = 'cm-nav-mini'
 const EVENT = 'cm-nav-pref'
 const subscribe = (fn: () => void) => {
@@ -28,7 +27,6 @@ const subscribe = (fn: () => void) => {
 }
 const readKey = (k: string, d: string) => () => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode: not kept */ } window.dispatchEvent(new Event(EVENT)) }
-const parse = (s: string): string[] => { try { const v = JSON.parse(s); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } }
 const wideMq = (fn: () => void) => { const m = window.matchMedia('(min-width: 1200px)'); m.addEventListener('change', fn); return () => m.removeEventListener('change', fn) }
 const isWide = () => window.matchMedia('(min-width: 1200px)').matches
 
@@ -65,7 +63,6 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
 }) {
   const path = usePathname()
   const router = useRouter()
-  const closed = parse(useSyncExternalStore(subscribe, readKey(FOLD, '[]'), () => '[]'))
   const pref = useSyncExternalStore(subscribe, readKey(MINI, ''), () => '')
   const desk = useSyncExternalStore(wideMq, isWide, () => true)
   const mini = pref === 'mini' || (pref !== 'full' && !desk)
@@ -75,7 +72,6 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
   const [nonce, setNonce] = useState(0)
   const [keys, setKeys] = useState(false)
 
-  const fold = (name: string) => write(FOLD, JSON.stringify(closed.includes(name) ? closed.filter((x) => x !== name) : [...closed, name]))
   const toggleMini = useCallback(() => write(MINI, mini ? 'full' : 'mini'), [mini])
   const openPalette = useCallback(() => { setPaletteLoaded(true); setPalette(true); setNonce((n) => n + 1) }, [])
 
@@ -135,6 +131,15 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
 
   const cls = ['app', wide ? 'wide' : '', client ? 'client' : '', pref === 'mini' ? 'nav-mini' : pref === 'full' ? 'nav-full' : ''].filter(Boolean).join(' ')
   const more = tabs.filter((t) => !t.mobile && !t.hide)
+  // Settings and Help sit at the foot of the sidebar, beside the account; on phones they stay in More.
+  const pinned = tabs.filter((t) => !t.hide && (t.icon === 'settings' || t.icon === 'help'))
+  const link = (t: Tab) => (
+    <Link key={t.href} href={t.href} className={t.mobile ? 'm' : undefined} aria-current={current(t) ? 'page' : undefined} data-tip={t.label}>
+      <Icon name={t.icon} size={22} />
+      <span className="lbl">{t.short ? <><span className="long">{t.label}</span><span className="short">{t.short}</span></> : t.label}</span>
+      {t.badge ? <span className="badge" aria-label={`${t.badge} waiting`}>{count(t.badge)}</span> : null}
+    </Link>
+  )
   return (
     <div className={cls} style={brand as React.CSSProperties | undefined}>
       <a className="skiplink" href="#main">Skip to content</a>
@@ -152,27 +157,12 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
           ) : null}
         </div>
         <nav aria-label="Main" className="nav">
-          {sections.map((s, i) => {
-            const shut = closed.includes(s.title)
-            const shown = s.tabs.filter((t) => !t.hide)
-            const waiting = shown.reduce((n, t) => n + (t.badge ?? 0), 0)
-            const id = `navsec-${i}`
+          {sections.map((s) => {
+            const shown = s.tabs.filter((t) => !t.hide && !(t.icon === 'settings' || t.icon === 'help'))
+            if (!shown.length) return null
             return (
-              <div className={shut ? 'navsec shut' : 'navsec'} key={s.title}>
-                <button type="button" className="navtitle" aria-expanded={!shut} aria-controls={id} onClick={() => fold(s.title)}>
-                  <span>{s.title}</span>
-                  {shut && waiting ? <span className="badge" aria-label={`${waiting} waiting`}>{count(waiting)}</span> : null}
-                  <Icon name="chevronDown" size={14} />
-                </button>
-                <div className="navitems" id={id}>
-                  {shown.map((t) => (
-                    <Link key={t.href} href={t.href} className={t.mobile ? 'm' : undefined} aria-current={current(t) ? 'page' : undefined} data-tip={t.label}>
-                      <Icon name={t.icon} size={18} />
-                      <span className="lbl">{t.short ? <><span className="long">{t.label}</span><span className="short">{t.short}</span></> : t.label}</span>
-                      {t.badge ? <span className="badge" aria-label={`${t.badge} waiting`}>{count(t.badge)}</span> : null}
-                    </Link>
-                  ))}
-                </div>
+              <div className="navsec" role="group" aria-label={s.title} key={s.title}>
+                <div className="navitems">{shown.map(link)}</div>
               </div>
             )
           })}
@@ -183,6 +173,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
             </button>
           ) : null}
         </nav>
+        {pinned.length ? <nav aria-label="Settings and help" className="navpin">{pinned.map(link)}</nav> : null}
         <div className="me">
           {wide ? (
             <button type="button" className="mebtn" popoverTarget="cm-account" aria-expanded="false" aria-haspopup="menu" aria-label={mini ? `${person}, account menu` : undefined} data-tip={mini ? person : undefined}>
