@@ -167,6 +167,8 @@ a.statcard:hover { border-color: color-mix(in srgb, var(--em) 40%, var(--line));
 
 /* data table: a real table on wide screens, stacked rows on phones */
 .tablecard { padding: 0 !important; overflow: hidden; container: dtable / inline-size; }
+/* An empty state can hold a dropdown (e.g. Noticeboard "New"): let it spill out instead of being clipped. */
+.tablecard:has(> .emptystate) { overflow: visible; }
 .dtable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; }
 .dtable th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); font-weight: 650; padding: 12px 16px;
   background: color-mix(in srgb, var(--mut) 5%, var(--card)); border-bottom: 1px solid var(--line); white-space: nowrap; }
