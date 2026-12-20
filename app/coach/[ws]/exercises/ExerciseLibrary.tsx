@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { setFavourites } from '@/app/actions/exercises'
-import { VIEWS, MUSCLES, EQUIPMENT, cap, counts, groupAZ, inView, matches, type CatalogueRow, type Filters, type View } from '@/lib/app/exercises'
+import { VIEWS, MUSCLES, EQUIPMENT, cap, toneOf, counts, groupAZ, inView, matches, type CatalogueRow, type Filters, type View } from '@/lib/app/exercises'
 
 // A–Z list with search, filters, views with live counts and selection for bulk favourites.
 // Every control is a button or checkbox, so nothing depends on hover.
@@ -60,7 +60,7 @@ export function ExerciseLibrary({ ws, rows }: { ws: string; rows: CatalogueRow[]
               <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
               <div className="exmain">
                 <Link href={`/coach/${ws}/exercises/${r.id}`}>{r.name}</Link>
-                <span className="small muted">{cap(r.muscle_group)} · {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
+                <span className="small muted exmeta"><span className={`mtag sm tn-${toneOf(r.muscle_group)}`}>{cap(r.muscle_group)}</span> {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
               </div>
               <span className="exbadges">
                 {r.source === 'workspace' ? <span className="pill">Yours</span> : <span className="pill grey">Built-in</span>}

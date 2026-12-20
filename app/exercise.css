@@ -1,0 +1,78 @@
+/* Exercise pages: colour-coded muscle tags, the fact tiles at the top of an exercise, and the cue/instruction
+   blocks (coach detail, coach edit form, client workout). Colour always sits next to the word. */
+.tn-chest { --tone: light-dark(#be123c, #fb7185); }
+.tn-back { --tone: light-dark(#4338ca, #818cf8); }
+.tn-shoulders { --tone: light-dark(#a21caf, #e879f9); }
+.tn-biceps { --tone: light-dark(#c2410c, #fb923c); }
+.tn-triceps { --tone: light-dark(#a16207, #facc15); }
+.tn-legs { --tone: light-dark(#047857, #34d399); }
+.tn-core { --tone: light-dark(#0369a1, #38bdf8); }
+.tn-cardio { --tone: light-dark(#be185d, #f472b6); }
+.tn-mobility { --tone: light-dark(#0f766e, #2dd4bf); }
+.tn-full { --tone: light-dark(#475569, #94a3b8); }
+/* tones for the non-muscle tiles */
+.tn-equip { --tone: light-dark(#6d28d9, #a78bfa); }
+.tn-cat { --tone: light-dark(#b45309, #fbbf24); }
+.tn-used { --tone: light-dark(#047857, #34d399); }
+.tn-src { --tone: light-dark(#64748b, #94a3b8); }
+
+.mtag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4;
+  background: color-mix(in srgb, var(--tone, var(--mut)) 13%, transparent); color: color-mix(in srgb, var(--tone, var(--mut)) 72%, var(--ink));
+  border: 1px solid color-mix(in srgb, var(--tone, var(--mut)) 22%, transparent); white-space: nowrap; }
+.mtag::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--tone, var(--mut)); flex: none; }
+.mtag.sm { font-size: 12px; padding: 1px 8px 1px 7px; gap: 5px; }
+.mtag.sm::before { width: 6px; height: 6px; }
+.mtags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.exfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.fact { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 14px 16px 14px 18px; border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--line)); min-width: 0; }
+.fact::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone); }
+.fact dt { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--tone) 80%, var(--ink)); }
+.fact dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; line-height: 1.35; }
+.fact dd .sub { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--mut); }
+.fact.wide { grid-column: 1 / -1; }
+.fact.big dd { font-size: 20px; }
+
+/* Coaching cues and instructions, read-only */
+.exnotes-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
+.notebox { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); }
+.notebox h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.notebox h2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--em-hi); }
+.notebox.cues { background: color-mix(in srgb, var(--em-hi) 8%, var(--card)); border-color: color-mix(in srgb, var(--em-hi) 26%, var(--line)); }
+.cuelist, .steplist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.cuelist li, .steplist li { position: relative; padding-left: 26px; color: var(--ink); line-height: 1.5; font-size: 14.5px; }
+.cuelist li::before { content: '✓'; position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--em-hi) 20%, transparent); color: var(--em-ink); }
+.steplist { counter-reset: step; }
+.steplist li { counter-increment: step; }
+.steplist li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; background: var(--card); border: 1px solid var(--line2); color: var(--mut-ink); }
+.notebox .empty-note { margin: 0; font-size: 14px; color: var(--mut); }
+
+/* Coaching cues and instructions, edit form */
+.exform .grid2 { margin-bottom: 16px; }
+.exnotes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 16px; }
+.exnote { display: flex; flex-direction: column; min-width: 0; padding: 14px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); }
+.exnote.cues { background: color-mix(in srgb, var(--em-hi) 7%, var(--card)); border-color: color-mix(in srgb, var(--em-hi) 24%, var(--line)); }
+.exnote .hint { margin: -2px 0 8px; font-size: 12.5px; color: var(--mut); }
+.app .exnote textarea, .exnote textarea { display: block; width: 100%; min-height: 132px; max-height: 420px; field-sizing: content; resize: vertical;
+  font: inherit; font-size: 15px; line-height: 1.55; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); }
+.exnote .count { margin: 6px 0 0; align-self: flex-end; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.exnote .count.near { color: var(--amber-ink); }
+@media (max-width: 720px) { .exnotes { grid-template-columns: 1fr; } }
+
+/* Client workout: cues as a compact tinted list */
+.logcues { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--em-hi) 8%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--em-hi) 22%, var(--line)); }
+.logcues .cuelist { gap: 4px; }
+.logcues .cuelist li { font-size: 14px; }
+
+/* Library rows: muscle tag first, then the equipment */
+.exmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
+.exsource { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 2px 0; }
+.app .notebox h2 { margin: 0 0 10px; font-size: 15px; }
+.exnote .count { font-weight: 500; }
+/* Boxes grow with the text where the browser can, so no drag handle is needed there */
+@supports (field-sizing: content) { .app .exnote textarea, .exnote textarea { resize: none; } }
+@media (max-width: 560px) { .fact { padding: 12px 12px 12px 15px; } .fact.big dd, .fact dd { font-size: 15px; } }

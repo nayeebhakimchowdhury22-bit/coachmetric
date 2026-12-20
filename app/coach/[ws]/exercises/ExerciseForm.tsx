@@ -26,17 +26,29 @@ export function ExerciseForm({ ws, initial }: { ws: string; initial: Initial }) 
   })
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value })
   return (
-    <form onSubmit={(e) => { e.preventDefault(); save(false) }}>
+    <form className="exform" onSubmit={(e) => { e.preventDefault(); save(false) }}>
       <div className="grid2">
         <div><label htmlFor="x-name">Name</label><input id="x-name" value={v.name} maxLength={60} required onChange={set('name')} /></div>
         <div><label htmlFor="x-aliases">Other names (comma separated)</label><input id="x-aliases" value={v.aliases} onChange={set('aliases')} placeholder="For example, flat bench" /></div>
         <div><label htmlFor="x-muscle">Muscle group</label><select id="x-muscle" value={v.muscle} onChange={set('muscle')}>{MUSCLES.map((m) => <option key={m} value={m}>{cap(m)}</option>)}</select></div>
         <div><label htmlFor="x-eq">Equipment</label><select id="x-eq" value={v.equipment} onChange={set('equipment')}>{EQUIPMENT.map((m) => <option key={m} value={m}>{cap(m)}</option>)}</select></div>
       </div>
-      <label htmlFor="x-cues">Coaching cues</label>
-      <textarea id="x-cues" rows={3} maxLength={600} value={v.cues} onChange={set('cues')} placeholder="Short reminders your client sees with the exercise" />
-      <label htmlFor="x-ins">Instructions</label>
-      <textarea id="x-ins" rows={5} maxLength={1500} value={v.instructions} onChange={set('instructions')} />
+      <div className="exnotes">
+        <div className="exnote cues">
+          <label htmlFor="x-cues">Coaching cues</label>
+          <p className="hint" id="x-cues-hint">Short reminders your client sees with the exercise. One per line.</p>
+          <textarea id="x-cues" rows={4} maxLength={600} value={v.cues} onChange={set('cues')} aria-describedby="x-cues-hint x-cues-count"
+            placeholder={'Brace before you move\nKeep your hips square\nBreathe out on the way up'} />
+          <p className={`count${v.cues.length > 540 ? ' near' : ''}`} id="x-cues-count">{v.cues.length} / 600</p>
+        </div>
+        <div className="exnote">
+          <label htmlFor="x-ins">Instructions</label>
+          <p className="hint" id="x-ins-hint">Step-by-step set-up and movement. One step per line.</p>
+          <textarea id="x-ins" rows={4} maxLength={1500} value={v.instructions} onChange={set('instructions')} aria-describedby="x-ins-hint x-ins-count"
+            placeholder={'Set up on all fours\nLift one leg behind you\nPush over with control'} />
+          <p className={`count${v.instructions.length > 1350 ? ' near' : ''}`} id="x-ins-count">{v.instructions.length} / 1,500</p>
+        </div>
+      </div>
       <label htmlFor="x-video">Demonstration link (optional)</label>
       <input id="x-video" type="url" value={v.video} onChange={set('video')} placeholder="https://" />
       <p className="small muted">Use your own video or one you have permission to share.</p>

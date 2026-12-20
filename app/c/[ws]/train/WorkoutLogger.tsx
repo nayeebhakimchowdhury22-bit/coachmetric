@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { logWorkout } from '@/app/actions/client'
 import { MotionPlayer } from '@/components/MotionPlayer'
 import { fromStoredKg, toStoredKg, rxParts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
+import { toLines } from '@/lib/app/exercises'
 
 type Last = { date: string; sets: { kg: number; reps: number }[] } | null
 export type Alt = { id: string; name: string; cues: string | null; video: string | null; motion?: string | null; kg: number | null; last: Last }
@@ -161,7 +162,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
             </div>
             <p className="rx small">{rxParts({ ...x, start_kg: null }).map((t, n) => <span key={n}>{n ? ' · ' : ''}<span className="nowrap">{t}</span></span>)}</p>
             {x.note ? <p className="small coachnote"><span className="muted">From your coach:</span> {x.note}</p> : null}
-            {cues ? <p className="small" style={{ margin: '2px 0 0', whiteSpace: 'pre-line' }}>{cues}</p> : null}
+            {cues && toLines(cues).length ? <div className="logcues" aria-label="Coaching cues"><ul className="cuelist">{toLines(cues).map((c, n) => <li key={n}>{c}</li>)}</ul></div> : null}
             {motion ? <MotionPlayer key={motion} ws={ws} asset={motion} name={name} compact /> : null}
             {video ? <p className="small" style={{ margin: '2px 0 0' }}><a href={video} target="_blank" rel="noopener noreferrer">Watch how it&apos;s done</a></p> : null}
             <p className="small lasttime">{last ? <>Last time ({dayLabel(last.date)}): {last.sets.map((s) => `${fromStoredKg(s.kg, unit)} ${unit} × ${s.reps}`).join(', ')}</> : <span className="muted">No earlier result for this exercise yet.</span>}</p>
