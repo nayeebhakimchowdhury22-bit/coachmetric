@@ -32,8 +32,8 @@ ok('cursor follows the pointer', /400px 400px/.test(await p.locator('.cursor').e
 ok('system pointer stays', (await p.evaluate(() => getComputedStyle(document.body).cursor)) !== 'none')
 
 // Reveal: a section below the fold starts hidden and shows once scrolled to.
-const below = p.locator('.lfeats[data-reveal]')
-ok('below-fold section waits to reveal', await below.evaluate((el) => !el.classList.contains('in') && getComputedStyle(el).opacity === '0'), await below.evaluate((el) => el.className + ' ' + getComputedStyle(el).opacity + ' ' + el.getBoundingClientRect().top + ' ' + scrollY))
+const below = p.locator('.faqlist[data-reveal]') // the last revealed block before the footer
+ok('below-fold section waits to reveal', await below.evaluate((el) => !el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) < 0.01), await below.evaluate((el) => el.className + ' ' + getComputedStyle(el).opacity + ' ' + el.getBoundingClientRect().top + ' ' + scrollY))
 ok('hero is visible at once', (await p.locator('.lphero h1').evaluate((el) => getComputedStyle(el).opacity)) === '1')
 
 // Magnetic hero button.

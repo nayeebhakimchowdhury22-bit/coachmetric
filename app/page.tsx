@@ -5,6 +5,9 @@ import type { PhotoKey } from '@/lib/photos'
 import { WeekLoop } from '@/components/WeekLoop'
 import { Effects, BackToTop } from '@/components/Effects'
 import { NavMenu } from '@/components/NavMenu'
+import { AppTour } from '@/components/AppTour'
+import { Pricing, CONTACT } from '@/components/Pricing'
+import './tour.css'
 
 // Public landing page. Only features that exist today are described here.
 // Photos are AI-generated stock made for CoachMetric; the small app cards on them are labelled examples.
@@ -43,6 +46,22 @@ const FEATS: { icon: IconName; h: string; p: string }[] = [
   { icon: 'shield', h: 'Private by design', p: 'Invite-only sign-in, two-step login for coaches, data stored in the EU.' },
 ]
 
+// Written for CoachMetric. Answers describe only what the app does today.
+const FAQS: [string, string][] = [
+  ['What is CoachMetric?', 'One place to run online coaching: weekly check-ins, training programmes, habits, progress and messages, with an app your clients use on their phone. It replaces the mix of spreadsheets, forms and chat apps most coaches juggle.'],
+  ['Is there really a free plan?', 'Yes. Starter is free for up to 5 active clients, with every feature switched on. It stays free for as long as you stay at 5 or fewer.'],
+  ['What happens when I reach my client limit?', 'Move up a plan whenever you need more places. Your clients, programmes and history all come with you, and nothing needs setting up again.'],
+  ['Do my clients pay anything?', 'No. Clients use CoachMetric free as part of your plan. You keep charging them for your coaching however you do now.'],
+  ['Do clients need to download an app?', 'No app store needed. CoachMetric runs in the browser on any phone, and clients can add it to their Home Screen so it opens like an app.'],
+  ['Can it look like my own brand?', 'Yes. Add your business name, colours and logo, and they appear on your clients’ app and on the invitation emails they get from you.'],
+  ['Can I bring my current clients across?', 'Yes. Send each client an email invitation and they join from their phone in a couple of minutes. Their check-in history starts from the day they join.'],
+  ['Does it work with wearables?', 'Clients can connect a WHOOP and choose what to share with you, such as sleep, recovery and steps. More devices are on the way.'],
+  ['Where is my data kept?', 'In the EU, in Ireland. Every coach’s workspace is kept apart, clients only ever see their own records, and coaches sign in with a second step for extra security.'],
+  ['Can I leave whenever I want?', 'Yes. There is no contract. You can export each client’s data before you go and ask us to delete your workspace.'],
+  ['Can I coach under-18s?', 'Not at the moment. CoachMetric is for coaching adults only.'],
+  ['Is CoachMetric medical advice?', 'No. It is a coaching tool. It doesn’t diagnose anything or give medical advice, and wearable prompts are conversation starters, not health warnings.'],
+]
+
 export default function Landing() {
   return (
     <main id="main" className="landing lp">
@@ -50,10 +69,12 @@ export default function Landing() {
         <nav className="lnav" aria-label="Site">
           <Link className="brand" href="/"><Logo /> <span>CoachMetric</span></Link>
           <span className="lnavlinks">
-            <a href="#styles">Who it’s for</a>
             <NavMenu label="Features" items={ROWS.map((r) => ({ href: `#${r.id}`, title: r.eyebrow, text: r.h }))
               .concat([{ href: '#more', title: 'And the rest', text: 'Invites, alerts, noticeboard, privacy' }])} />
+            <a href="#tour">Tour</a>
             <a href="#loop">How it works</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQs</a>
           </span>
           <Link className="btn small" href="/sign-in" data-magnetic>Sign in</Link>
         </nav>
@@ -111,6 +132,13 @@ export default function Landing() {
         ))}
       </section>
 
+      <section className="lwrap ltour" id="tour" aria-labelledby="tour-h" data-reveal>
+        <p className="eyebrow2 dark">Take the tour</p>
+        <h2 id="tour-h" className="display">See inside before you sign up.</h2>
+        <p className="lsub">Real screens from CoachMetric, filled with made-up clients. Choose a stop, or let the tour run.</p>
+        <AppTour />
+      </section>
+
       <section className="lband" id="loop" aria-labelledby="loop-h">
         <div className="lwrap" data-reveal>
           <p className="eyebrow2">The weekly loop</p>
@@ -130,6 +158,30 @@ export default function Landing() {
               <h3>{f.h}</h3>
               <p>{f.p}</p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="lwrap lprice" id="pricing" aria-labelledby="price-h" data-reveal>
+        <p className="eyebrow2 dark">Pricing</p>
+        <h2 id="price-h" className="display">Start free. Pay as your roster grows.</h2>
+        <p className="lsub">Every plan has every feature. The only difference is how many clients you can coach. Your clients never pay a penny.</p>
+        <Pricing />
+        <p className="small muted pnote">Prices in pounds sterling, billed monthly. CoachMetric is in a private pilot, so for now every coach joins by invitation.</p>
+      </section>
+
+      <section className="lwrap lfaq" id="faq" aria-labelledby="faq-h">
+        <div className="lfaqhead" data-reveal>
+          <p className="eyebrow2 dark">FAQs</p>
+          <h2 id="faq-h" className="display">Questions coaches ask us.</h2>
+          <p className="lsub">Can’t see yours? Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> and the founder will reply.</p>
+        </div>
+        <div className="faqlist" data-reveal>
+          {FAQS.map(([q, a]) => (
+            <details key={q} name="faq" className="faq">
+              <summary>{q}<span className="faqicon" aria-hidden="true" /></summary>
+              <div className="faqa"><p>{a}</p></div>
+            </details>
           ))}
         </div>
       </section>
