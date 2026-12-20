@@ -5,10 +5,10 @@
 .photo { display: block; width: 100%; height: 100%; object-fit: cover; background: color-mix(in srgb, var(--em) 14%, var(--raise, var(--card))); }
 
 /* floating example cards (landing and sign-in) */
-.lfloat { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; min-width: 190px;
-  background: color-mix(in srgb, #fff 94%, transparent); color: #0f172a; box-shadow: 0 18px 40px -16px rgb(15 23 42 / .45), 0 0 0 1px rgb(15 23 42 / .06);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: floaty 7s ease-in-out infinite alternate; }
-.lfloat b { display: block; font: 700 15px/1.2 var(--font-display, var(--font-sans)), system-ui, sans-serif; letter-spacing: -.01em; }
+.lfloat { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-lg); min-width: 190px;
+  background: color-mix(in srgb, #fff 94%, transparent); color: #0f172a; box-shadow: 0 8px 24px -8px rgb(24 24 27 / .3), 0 0 0 1px rgb(24 24 27 / .06);
+ }
+.lfloat b { display: block; font: 700 15px/1.2 var(--font-sans), system-ui, sans-serif; letter-spacing: -.01em; }
 .lfloat small { display: block; font-size: 12px; color: #475569; }
 .lfloat .tick { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #059669; color: #fff; }
 .lfloat:has(> small:first-child) { flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -27,8 +27,8 @@
 .lphero { max-width: 1200px; margin: 0 auto; padding: 28px 20px 56px; display: grid; gap: 36px; }
 .lpkick { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
   color: var(--em-ink, var(--em)); background: color-mix(in srgb, var(--em) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--em) 22%, transparent); }
-.lpkick .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 4px color-mix(in srgb, #10b981 22%, transparent); }
-.lphero h1 { font: 800 clamp(40px, 8.4vw, 72px)/1.02 var(--font-display, var(--font-sans)), system-ui, sans-serif; letter-spacing: -.04em; margin: 18px 0 18px; }
+.lpkick .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
+.lphero h1 { font: 600 clamp(36px, 6.4vw, 60px)/1.05 var(--font-sans), system-ui, sans-serif; letter-spacing: -.035em; margin: 18px 0 18px; }
 .lphero h1 span { color: var(--em); }
 .lphero .lead { font-size: clamp(17px, 2.1vw, 20px); color: var(--mut); max-width: 46ch; margin: 0; }
 .lpcta { margin-top: 28px; gap: 10px; }
@@ -37,7 +37,7 @@
 .lpticks .icon { color: var(--em); }
 .lpticks.col { flex-direction: column; gap: 10px; font-size: 16px; }
 .lpart { position: relative; padding: 0 0 28px; }
-.lpframe { position: relative; overflow: hidden; border-radius: 28px; aspect-ratio: 4 / 3.4; box-shadow: 0 40px 80px -40px rgb(4 40 30 / .55); }
+.lpframe { position: relative; overflow: hidden; border-radius: var(--r-xl); aspect-ratio: 4 / 3.4;  }
 .lpframe.sq { aspect-ratio: 1 / 1; }
 .lf-1 { left: -6px; bottom: 0; }
 .lf-2 { right: -6px; top: 22px; animation-delay: -3s; }
@@ -49,9 +49,9 @@
 .lpstyles { margin-bottom: 88px; }
 .lptiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 28px; }
 @media (min-width: 960px) { .lptiles { grid-template-columns: repeat(4, 1fr); gap: 18px; } }
-.lptile { position: relative; overflow: hidden; border-radius: 22px; aspect-ratio: 3 / 4; isolation: isolate; color: #fff; }
+.lptile { position: relative; overflow: hidden; border-radius: var(--r-xl); aspect-ratio: 3 / 4; isolation: isolate; color: #fff; }
 .lptile .photo { position: absolute; inset: 0; transition: transform .6s ease; z-index: -2; }
-.lptile:hover .photo { transform: scale(1.04); }
+
 .lptile::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 40%, rgb(2 12 9 / .82) 100%); }
 .lptilet { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 16px 18px; }
 .lptilet h3 { margin: 0 0 4px; font-size: 20px; color: #fff; }
@@ -73,7 +73,7 @@
 .feats.four .chip { color: var(--em); }
 @media (min-width: 1000px) { .feats.four { grid-template-columns: repeat(4, 1fr); } }
 
-.lpcta2 { position: relative; overflow: hidden; isolation: isolate; border-radius: 28px; min-height: 380px; display: grid; align-items: end; color: #fff; margin-bottom: 8px; }
+.lpcta2 { position: relative; overflow: hidden; isolation: isolate; border-radius: var(--r-xl); min-height: 380px; display: grid; align-items: end; color: #fff; margin-bottom: 8px; }
 .lpcta2 > .photo { position: absolute; inset: 0; z-index: -2; }
 .lpcta2::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(2 20 14 / .88) 0%, rgb(2 20 14 / .55) 55%, rgb(2 20 14 / .2) 100%); }
 .lpcta2t { padding: 40px 28px; max-width: 560px; }
@@ -82,48 +82,16 @@
 @media (min-width: 960px) { .lpcta2 { min-height: 460px; align-items: center; } .lpcta2t { padding: 56px 64px; } }
 
 /* ---------- sign-in, invitation, set-up ---------- */
-.authphoto { position: absolute; inset: 0; overflow: hidden; isolation: isolate; color: #fff; }
-.authphoto > .photo { position: absolute; inset: 0; z-index: -2; }
-.authshade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(2 14 10 / .1) 0%, rgb(2 14 10 / .35) 45%, rgb(2 14 10 / .86) 100%); }
-.authcopy { position: absolute; left: 20px; right: 20px; bottom: 64px; }
-.authcopy .showbrand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; margin-bottom: 10px; }
-.authcopy h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.1; color: #fff; }
-.authcopy p { margin: 0; color: rgb(255 255 255 / .86); font-size: 15px; max-width: 40ch; }
-.authphoto .lfloat.af { display: none; }
-@media (min-width: 960px) {
-  .authart .authphoto { inset: 16px; border-radius: 28px; }
-  .auth .authcopy .showbrand { display: none; }
-  .authcopy { left: 48px; right: 48px; bottom: 56px; }
-  .authcopy h2 { font-size: 38px; letter-spacing: -.03em; }
-  .authcopy p { font-size: 17px; }
-  .authphoto .lfloat.af { display: flex; left: 48px; top: 48px; }
-  .authphoto .lfloat.af:has(> small:first-child) { display: flex; }
-}
 
-/* ---------- coach Today: welcome banner ---------- */
-.welcome { position: relative; display: grid; overflow: hidden; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--card); margin: 4px 0 16px; }
-.welcome .wtext { position: relative; z-index: 1; padding: 20px; }
-.wgreet { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--em-ink, var(--em)); }
-.welcome h1 { margin: 0; font: 700 28px/1.15 var(--font-display, var(--font-sans)), system-ui, sans-serif; letter-spacing: -.025em; }
-.wsub { margin: 6px 0 0; color: var(--mut); font-size: 14.5px; }
-.wacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+/* ---------- page header (coach Today): title and summary left, actions right ---------- */
+.welcome { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin: 4px 0 20px; }
+.welcome h1 { margin: 0; }
+.wsub { margin: 4px 0 0; color: var(--mut); font-size: 14px; }
+.wacts { display: flex; flex-wrap: wrap; gap: 8px; }
 .wacts .btn { margin: 0; }
-.wart { display: none; }
-@media (min-width: 768px) {
-  .welcome { grid-template-columns: minmax(0, 1fr) minmax(260px, 42%); min-height: 188px; }
-  .welcome .wtext { padding: 24px 28px; align-self: center; }
-  .welcome h1 { font-size: 32px; }
-  .wart { display: block; position: relative; }
-  .wart::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 45%; z-index: 1; background: linear-gradient(90deg, var(--card), transparent); }
-  .wart .photo { position: absolute; inset: 0; }
-}
-@media (max-width: 767px) {
-  .welcome { border: 0; background: none; }
-  .welcome .wtext { padding: 4px 0 0; }
-}
 
 /* ---------- empty states with a photo ---------- */
-.emptyphoto { width: 112px; height: 112px; border-radius: 50%; overflow: hidden; margin-bottom: 6px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--em) 10%, transparent); }
+.emptyphoto { display: none; }
 
 /* ---------- programme covers ---------- */
 .progcover { width: 52px; height: 52px; border-radius: 12px; overflow: hidden; flex: none; }
@@ -137,13 +105,8 @@
 }
 
 /* ---------- client Today ---------- */
-.hero.withphoto { isolation: isolate; background: #0b1f18; min-height: 220px; }
-.hero.withphoto > .herophoto { position: absolute; inset: 0; z-index: -2; }
-.hero.withphoto::before { content: ''; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--brand, #065f46) 30%, rgb(2 14 10 / .35)) 0%, rgb(2 14 10 / .82) 100%); }
-.hero.withphoto .stat { background: rgb(255 255 255 / .14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
 .nextsession.withcover { display: grid !important; grid-template-columns: 64px minmax(0, 1fr); column-gap: 14px; align-items: center; border-left: 0; }
-.nscover { grid-row: 1 / span 3; width: 64px; height: 64px; border-radius: 14px; overflow: hidden; }
 
 /* Exercise demonstration player (components/MotionPlayer). 9:16 stage, controls underneath. */
 .mp { display: grid; gap: 10px; margin: 10px 0; max-width: 360px; }
@@ -169,7 +132,7 @@ main.admin table { width: 100%; }
 .fcstats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 0 0 16px; }
 .fcstats .card { display: grid; gap: 2px; margin: 0; }
 .fcstats small { color: var(--mut); font-size: 12.5px; }
-.fcstats b { font: 700 28px/1.1 var(--font-display, var(--font-sans)), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.fcstats b { font: 700 28px/1.1 var(--font-sans), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .fcstats b.bad { color: var(--red-ink, #b91c1c); } .fcstats b.warn { color: var(--amber-ink, #b45309); }
 .fcstats span { color: var(--mut); font-size: 13px; }
 .fctable { overflow-x: auto; padding: 0; }

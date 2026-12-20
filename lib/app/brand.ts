@@ -9,8 +9,8 @@ export const MIN_TEXT = 4.5
 
 // The app's own surfaces (globals.css --bg and --card) and ink colours, per theme.
 export const SURFACES = {
-  light: { bg: '#f4f7f5', card: '#ffffff' },
-  dark: { bg: '#09110e', card: '#111c18' },
+  light: { bg: '#fafafa', card: '#ffffff' },
+  dark: { bg: '#09090b', card: '#111113' },
 } as const
 const LIGHT_INK = '#ffffff'
 const DARK_INK = '#0e1b16'
@@ -76,6 +76,9 @@ function themeFor(mode: 'light' | 'dark', source: string): ThemeColours {
   const away = mode === 'light' ? '#000000' : '#ffffff'
   // Links and accent text on the page and on cards.
   const link = readable(source, [s.bg, s.card], away)
+  // --em is also used as a fill (selected chips) with --onem text, so it must carry one of the inks too.
+  const base = link.color
+  for (let i = 1; i <= 50 && inkOn(link.color).ratio < MIN_TEXT; i++) link.color = mix(base, away, i / 50), link.adjusted = true
   // A filled button keeps the brand colour when either ink reads on it; otherwise it shifts until one does.
   let button = source, ink = inkOn(source), adjustedButton = false
   if (ink.ratio < MIN_TEXT) {
@@ -113,7 +116,7 @@ export function brandTheme(brand: string, darkAccent?: string | null): BrandThem
       '--onem': `light-dark(${light.onLink}, ${dark.onLink})`,
       '--btn': `light-dark(${light.button}, ${dark.button})`,
       '--onbtn': `light-dark(${light.onButton}, ${dark.onButton})`,
-      '--hero': `linear-gradient(125deg, ${mix(hero, '#000000', 0.3)} 0%, ${hero} 45%, ${mix(hero, '#000000', 0.12)} 100%)`,
+      '--hero': hero,
       '--heroink': hero,
     },
   }

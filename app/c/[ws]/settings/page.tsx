@@ -31,7 +31,7 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
   }))
   return (
     <>
-      <PageHeader title="Settings" sub="What you track, emails and your data. Light or dark mode is in the menu under your initials." />
+      <PageHeader title="Settings" sub="Light or dark mode is in the menu under your initials." />
       <section className="setgroup">
         <h2>What you track</h2>
         <p className="small muted" style={{ margin: '0 4px 8px' }}>Switch off anything you'd rather not record. Past entries stay in your history.</p>

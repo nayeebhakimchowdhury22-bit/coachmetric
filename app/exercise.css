@@ -1,78 +1,73 @@
-/* Exercise pages: colour-coded muscle tags, the fact tiles at the top of an exercise, and the cue/instruction
-   blocks (coach detail, coach edit form, client workout). Colour always sits next to the word. */
-.tn-chest { --tone: light-dark(#be123c, #fb7185); }
-.tn-back { --tone: light-dark(#4338ca, #818cf8); }
-.tn-shoulders { --tone: light-dark(#a21caf, #e879f9); }
-.tn-biceps { --tone: light-dark(#c2410c, #fb923c); }
-.tn-triceps { --tone: light-dark(#a16207, #facc15); }
-.tn-legs { --tone: light-dark(#047857, #34d399); }
-.tn-core { --tone: light-dark(#0369a1, #38bdf8); }
-.tn-cardio { --tone: light-dark(#be185d, #f472b6); }
-.tn-mobility { --tone: light-dark(#0f766e, #2dd4bf); }
-.tn-full { --tone: light-dark(#475569, #94a3b8); }
-/* tones for the non-muscle tiles */
-.tn-equip { --tone: light-dark(#6d28d9, #a78bfa); }
-.tn-cat { --tone: light-dark(#b45309, #fbbf24); }
-.tn-used { --tone: light-dark(#047857, #34d399); }
-.tn-src { --tone: light-dark(#64748b, #94a3b8); }
+/* Exercise reference: muscle tags, label-and-value facts, coaching cues and instructions.
+   Used by the coach exercise page and edit form, the programme builder and the client workout.
+   Neutral throughout: the muscle group is a word, not a colour. The tn-* classes stay on the markup
+   so a chart or filter can pick them up later, but carry no colour of their own. */
 
-.mtag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4;
-  background: color-mix(in srgb, var(--tone, var(--mut)) 13%, transparent); color: color-mix(in srgb, var(--tone, var(--mut)) 72%, var(--ink));
-  border: 1px solid color-mix(in srgb, var(--tone, var(--mut)) 22%, transparent); white-space: nowrap; }
-.mtag::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--tone, var(--mut)); flex: none; }
-.mtag.sm { font-size: 12px; padding: 1px 8px 1px 7px; gap: 5px; }
-.mtag.sm::before { width: 6px; height: 6px; }
+.mtag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--r-xs); font-size: 12.5px; font-weight: 500; line-height: 1.6;
+  background: var(--raise); color: var(--ink2); border: 1px solid var(--line); white-space: nowrap; }
+.mtag.sm { font-size: 12px; padding: 0 6px; }
 .mtags { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.exfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
-.fact { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 14px 16px 14px 18px; border-radius: 12px;
-  background: color-mix(in srgb, var(--tone) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--line)); min-width: 0; }
-.fact::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone); }
-.fact dt { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--tone) 80%, var(--ink)); }
-.fact dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; line-height: 1.35; }
-.fact dd .sub { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--mut); }
-.fact.wide { grid-column: 1 / -1; }
-.fact.big dd { font-size: 20px; }
+/* Facts: a row of label-over-value cells divided by hairlines (programme strip, prescription, client summary).
+   In a narrow side column (.exside) they become label-left, value-right rows. */
+.exfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; margin: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); overflow: hidden; }
+.fact { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 10px 14px; min-width: 0; box-shadow: -1px 0 0 var(--line); }
+.fact dt { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--mut); }
+.fact dd { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.fact dd .sub { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 400; color: var(--mut); }
+.fact dd .mtag { font-size: 13px; }
+.fact.wide { grid-column: 1 / -1; box-shadow: 0 -1px 0 var(--line); }
+.fact.big dd { font-size: 17px; font-weight: 600; }
 
-/* Coaching cues and instructions, read-only */
-.exnotes-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
-.notebox { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); }
-.notebox h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-.notebox h2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--em-hi); }
-.notebox.cues { background: color-mix(in srgb, var(--em-hi) 8%, var(--card)); border-color: color-mix(in srgb, var(--em-hi) 26%, var(--line)); }
-.cuelist, .steplist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.cuelist li, .steplist li { position: relative; padding-left: 26px; color: var(--ink); line-height: 1.5; font-size: 14.5px; }
-.cuelist li::before { content: '✓'; position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--em-hi) 20%, transparent); color: var(--em-ink); }
+/* Coaching cues and instructions, read-only: plain lists under a small heading */
+.exnotes-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; margin-top: 24px; }
+.notebox { margin: 0; padding: 0; }
+.notebox h2, .app .notebox h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.cuelist, .steplist { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.cuelist li, .steplist li { position: relative; padding-left: 22px; color: var(--ink); line-height: 1.5; font-size: 14px; }
+.cuelist li::before { content: ''; position: absolute; left: 6px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--mut); }
 .steplist { counter-reset: step; }
 .steplist li { counter-increment: step; }
-.steplist li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 11px; font-weight: 700; background: var(--card); border: 1px solid var(--line2); color: var(--mut-ink); }
+.steplist li::before { content: counter(step) '.'; position: absolute; left: 0; top: 0; width: 18px; font-size: 13px; font-weight: 500; color: var(--mut); font-variant-numeric: tabular-nums; }
 .notebox .empty-note { margin: 0; font-size: 14px; color: var(--mut); }
 
 /* Coaching cues and instructions, edit form */
 .exform .grid2 { margin-bottom: 16px; }
 .exnotes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 16px; }
-.exnote { display: flex; flex-direction: column; min-width: 0; padding: 14px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); }
-.exnote.cues { background: color-mix(in srgb, var(--em-hi) 7%, var(--card)); border-color: color-mix(in srgb, var(--em-hi) 24%, var(--line)); }
+.exnote { display: flex; flex-direction: column; min-width: 0; }
 .exnote .hint { margin: -2px 0 8px; font-size: 12.5px; color: var(--mut); }
 .app .exnote textarea, .exnote textarea { display: block; width: 100%; min-height: 132px; max-height: 420px; field-sizing: content; resize: vertical;
-  font: inherit; font-size: 15px; line-height: 1.55; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink); }
-.exnote .count { margin: 6px 0 0; align-self: flex-end; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
+  font: inherit; font-size: 14px; line-height: 1.55; padding: 8px 10px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); color: var(--ink); }
+.exnote .count { margin: 6px 0 0; align-self: flex-end; font-size: 12px; font-weight: 500; color: var(--mut); font-variant-numeric: tabular-nums; }
 .exnote .count.near { color: var(--amber-ink); }
 @media (max-width: 720px) { .exnotes { grid-template-columns: 1fr; } }
+@supports (field-sizing: content) { .app .exnote textarea, .exnote textarea { resize: none; } }
 
-/* Client workout: cues as a compact tinted list */
-.logcues { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--em-hi) 8%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--em-hi) 22%, var(--line)); }
-.logcues .cuelist { gap: 4px; }
-.logcues .cuelist li { font-size: 14px; }
+/* Client workout: cues as a compact list under the exercise name */
+.logcues { margin: 4px 0; padding: 0; }
+.logcues .cuelist { gap: 2px; }
+.logcues .cuelist li { font-size: 14px; color: var(--ink2); }
 
 /* Library rows: muscle tag first, then the equipment */
 .exmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
 .exsource { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 2px 0; }
-.app .notebox h2 { margin: 0 0 10px; font-size: 15px; }
-.exnote .count { font-weight: 500; }
-/* Boxes grow with the text where the browser can, so no drag handle is needed there */
-@supports (field-sizing: content) { .app .exnote textarea, .exnote textarea { resize: none; } }
-@media (max-width: 560px) { .fact { padding: 12px 12px 12px 15px; } .fact.big dd, .fact dd { font-size: 15px; } }
+@media (max-width: 560px) { .fact { padding: 9px 12px; } .fact dd { font-size: 14.5px; } }
+
+/* Exercise reference layout: content left (~65%), details right (~35%) */
+.exref { display: grid; gap: 24px; align-items: start; }
+@media (min-width: 1024px) { .exref { grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr); gap: 40px; } }
+.exmainc { display: grid; gap: 28px; min-width: 0; }
+.exsec h2, .app .exsec h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.exsec .mp { margin-top: 0; }
+.exprose { margin: 0; color: var(--ink); white-space: pre-line; }
+.exside { display: grid; gap: 16px; }
+@media (min-width: 1024px) { .exside { position: sticky; top: 76px; } }
+/* label-and-value rows, shared by any side panel of facts */
+.kv { margin: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.kv > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 9px 14px; border-top: 1px solid var(--div); font-size: 14px; }
+.kv > div:first-child { border-top: 0; }
+.kv dt { color: var(--mut); }
+.kv dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+/* wider side panel for editing */
+.drawer.wide { width: min(600px, 100vw); }
+.drawer .exnotes { grid-template-columns: 1fr; }

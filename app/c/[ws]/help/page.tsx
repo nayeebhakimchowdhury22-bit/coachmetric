@@ -10,7 +10,7 @@ export default async function ClientHelp({ params }: { params: Promise<{ ws: str
   await loadMyClient(ws)
   return (
     <>
-      <PageHeader title="Help" sub="Quick guides for getting the most from your coaching." />
+      <PageHeader title="Help" />
       <Guide id="install" title="Install the app on your phone" intro="Add CoachMetric to your home screen so it opens like an app." steps={installSteps(`/c/${ws}`)} install />
       <Guide id="week" title="Your week with your coach" intro="How logging, check-ins and feedback fit together." steps={[
         { title: 'Fill in your daily log on Today', body: 'Fill in what you measured that day. Leave anything you didn\'t measure empty; an empty day is never treated as zero. Tap a day in the strip to fill in one you missed.', href: `/c/${ws}`, link: 'Go to Today' },

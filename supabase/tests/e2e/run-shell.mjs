@@ -130,7 +130,7 @@ await acct.getByRole('button', { name: 'Dark' }).click()
 ok('choosing Dark switches the page at once', await q.evaluate(() => document.documentElement.style.colorScheme === 'dark'))
 await q.reload({ waitUntil: 'networkidle' })
 const kept = await q.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor].join(' '))
-ok('dark theme is kept after reload', kept === 'dark rgb(11, 16, 23)', kept)
+ok('dark theme is kept after reload', kept === 'dark rgb(9, 9, 11)', kept)
 await q.screenshot({ path: `${shots}/52-programme-new-dark.png` })
 await q.locator('.side').getByRole('button', { name: /^e2e-coach/ }).click()
 await acct.getByRole('button', { name: 'Device' }).click()
@@ -159,7 +159,7 @@ await ph.screenshot({ path: `${shots}/54-today-phone.png`, fullPage: true })
 // 8. Dark mode Today and overflow on the main pages.
 const dk = await session({ width: 1440, height: 900 }, 'dark', 'no-preference')
 await go(dk, '')
-ok('dark Today uses the deep surface', await dk.evaluate(() => getComputedStyle(document.body).backgroundColor === 'rgb(11, 16, 23)'))
+ok('dark Today uses the deep surface', await dk.evaluate(() => getComputedStyle(document.body).backgroundColor === 'rgb(9, 9, 11)'))
 await dk.screenshot({ path: `${shots}/55-today-dark.png` })
 for (const [p, w] of [[q, 1440], [t, 820], [ph, 390]]) {
   for (const path of ['', '/checkins', '/clients', '/alerts', '/settings', '/programmes']) {

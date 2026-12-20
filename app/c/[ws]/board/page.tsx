@@ -29,7 +29,7 @@ export default async function ClientBoard({ params }: { params: Promise<{ ws: st
   }
   return (
     <>
-      <PageHeader title="Board" sub="Updates, guides, events and polls from your coach." />
+      <PageHeader title="Board" />
       {items.length ? <BoardFeed items={items} base={`/c/${ws}/board`} tz={workspace.time_zone} states={states} />
         : <div className="card"><EmptyState photo="group" title="Nothing here yet.">When your coach posts an update, a guide, an event or a poll, it shows here and in your alerts.</EmptyState></div>}
     </>

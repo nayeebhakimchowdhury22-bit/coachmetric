@@ -1,6 +1,6 @@
-// Photography restyle in a real browser: landing page, sign-in, coach Today welcome banner, programme covers,
-// photo empty states and the client home hero. Checks that every photo loads, nothing overflows sideways,
-// text on photos keeps its shade, and there are no page errors. Run after reset.sh. Invented people only.
+// Photography in a real browser. Since the Dec 2026 redesign photos appear on the public landing page only;
+// sign-in, coach Today, programme list, empty states and the client home carry none. Checks that landing photos
+// load, the app pages have no stock photos, nothing overflows sideways, and there are no page errors. Run after reset.sh. Invented people only.
 // SHOTS=<dir> saves screenshots there.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -55,62 +55,53 @@ for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'desktop', 'ligh
   const p = await page(null, vp, scheme)
   await p.goto(B + '/sign-in', { waitUntil: 'networkidle' })
   const r = await photosLoaded(p)
-  ok(`sign-in ${tag}: photo loads`, r.n === 1 && !r.broken.length)
+  ok(`sign-in ${tag}: no photo, form only`, r.n === 0)
   ok(`sign-in ${tag}: email field still there`, await p.getByLabel(/email/i).first().isVisible())
   ok(`sign-in ${tag}: no sideways scroll`, await noOverflow(p))
   await shot(p, `91-sign-in-${tag}`)
   await p.context().close()
 }
 
-// 3. Coach Today: welcome banner keeps the Today heading and both buttons; photo hidden on phones.
+// 3. Coach Today: plain header with the Today heading and both buttons, no photo.
 for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'desktop', 'light'], [{ width: 1024, height: 768 }, 'tablet', 'light'], [{ width: 390, height: 844 }, 'phone', 'light'], [{ width: 1440, height: 900 }, 'dark', 'dark']]) {
   const p = await page('coach', vp, scheme)
   await p.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
   ok(`today ${tag}: heading Today`, await p.getByRole('heading', { level: 1, name: 'Today' }).isVisible())
-  ok(`today ${tag}: greeting`, /^Good (morning|afternoon|evening)/.test(await p.locator('.wgreet').innerText()))
   ok(`today ${tag}: invite button`, await p.getByRole('link', { name: 'Invite client' }).first().isVisible())
   const r = await photosLoaded(p)
-  ok(`today ${tag}: photo ${tag === 'phone' ? 'hidden' : 'loads'}`, tag === 'phone' ? r.n === 0 : r.n === 1 && !r.broken.length)
+  ok(`today ${tag}: no banner photo`, r.n === 0)
   ok(`today ${tag}: no sideways scroll`, await noOverflow(p))
   await shot(p, `92-today-${tag}`)
   await p.context().close()
 }
 
-// 4. Programmes: covers from the name.
+// 4. Programmes: a plain catalogue, no cover photos.
 {
   const p = await page('coach', { width: 1440, height: 900 })
   await p.goto(`${B}/coach/${ws}/programmes`, { waitUntil: 'networkidle' })
-  const srcs = await p.locator('.progcover img').evaluateAll((els) => els.map((e) => e.getAttribute('src')))
-  ok('programmes: a cover per programme', srcs.length >= 2, srcs.join(' '))
-  ok('programmes: strength cover', srcs.some((s) => s.includes('feat-strength')))
-  ok('programmes: mobility cover', srcs.some((s) => s.includes('aud-mobility')))
-  const r = await photosLoaded(p)
-  ok('programmes: covers load', !r.broken.length)
+  ok('programmes: listed', (await p.locator('.pg-card').count()) >= 2)
+  ok('programmes: no cover photos', (await photosLoaded(p)).n === 0)
   await shot(p, '93-programmes')
   await p.context().close()
 }
 
-// 5. Empty noticeboard shows the photo empty state.
+// 5. Empty noticeboard: icon, title and next step, no photo.
 {
   const p = await page('coach', { width: 1440, height: 900 })
   await p.goto(`${B}/coach/${ws}/board`, { waitUntil: 'networkidle' })
-  const has = await p.locator('.emptystate.withphoto').count()
-  ok('board empty: photo empty state', has === 1)
-  if (has) { const r = await photosLoaded(p); ok('board empty: photo loads', !r.broken.length) }
+  ok('board empty: empty state shown', (await p.locator('.emptystate').count()) === 1)
+  ok('board empty: no photo', (await photosLoaded(p)).n === 0)
   await shot(p, '94-board-empty')
   await p.context().close()
 }
 
-// 6. Client home: photo hero, phone light and dark.
+// 6. Client home: plain header with the next action and the week strip, phone light and dark.
 for (const [tag, scheme] of [['phone', 'light'], ['phone-dark', 'dark']]) {
   const p = await page('avery', { width: 390, height: 844 }, scheme)
   await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-  ok(`client ${tag}: greeting heading`, /^(Good (morning|afternoon|evening)|Looking back)/.test(await p.locator('h1').first().innerText()))
-  const r = await photosLoaded(p)
-  ok(`client ${tag}: hero photo loads`, r.n >= 1 && !r.broken.length)
-  // Text on the photo: the heading's colour is white and the shade layer is there.
-  const shade = await p.locator('.hero.withphoto').evaluate((el) => getComputedStyle(el, '::before').backgroundImage)
-  ok(`client ${tag}: shade under text`, shade.includes('gradient'))
+  ok(`client ${tag}: heading`, /^Hi, /.test(await p.locator('h1').first().innerText()))
+  ok(`client ${tag}: no hero photo`, (await photosLoaded(p)).n === 0)
+  ok(`client ${tag}: week strip`, (await p.locator('.weekstrip > div').count()) === 3)
   ok(`client ${tag}: no sideways scroll`, await noOverflow(p))
   await shot(p, `95-client-${tag}`)
   await p.context().close()

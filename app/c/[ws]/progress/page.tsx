@@ -40,7 +40,7 @@ export default async function ClientProgress({ params, searchParams }: { params:
 
   return (
     <>
-      <PageHeader title="Progress" sub="Your trends, from what you log each day." />
+      <PageHeader title="Progress" />
       <nav className="segtabs" aria-label="Period">
         {RANGES.map((x) => <Link key={x.k} href={x.k === '4' ? base : `${base}?range=${x.k}`} aria-current={x.k === r.k ? 'page' : undefined}>{x.label}</Link>)}
       </nav>

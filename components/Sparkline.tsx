@@ -17,13 +17,11 @@ export function Sparkline({ values, color = 'var(--em)', width = 112, height = 3
     pen = true
   }
   const known = pts.filter((p): p is readonly [number, number] => p !== null)
-  const first = known[0]!, last = known[known.length - 1]!
-  const area = `${line}L${last[0].toFixed(1)},${height}L${first[0].toFixed(1)},${height}Z`
+  const last = known[known.length - 1]!
   return (
     <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false" style={{ color }}>
-      <path d={area} fill="currentColor" opacity={0.1} />
-      <path className="draw" pathLength={1} d={line} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r={4} fill="currentColor" stroke="var(--card)" strokeWidth={2} />
+      <path className="draw" pathLength={1} d={line} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r={2.5} fill="currentColor" />
     </svg>
   )
 }

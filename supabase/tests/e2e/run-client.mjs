@@ -99,7 +99,7 @@ for (const scheme of ['light', 'dark']) {
   ok(`all client pages fit a 360 px phone (${scheme})`, !bad.length, bad.join(', '))
   if (scheme === 'dark') { await go(q, ''); await shot(q, 'c5-today-dark') }
   await go(q, '/train')
-  if (scheme === 'light') { ok('empty Train shows a photo empty state', await q.locator('.emptystate.withphoto').isVisible()); await shot(q, 'c6-train-empty') }
+  if (scheme === 'light') { ok('empty Train shows an empty state', await q.locator('.emptystate').first().isVisible()); await shot(q, 'c6-train-empty') }
 }
 
 // 6. Desktop keeps the sidebar and a readable column.

@@ -24,6 +24,9 @@ await q.selectOption('#ex-m', '')
 // Edit a built-in: makes the coach's own copy, the built-in stays.
 const bench = (await db.query("select id from public.exercises where name = 'Bench press' and workspace_id is null")).rows[0].id
 await q.goto(`${B}/coach/${ws}/exercises/${bench}`, { waitUntil: 'networkidle' })
+ok('built-in page reads as a reference (no form until asked)', !(await q.locator('#x-name').count()))
+await q.getByRole('link', { name: 'Make your own version' }).click()
+await q.locator('#x-name').waitFor()
 await q.fill('#x-name', 'Paused bench press'); await q.fill('#x-aliases', 'Comp bench'); await q.fill('#x-cues', 'Pause one second on the chest.')
 await q.fill('#x-video', 'https://example.com/paused-bench')
 await q.getByRole('button', { name: 'Save as my copy' }).click()
