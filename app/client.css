@@ -211,7 +211,7 @@
   .rxfacts { grid-template-columns: 1fr 1fr; gap: 8px; }
   .rxfacts .fact:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .app.client .setgrid .sets { grid-template-columns: 2rem 1fr 1fr 3.2rem; padding: 6px 8px; }
-  .app.client .lxsave .btn { width: 100%; position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 0 0 4px var(--bg); }
+  .app.client .lxsave .btn { width: 100%; }
 }
 .wlist summary .wcount { margin-left: auto; }
 .app.client .wlist th .mtag { margin-right: 6px; vertical-align: 1px; }

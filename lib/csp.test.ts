@@ -23,3 +23,7 @@ test('framing, plugins and foreign form posts are refused', () => {
 test('development adds eval for hot reload only', () => {
   assert.match(contentSecurityPolicy('n', 'http://127.0.0.1:54321', true), /unsafe-eval/)
 })
+
+test('frames only from this site and YouTube\'s privacy-enhanced player', () => {
+  assert.equal(rule('frame-src'), "frame-src 'self' https://www.youtube-nocookie.com")
+})

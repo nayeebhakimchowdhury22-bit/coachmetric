@@ -5,6 +5,9 @@ import { cap, splitTargets, toLines } from '@/lib/app/exercises'
 import { ExerciseForm, ExerciseStatus } from '../ExerciseForm'
 import { PageHeader } from '@/components/PageHeader'
 import { MotionPlayer } from '@/components/MotionPlayer'
+import { DemoVideo } from '@/components/DemoVideo'
+import { catalogueVideo } from '@/lib/app/demo-video'
+import { howTo } from '@/lib/app/howto'
 import { Drawer } from '@/components/clients/Drawer'
 import { motionIndex } from '@/lib/app/motion-data'
 import { MotionHide } from '../MotionHide'
@@ -31,8 +34,12 @@ export default async function ExerciseDetail({ params, searchParams }: { params:
   const demo = motion.get(x.id)
   const builtIn = x.source === 'built_in'
   const targets = splitTargets(x.target)
-  const cues = toLines(x.cues)
-  const steps = toLines(x.instructions)
+  const video = catalogueVideo(x.catalogue_id)
+  // Catalogue exercises ship without words; show the written steps for their kind of movement until the coach
+  // writes their own version.
+  const general = !x.cues && !x.instructions && builtIn ? howTo(x) : null
+  const cues = general ? general.cues : toLines(x.cues)
+  const steps = general ? general.steps : toLines(x.instructions)
   const self = `/coach/${ws}/exercises/${x.id}`
   const editing = edit === '1'
   const editLabel = builtIn ? 'Make your own version' : 'Edit exercise'
@@ -44,16 +51,20 @@ export default async function ExerciseDetail({ params, searchParams }: { params:
       {saved ? <p className="card notice" role="status">Saved as your own exercise. The built-in version is unchanged.</p> : null}
       <div className="exref">
         <div className="exmainc">
-          {demo ? (
+          {demo || video ? (
             <section className="exsec" aria-labelledby="demo-h">
               <h2 id="demo-h">Demonstration</h2>
-              <MotionPlayer ws={ws} asset={demo.asset} name={x.name} />
-              <p className="small muted">{demo.hidden ? 'Hidden from your clients.' : 'Clients see this beside the exercise in their workout.'}</p>
-              <MotionHide ws={ws} catalogueId={demo.catalogue_id} hidden={demo.hidden} />
+              {demo ? <>
+                <MotionPlayer ws={ws} asset={demo.asset} name={x.name} />
+                <p className="small muted">{demo.hidden ? 'Hidden from your clients.' : 'Clients see this beside the exercise in their workout.'}</p>
+                <MotionHide ws={ws} catalogueId={demo.catalogue_id} hidden={demo.hidden} />
+              </> : null}
+              {video ? <DemoVideo video={video.id} channel={video.channel} name={x.name} compact={!!demo} /> : null}
             </section>
           ) : null}
           <section className="exsec notebox" aria-labelledby="cues-h">
             <h2 id="cues-h">Coaching cues</h2>
+            {general ? <p className="small muted howto-note">General cues for a {general.family}, shown to clients until you make your own version.</p> : null}
             {cues.length ? <ul className="cuelist">{cues.map((c, n) => <li key={n}>{c}</li>)}</ul>
               : <p className="empty-note">No coaching cues added.</p>}
           </section>
@@ -83,7 +94,7 @@ export default async function ExerciseDetail({ params, searchParams }: { params:
         <Drawer title={editLabel} closeHref={self} returnTo="ex-edit" wide closeLabel="Close editor">
           {builtIn ? <p className="small muted" style={{ margin: 0 }}>Built-in exercises can&apos;t be changed. Saving creates your own copy; programmes that use the built-in keep it.</p> : null}
           <ExerciseForm ws={ws} initial={{ id: x.id, builtIn, name: x.name, aliases: x.aliases ?? [], muscle: x.muscle_group, equipment: x.equipment,
-            cues: x.cues ?? '', instructions: x.instructions ?? '', video: x.video_url ?? '' }} />
+            cues: x.cues ?? (general ? general.cues.join('\n') : ''), instructions: x.instructions ?? (general ? general.steps.join('\n') : ''), video: x.video_url ?? '' }} />
         </Drawer>
       ) : null}
     </>

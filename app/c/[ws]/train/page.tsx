@@ -10,6 +10,8 @@ import { Icon } from '@/components/Icon'
 import '@/app/library.css'
 import { Photo } from '@/components/Photo'
 import { programmePhoto } from '@/lib/photos'
+import { catalogueVideo } from '@/lib/app/demo-video'
+import { howTo } from '@/lib/app/howto'
 import { motionIndex } from '@/lib/app/motion-data'
 import { toneOf, cap } from '@/lib/app/exercises'
 
@@ -47,12 +49,20 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     ...(s ?? []).flatMap((x) => x.session_exercises.flatMap((r) => [r.exercise_id as string, ...((r.alternatives ?? []) as string[])])),
     ...(logs ?? []).flatMap((l) => l.set_logs.flatMap((x) => [x.exercise_id as string, ...(x.substitute_for ? [x.substitute_for as string] : [])])),
   ])]
-  const exercises: { id: string; name: string; cues: string | null; video_url: string | null; muscle_group: string | null; equipment: string | null }[] = []
+  const exercises: { id: string; name: string; cues: string | null; instructions: string | null; video_url: string | null; muscle_group: string | null; equipment: string | null; equipment_detail: string | null; category: string | null; catalogue_id: string | null; workspace_id: string | null }[] = []
   for (let i = 0; i < needed.length; i += 200) {
-    const { data } = await supabase.from('exercises').select('id, name, cues, video_url, muscle_group, equipment').in('id', needed.slice(i, i + 200))
+    const { data } = await supabase.from('exercises').select('id, name, cues, instructions, video_url, muscle_group, equipment, equipment_detail, category, catalogue_id, workspace_id').in('id', needed.slice(i, i + 200))
     exercises.push(...(data ?? []))
   }
   const demo = (id: string) => motion.get(id)?.asset ?? null
+  const demoVideo = (id: string) => catalogueVideo(exercises.find((e) => e.id === id)?.catalogue_id)
+  // The exercise's own cues, or, for a catalogue exercise with no words of its own, the cues for its kind of movement.
+  const cuesFor = (id: string) => {
+    const e = exercises.find((x) => x.id === id)
+    if (!e) return null
+    if (e.cues || e.instructions || e.workspace_id) return e.cues
+    return howTo(e).cues.join('\n')
+  }
   const week = sessionItems(((planned.data ?? []) as Planned[]).map((p) => ({ ...p, local_time: p.local_time.slice(0, 5) })),
     (weekLogs.data ?? []).map((l) => ({ ...l, session_name: null })), today).filter((i) => i.kind === 'session')
   const exName = (id: string) => exercises.find((e) => e.id === id)?.name ?? 'Exercise'
@@ -83,9 +93,9 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
       exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((row) => {
         const e = toEditorExercise(row)
         return {
-          ...e, name: exName(e.exercise_id), muscle: info(e.exercise_id)?.muscle_group ?? null, equipment: info(e.exercise_id)?.equipment ?? null, cues: info(e.exercise_id)?.cues ?? null, video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
+          ...e, name: exName(e.exercise_id), muscle: info(e.exercise_id)?.muscle_group ?? null, equipment: info(e.exercise_id)?.equipment ?? null, cues: cuesFor(e.exercise_id), demo_video: demoVideo(e.exercise_id), video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
           kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id),
-          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: info(a)?.cues ?? null, video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
+          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: cuesFor(a), demo_video: demoVideo(a), video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
         }
       }),
     }))

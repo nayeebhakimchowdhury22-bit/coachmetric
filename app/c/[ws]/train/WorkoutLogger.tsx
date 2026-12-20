@@ -4,15 +4,16 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { logWorkout } from '@/app/actions/client'
 import { MotionPlayer } from '@/components/MotionPlayer'
+import { DemoVideo } from '@/components/DemoVideo'
 import { fromStoredKg, toStoredKg, rxFacts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
 import { toLines, toneOf, cap } from '@/lib/app/exercises'
 
 type Last = { date: string; sets: { kg: number; reps: number }[] } | null
-export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; video: string | null; motion?: string | null; kg: number | null; last: Last }
+export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; video: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null; kg: number | null; last: Last }
 export type SessionExercise = {
   exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null
   muscle?: string | null; equipment?: string | null
-  cues?: string | null; video?: string | null; motion?: string | null
+  cues?: string | null; video?: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null
   load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null
   alternatives: Alt[]; last: Last
 }
@@ -25,6 +26,10 @@ const key = (ws: string, session: string) => `cm-workout:${ws}:${session}`
 const startKey = (ws: string, session: string) => `cm-workout-start:${ws}:${session}`
 // Sets typed so far, so a workout interrupted by a call, a closed tab or a flat battery can be picked up again.
 const draftKey = (ws: string, session: string) => `cm-workout-draft:${ws}:${session}`
+// Which sets the client ticked off with "Log set", so the set bar knows where they are. Display only:
+// saving still sends every set with reps, exactly as before.
+const doneKey = (ws: string, session: string) => `cm-workout-done:${ws}:${session}`
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -44,6 +49,9 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const [resumedAt, setResumedAt] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
+  const [done, setDone] = useState<number[]>([])
+  const [restEnd, setRestEnd] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
   const dirty = useRef(false)
   const slots = (s: Session) => s.exercises.map((x) => ({ exercise_id: x.exercise_id, alternatives: x.alternatives.map((a) => a.id) }))
 
@@ -76,6 +84,11 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
       localStorage.removeItem(draftKey(ws, sid))
       setRows(blank(s)); setSwaps({})
     }
+    try {
+      const d = JSON.parse(localStorage.getItem(doneKey(ws, sid)) ?? '[]')
+      setDone(saved || draft ? (Array.isArray(d) ? d.filter((n: unknown) => Number.isInteger(n)) : []) : [])
+    } catch { setDone([]) }
+    setRestEnd(null)
     const started = localStorage.getItem(startKey(ws, sid))
     if (!started || Date.now() - Date.parse(started) > 6 * 3600 * 1000) localStorage.setItem(startKey(ws, sid), new Date().toISOString())
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,7 +98,21 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   useEffect(() => {
     if (!dirty.current) return
     localStorage.setItem(draftKey(ws, sid), JSON.stringify({ v: 1, savedAt: new Date().toISOString(), rows, swaps }))
-  }, [ws, sid, rows, swaps])
+  }, [ws, sid, rows, swaps, done])
+
+  // Written only when the client ticks a set, never on load, so opening the page cannot wipe it.
+  useEffect(() => { if (dirty.current) localStorage.setItem(doneKey(ws, sid), JSON.stringify(done)) }, [ws, sid, done])
+
+  // Rest timer: ticks while running, buzzes once at the end.
+  useEffect(() => {
+    if (restEnd === null) return
+    const t = setInterval(() => {
+      const n = Date.now()
+      setNow(n)
+      if (n >= restEnd) { setRestEnd(null); try { navigator.vibrate?.(200) } catch { /* not supported */ } }
+    }, 250)
+    return () => clearInterval(t)
+  }, [restEnd])
 
   const exOf = (slot: string) => session.exercises.find((x) => x.exercise_id === slot)!
   const update = (i: number, field: 'kg' | 'reps', v: string) => { dirty.current = true; setRows((r) => r.map((x, j) => (j === i ? { ...x, [field]: v } : x))) }
@@ -99,8 +126,8 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
     setRows((r) => r.map((row) => (row.slot === slot ? { ...row, kg: shown(a ? a.kg : x.kg, x.load_unit) } : row)))
   }
   const startOver = () => {
-    localStorage.removeItem(draftKey(ws, sid)); localStorage.setItem(startKey(ws, sid), new Date().toISOString())
-    dirty.current = false; setRows(blank(session)); setSwaps({}); setResumedAt(null); setMsg('Started again. The clock starts now.')
+    localStorage.removeItem(draftKey(ws, sid)); localStorage.removeItem(doneKey(ws, sid)); localStorage.setItem(startKey(ws, sid), new Date().toISOString())
+    dirty.current = false; setRows(blank(session)); setSwaps({}); setDone([]); setRestEnd(null); setResumedAt(null); setMsg('Started again. The clock starts now.')
   }
 
   const submit = () => {
@@ -122,10 +149,10 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
       try {
         const r = await logWorkout(ws, requestId, sid, date, sets, localStorage.getItem(startKey(ws, sid)))
         if (!r.ok) return setMsg(r.error)
-        for (const k of [key, startKey, draftKey]) localStorage.removeItem(k(ws, sid))
+        for (const k of [key, startKey, draftKey, doneKey]) localStorage.removeItem(k(ws, sid))
         dirty.current = false
         router.refresh()
-        setRows(blank(session)); setSwaps({}); setResumedAt(null)
+        setRows(blank(session)); setSwaps({}); setDone([]); setRestEnd(null); setResumedAt(null)
         setMsg('Workout saved. Nice work.')
       } catch {
         setMsg('No connection. Your workout is kept on this phone. Press Save again when you are back online.')
@@ -139,6 +166,34 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   // Prescription tiles: the same tones as the coach's exercise page, so a client reads them at a glance.
   const RX_TONE = { sets: 'used', load: 'equip', effort: 'cat', rest: 'core', tempo: 'equip' } as const
 
+  // The set bar works on the first set not yet logged, so one thumb can log a whole session.
+  const cur = rows.findIndex((_, i) => !done.includes(i))
+  const curRow = cur >= 0 ? rows[cur] : null
+  const curEx = curRow ? exOf(curRow.slot) : null
+  const curAlt = curEx ? curEx.alternatives.find((a) => a.id === swaps[curEx.exercise_id]) ?? null : null
+  const curName = curEx ? (curAlt ? curAlt.name : curEx.name) : ''
+  const curLast = curEx ? (curAlt ? curAlt.last : curEx.last) : null
+  const curOf = curRow ? rows.filter((r) => r.slot === curRow.slot) : []
+  const curLastSet = curRow && curLast ? curLast.sets[curRow.set_number - 1] ?? null : null
+  const step = (field: 'kg' | 'reps', dir: 1 | -1) => {
+    if (cur < 0 || !curEx) return
+    const inc = field === 'reps' ? 1 : curEx.load_unit === 'lb' ? 5 : 2.5
+    const v = Math.max(0, Number(rows[cur][field] || 0) + dir * inc)
+    update(cur, field, String(Math.round(v * 10) / 10))
+  }
+  const toggleDone = (i: number) => {
+    dirty.current = true
+    const was = done.includes(i)
+    setDone((d) => (was ? d.filter((n) => n !== i) : [...d, i]))
+    if (!was) {
+      const x = exOf(rows[i].slot)
+      setNow(Date.now()); setRestEnd(Date.now() + (x.rest_seconds && x.rest_seconds > 0 ? x.rest_seconds : 90) * 1000)
+    }
+  }
+  const resting = restEnd !== null && restEnd > now
+  const restLeft = resting ? Math.ceil((restEnd! - now) / 1000) : 0
+  const jumpTo = (slot: string) => document.getElementById(`lx-${slot}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
   return (
     <div className="logger">
       <div className="card lxsession">
@@ -146,7 +201,8 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         <select id="session" value={sid} onChange={(e) => setSid(e.target.value)}>
           {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id === suggested ? ' (next up)' : ''}</option>)}
         </select>
-        <p className="small muted lxcount">{session.exercises.length} exercise{session.exercises.length === 1 ? '' : 's'} · {rows.length} sets</p>
+        <p className="small muted lxcount">{session.exercises.length} exercise{session.exercises.length === 1 ? '' : 's'} · {done.length} of {rows.length} sets logged</p>
+        <div className="lxprog" aria-hidden="true"><span style={{ width: `${rows.length ? (done.length / rows.length) * 100 : 0}%` }} /></div>
         {resumedAt ? (
           <div className="resume" role="status">
             <span>You started this session earlier. Your sets from {timeLabel(resumedAt)} are kept on this phone.</span>
@@ -160,6 +216,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         const cues = alt ? alt.cues : x.cues
         const video = alt ? alt.video : x.video
         const motion = alt ? alt.motion : x.motion
+        const demoVideo = alt ? alt.demo_video : x.demo_video
         const last = alt ? alt.last : x.last
         const muscle = alt ? alt.muscle : x.muscle
         const equipment = alt ? alt.equipment : x.equipment
@@ -168,7 +225,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         const usable = x.alternatives.filter((a) => a.id === swaps[x.exercise_id] || !taken(x.exercise_id).has(a.id))
         const cueLines = cues ? toLines(cues) : []
         return (
-          <section key={x.exercise_id} className={`card logex tn-${tone}`} aria-label={name}>
+          <section key={x.exercise_id} id={`lx-${x.exercise_id}`} className={`card logex tn-${tone}${curRow?.slot === x.exercise_id ? ' is-current' : ''}`} aria-label={name}>
             <div className="lxhead">
               <span className="lxnum" aria-hidden="true">{n + 1}</span>
               <div className="lxtitle">
@@ -202,9 +259,9 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
                 ) : null}
               </div>
             ) : null}
-            {motion ? <MotionPlayer key={motion} ws={ws} asset={motion} name={name} compact /> : null}
+            {motion ? <MotionPlayer key={motion} ws={ws} asset={motion} name={name} compact /> : demoVideo ? <DemoVideo key={demoVideo.id} video={demoVideo.id} channel={demoVideo.channel} name={name} compact /> : null}
             {video ? <p className="small" style={{ margin: '2px 0 0' }}><a href={video} target="_blank" rel="noopener noreferrer">Watch how it&apos;s done</a></p> : null}
-            <p className="small lxlib"><Link href={`/c/${ws}/train/library/${alt ? alt.id : x.exercise_id}`}>Muscles worked and similar exercises</Link></p>
+            <p className="small lxlib"><Link href={`/c/${ws}/train/library/${alt ? alt.id : x.exercise_id}`}>How to do it, muscles worked and similar exercises</Link></p>
             {usable.length ? (
               <div className="swap">
                 <label className="small" htmlFor={`swap-${x.exercise_id}`}>Exercise to do</label>
@@ -215,21 +272,66 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
               </div>
             ) : null}
             <div className="setgrid">
-              <div className="sets small muted sethead" aria-hidden="true"><span>Set</span><span>{unit}</span><span>Reps</span><span>Warm-up</span></div>
+              <div className="sets small muted sethead" aria-hidden="true"><span>Set</span><span>{unit}</span><span>Reps</span><span>Warm-up</span><span>Done</span></div>
               {rows.map((r, i) => r.slot !== x.exercise_id ? null : (
-                <div className={`sets${r.reps.trim() !== '' ? ' done' : ''}`} key={i}>
+                <div className={`sets${done.includes(i) ? ' done' : ''}${i === cur ? ' current' : ''}`} key={i}>
                   <span>{r.set_number}</span>
                   <input aria-label={`${name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step={unit === 'lb' ? 1 : 0.5} value={r.kg} onChange={(e) => update(i, 'kg', e.target.value)} />
                   <input aria-label={`${name} set ${r.set_number} reps`} inputMode="numeric" type="number" min={0} max={200} step={1} value={r.reps} onChange={(e) => update(i, 'reps', e.target.value)} />
                   <label className="wu"><input type="checkbox" checked={!!r.warmup} onChange={() => toggleWarmup(i)} aria-label={`${name} set ${r.set_number} is a warm-up`} /></label>
+                  <button type="button" className="lxtick" aria-pressed={done.includes(i)} aria-label={`${name} set ${r.set_number} logged`} onClick={() => toggleDone(i)}>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
                 </div>
               ))}
             </div>
           </section>
         )
       })}
+      <div className={`lxbar${resting ? ' is-resting' : ''}`} role="region" aria-label="Current set">
+        {resting ? (
+          <>
+            <div className="lxrest" role="timer" aria-live="off">
+              <span className="small muted">Rest</span>
+              <strong>{clock(restLeft)}</strong>
+              {curRow && curEx ? <span className="small muted">Next: {curName}, set {curRow.set_number}</span> : <span className="small muted">That was the last set</span>}
+            </div>
+            <div className="lxbtns">
+              <button type="button" className="btn secondary" onClick={() => setRestEnd((e) => (e ?? Date.now()) + 15000)}>+15 s</button>
+              <button type="button" className="btn" onClick={() => setRestEnd(null)}>Skip rest</button>
+            </div>
+          </>
+        ) : curRow && curEx ? (
+          <>
+            <div className="lxbar-top">
+              <button type="button" className="lxbar-name" onClick={() => jumpTo(curEx.exercise_id)}>
+                <strong>{curName}</strong>
+                <span className="small muted">Set {curRow.set_number} of {curOf.length}{curLastSet ? ` · last time ${fromStoredKg(curLastSet.kg, curEx.load_unit)} ${curEx.load_unit} × ${curLastSet.reps}` : ''}</span>
+              </button>
+            </div>
+            <div className="lxsteps">
+              <div className="lxstep">
+                <button type="button" aria-label={`Less weight`} onClick={() => step('kg', -1)}>−</button>
+                <label><input aria-label={`Weight for the current set, in ${curEx.load_unit}`} inputMode="decimal" type="number" min={0} step={curEx.load_unit === 'lb' ? 1 : 0.5} placeholder="0" value={curRow.kg} onChange={(e) => update(cur, 'kg', e.target.value)} /><span>{curEx.load_unit}</span></label>
+                <button type="button" aria-label={`More weight`} onClick={() => step('kg', 1)}>+</button>
+              </div>
+              <div className="lxstep">
+                <button type="button" aria-label="One rep fewer" onClick={() => step('reps', -1)}>−</button>
+                <label><input aria-label="Reps for the current set" inputMode="numeric" type="number" min={0} step={1} value={curRow.reps} onChange={(e) => update(cur, 'reps', e.target.value)} /><span>reps</span></label>
+                <button type="button" aria-label="One more rep" onClick={() => step('reps', 1)}>+</button>
+              </div>
+            </div>
+            <button type="button" className="btn lxlog" onClick={() => toggleDone(cur)}>Log set</button>
+          </>
+        ) : (
+          <div className="lxrest">
+            <strong className="lxalldone">All {rows.length} sets logged</strong>
+            <span className="small muted">Save to send this workout to your coach.</span>
+          </div>
+        )}
+      </div>
       <div className="card lxsave">
-        <p className="small muted">Leave reps empty for a set you skipped. What you type is kept on this phone until you save.</p>
+        <p className="small muted">Leave reps empty for a set you skipped. Every set with reps is saved, ticked or not. What you type is kept on this phone until you save.</p>
         <p role="status" aria-live="polite">{msg}</p>
         <button className="btn" type="button" disabled={pending} onClick={submit}>{pending ? 'Saving…' : 'Save workout'}</button>
       </div>

@@ -1,6 +1,6 @@
 // Client portal on a phone: the coach's frame in its client form (tab bar + More sheet, no search or shortcuts),
 // the daily check-in on Today (day strip, big fields, 1-5 buttons, live count), the Check-in page's daily status,
-// Train, Progress charts and ranges, and every client page at 360 px in light and dark without sideways scrolling.
+// Train, Progress cards and periods, and every client page at 360 px in light and dark without sideways scrolling.
 // Run after reset.sh. Invented people only. SHOTS=<dir> saves screenshots there.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -54,7 +54,8 @@ ok('account menu offers light and dark', await p.locator('#cm-account').getByRol
 await p.keyboard.press('Escape')
 
 // 2. Daily log on Today.
-ok('Today leads with the daily log', await p.getByRole('heading', { name: 'Daily log' }).isVisible())
+ok('Today opens with a quiet date control and one main action', await p.locator('header.hdate h1').innerText() === 'Today' && (await p.locator('.hero .btn, .hero a.btn').count()) === 1)
+ok('the daily log is on Today', await p.getByRole('heading', { name: 'Log today' }).isVisible())
 const strip = p.locator('nav.daypick a')
 ok('seven days in the strip, today chosen', (await strip.count()) === 7 && (await strip.last().getAttribute('aria-current')) === 'date')
 ok('a fully logged day says so', /everything logged/.test(await strip.nth(5).getAttribute('aria-label')))
@@ -78,12 +79,15 @@ ok('Check-in shows the daily status', await p.locator('.taskrow', { hasText: 'Da
 ok('the weekly form is still here', await p.getByRole('button', { name: 'Send to my coach' }).isVisible())
 await shot(p, 'c3-checkin')
 
-// 4. Progress: charts and ranges.
+// 4. Progress: one card per measure, a period switch, the weekly tables kept underneath.
 await go(p, '/progress')
-ok('progress charts for steps, sleep, energy and hunger', (await p.locator('.chartpair section.panel').count()) === 4)
-ok('summary tiles', await p.locator('.progresskpis').getByText('Days logged').isVisible() && /^\d+/.test(await p.locator('.progresskpis b').first().innerText()))
-await p.getByRole('link', { name: '12 weeks' }).click(); await p.waitForURL(/range=12/); await p.waitForLoadState('networkidle')
-ok('range switch', (await p.getByRole('link', { name: '12 weeks' }).getAttribute('aria-current')) === 'page')
+const cards = await p.locator('.pgrid .pcard').allInnerTexts()
+ok('progress cards for steps, sleep, energy and hunger', ['Steps', 'Sleep', 'Energy', 'Hunger'].every((t) => cards.some((c) => c.startsWith(t))), cards.map((c) => c.split('\n')[0]).join(', '))
+ok('cards show a figure and a sparkline', (await p.locator('.pgrid .pcard svg').count()) >= 4)
+await p.getByRole('link', { name: 'last 90 days' }).click(); await p.waitForURL(/p=90/); await p.waitForLoadState('networkidle')
+ok('period switch', (await p.getByRole('link', { name: 'last 90 days' }).getAttribute('aria-current')) === 'page')
+ok('the old range links still work', (await (await p.goto(`${B}/c/${ws}/progress?range=12`)).status()) === 200)
+await p.locator('details.weeksum summary').click()
 ok('weekly table kept underneath', await p.getByRole('heading', { name: 'Weekly averages' }).isVisible())
 await shot(p, 'c4-progress')
 

@@ -46,11 +46,11 @@ await shot(p, 'client-desktop-today')
 
 // 2-5. The decorative layer is gone: no cursor ring, no magnetic or tilting elements, no pointer spotlight.
 ok('no custom cursor ring', (await p.locator('.cursor').count()) === 0)
-const cta = p.locator('.cacts').getByRole('link', { name: 'Log today' })
+const cta = p.locator('.hero a.btn')
 const bb = await cta.boundingBox()
 await p.mouse.move(bb.x + bb.width * 0.9, bb.y + bb.height * 0.2); await wait(150)
-ok('header button stays put under the pointer', await cta.evaluate((el) => !el.classList.contains('magnet') && getComputedStyle(el).transform === 'none'))
-ok('week figures are a plain strip (no tilting tiles)', (await p.locator('.weekstrip > div').count()) === 3 && (await p.locator('[data-tilt]').count()) === 0)
+ok('the main action stays put under the pointer', await cta.evaluate((el) => !el.classList.contains('magnet') && getComputedStyle(el).transform === 'none'))
+ok('daily summary tiles are plain links (no tilting tiles)', (await p.locator('.dsum a').count()) >= 4 && (await p.locator('[data-tilt]').count()) === 0)
 const card = p.locator('.dailycard')
 const cb = await card.boundingBox()
 await p.mouse.move(cb.x + 120, cb.y + 80); await wait(150)
@@ -64,7 +64,9 @@ await p.keyboard.press('Escape')
 
 // 7. Scroll: content is visible without waiting to be scrolled to, sticky top bar, back to top.
 await p.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' })
+await p.locator('details.weeksum summary').click() // the weekly tables make the page long enough to scroll
 ok('cards below the fold are already visible (no scroll reveal)', await p.locator('.content .card').last().evaluate((el) => getComputedStyle(el).opacity === '1' && !el.hasAttribute('data-reveal')))
+await p.goto(`${B}/c/${ws}/train/library`, { waitUntil: 'networkidle' }) // the longest client page
 await p.mouse.wheel(0, 3000); await wait(1200)
 const top = await p.locator('.topbar').boundingBox()
 ok('top bar stays at the top when scrolled', top.y <= 1 && await p.evaluate(() => document.documentElement.classList.contains('scrolled')))
@@ -85,7 +87,7 @@ await ph.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 const pt = await ph.locator('.tasklist').boundingBox(), pd = await ph.locator('.dailycard').boundingBox()
 ok('phone: to-dos sit above the daily check-in', pt.y + pt.height <= pd.y + 1)
 ok('phone: no custom cursor', (await ph.locator('.cursor').count()) === 0)
-ok('phone: header actions share the full width', (await ph.locator('.cacts').boundingBox()).width > 340)
+ok('phone: the main action spans the full width', (await ph.locator('.hero a.btn').boundingBox()).width > 300)
 await shot(ph, 'client-phone-today')
 
 // 10. Reduced motion: still and fully visible.
