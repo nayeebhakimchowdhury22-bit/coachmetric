@@ -144,3 +144,12 @@ test("a coach's copy uses the catalogue animation; hiding is per workspace", asy
   await as(U.coach, 'select public.set_motion_hidden($1, $2, false)', [WS, A])
   assert.equal((await as(U.client, 'select count(*)::int n from public.motion_index($1)', [WS]))[0].n, 2)
 })
+
+test('arms is split into biceps and triceps', async () => {
+  const mg = async (n) => (await su('select muscle_group from public.exercises where name = $1 and workspace_id is null and catalogue_id is null', [n])).rows[0].muscle_group
+  assert.deepEqual([await mg('Bicep curl'), await mg('Hammer curl'), await mg('Triceps pushdown')], ['biceps', 'biceps', 'triceps'])
+  assert.equal((await su("select count(*)::int n from public.exercises where muscle_group = 'arms'")).rows[0].n, 0)
+  const save = (muscle) => as(U.coach, 'select public.save_exercise($1,null,$2,$3,$4,$5,null,null,null) id', [WS, `Rope overhead extension ${muscle}`, [], muscle, 'cable'])
+  assert.ok((await save('triceps'))[0].id)
+  await assert.rejects(save('arms'), /exercise_fields_invalid/)
+})

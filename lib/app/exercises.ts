@@ -1,5 +1,5 @@
 // CM10 catalogue: shared lists and the filtering used by the library page. Plain module (no React).
-export const MUSCLES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'cardio', 'mobility'] as const
+export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'legs', 'core', 'cardio', 'mobility'] as const
 export const EQUIPMENT = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'other'] as const
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
