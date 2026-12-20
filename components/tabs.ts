@@ -22,7 +22,7 @@ export const clientTabs = (ws: string, alerts = 0, messages: number | null = nul
     ],
   },
   // On phones these sit in the "More" sheet; the bell in the top bar also opens Alerts.
-  { title: 'Account', tabs: [{ href: `/c/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: alerts || undefined }, { href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings' }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
+  { title: 'Account', tabs: [{ href: `/c/${ws}/alerts`, label: 'Alerts', icon: 'bell', badge: alerts || undefined }, { href: `/c/${ws}/devices`, label: 'Connected devices', short: 'Devices', icon: 'watch' }, { href: `/c/${ws}/settings`, label: 'Settings', icon: 'settings' }, { href: `/c/${ws}/help`, label: 'Help', icon: 'help' }] },
 ]
 
 // Coach portal. Admin pages (billing, data requests, list import) live inside Settings, so the sidebar
@@ -46,6 +46,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', key: 'p' },
       { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity', key: 'e' },
       { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame', key: 'h' },
+      { href: `/coach/${ws}/wearables`, label: 'Wearable insights', short: 'Wearables', icon: 'watch', key: 'w' },
       { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check', key: 'f' },
       { href: `/coach/${ws}/board`, label: 'Noticeboard', short: 'Board', icon: 'megaphone', key: 'b' },
     ],

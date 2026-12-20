@@ -14,6 +14,8 @@ import { weekTraining, previousSets, setText, prescribed, type PlanSession, type
 import { PageHeader } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
 import { statusOf } from '@/lib/app/queue'
+import { DeviceWeek } from '@/components/wearables/DeviceWeek'
+import '@/app/wearables.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -277,6 +279,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               </table>
             </div>
           </section>
+
+          <DeviceWeek supabase={supabase} ws={ws} client={c.client_id} name={name} weekStart={c.week_start} stepTarget={steps.data ? Number((steps.data as { target: number }).target) : null} />
 
           <section className="card panel" aria-labelledby="days-h">
             <header className="panelbar"><h2 id="days-h">Day by day</h2><span className="small muted">{loggedDays} of 7 days logged</span></header>

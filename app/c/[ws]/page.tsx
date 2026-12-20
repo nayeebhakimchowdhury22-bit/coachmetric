@@ -16,6 +16,9 @@ import { nextSession } from '@/lib/app/plan'
 import { Icon } from '@/components/Icon'
 import { ActionTicks } from '@/components/ActionTicks'
 import { Photo } from '@/components/Photo'
+import '@/app/wearables.css'
+import { loadAutofill } from '@/lib/wearables/autofill'
+import { Autofill } from '@/components/wearables/Autofill'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,6 +56,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   ])
   const newMsgs = thread?.unread ?? 0
   const rows = daily.rows
+  // Connected devices: what they recorded for this day, offered for the client to confirm.
+  const autofill = await loadAutofill(supabase, ws, client.id, date, workspace.units, rows).catch(() => null)
 
   type PlanSessions = { programme_sessions: { id: string; name: string; position: number; session_exercises: { count: number }[] }[] } | null
   const planSessions = [...((plan.data?.programme_versions as unknown as PlanSessions)?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
@@ -105,7 +110,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
               {date > earliest ? <Link className="link small" href={`/c/${ws}?date=${addDays(date, -1)}#daily`}>← Previous day</Link> : <span />}
               {date < today ? <Link className="link small" href={date === addDays(today, -1) ? `/c/${ws}#daily` : `/c/${ws}?date=${addDays(date, 1)}#daily`}>Next day →</Link> : null}
             </nav>
-            <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} />
+            {autofill ? <Autofill key={`af-${date}`} ws={ws} date={date} data={autofill} stepTarget={rows.find((r) => r.key === 'steps')?.target ?? null} readOnly={archived} devicesHref={`/c/${ws}/devices`} /> : null}
+            <MetricDay key={`${date}:${rows.map((r) => (r.source ? `${r.source}${r.version}` : '')).join(',')}`} ws={ws} date={date} rows={rows} readOnly={archived} />
             <div className="dayphotos">
               <div className="spread"><h3>Progress photos <span className="small muted">optional</span></h3><Link className="link small" href={`/c/${ws}/photos`}>All photos</Link></div>
               <p className="small muted" style={{ margin: '0 0 8px' }}>Only you and your coach can see them. Same light and spot each time makes changes easier to see.</p>
