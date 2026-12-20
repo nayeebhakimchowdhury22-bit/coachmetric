@@ -426,3 +426,23 @@ test('owners without a second factor (aal1) have no owner access', async () => {
   // Clients do not need MFA in the pilot.
   assert.ok((await rows(U.clientA1, 'select id from public.client_profiles', [], 'aal1')).length === 1)
 })
+
+test('an authenticator set up once gives owner and admin access without a code at each sign-in', async () => {
+  const before = (await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal2')).length
+  // An unfinished set-up (unverified factor) still counts for nothing.
+  await su("insert into auth.mfa_factors (user_id, status) values ($1, 'unverified'), ($2, 'unverified')", [U.ownerA, U.admin])
+  assert.equal((await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')).length, 0)
+  await assert.rejects(as(U.admin, 'select * from public.platform_overview()', [], 'aal1'), /forbidden/)
+  // Once verified, an aal1 session (email code only) sees what an aal2 session sees.
+  await su("update auth.mfa_factors set status = 'verified' where user_id = any($1)", [[U.ownerA, U.admin]])
+  try {
+    assert.equal((await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')).length, before)
+    const [m] = await rows(U.ownerA, 'select * from public.my_memberships()', [], 'aal1')
+    assert.equal(m.needs_mfa, false)
+    assert.equal((await rows(U.admin, 'select * from public.platform_overview()', [], 'aal1')).length, 1)
+    // Another person's authenticator does not count for this owner.
+    assert.equal((await rows(U.ownerB, 'select id from public.client_profiles', [], 'aal1')).length, 0)
+  } finally {
+    await su('delete from auth.mfa_factors where user_id = any($1)', [[U.ownerA, U.admin]])
+  }
+})

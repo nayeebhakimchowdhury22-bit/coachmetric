@@ -21,3 +21,10 @@ $$;
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.jwt() to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
+-- Authenticator apps (Supabase Auth keeps these; status is an enum there).
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  factor_type text not null default 'totp',
+  status text not null default 'unverified'
+);

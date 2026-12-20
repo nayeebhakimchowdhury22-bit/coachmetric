@@ -41,6 +41,17 @@ export async function proxy(request: NextRequest) {
     to.search = ''
     return NextResponse.redirect(to)
   }
+  // Someone still signed in (the session lasts until they sign out, even after the browser is closed) goes straight
+  // back into the app instead of the landing or sign-in page. The app's start page sends them to their workspace.
+  if (signedIn && (path === '/' || path === '/sign-in')) {
+    const to = request.nextUrl.clone()
+    to.pathname = '/home'
+    to.search = ''
+    const r = NextResponse.redirect(to)
+    // Keep any refreshed session cookies.
+    for (const c of response.cookies.getAll()) r.cookies.set(c)
+    return r
+  }
   // The animation frame sends its own, stricter policy (see app/motion-frame).
   if (!path.startsWith('/motion-frame/')) response.headers.set('Content-Security-Policy', csp)
   // Personal pages are never cached.
