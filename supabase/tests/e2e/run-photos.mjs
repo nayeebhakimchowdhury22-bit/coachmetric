@@ -42,7 +42,7 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 39
   const p = await page(null, vp)
   await p.goto(B + '/', { waitUntil: 'networkidle' })
   const r = await photosLoaded(p)
-  ok(`landing ${tag}: photos load`, r.n >= 8 && !r.broken.length, `${r.n} photos${r.broken.length ? ', broken ' + r.broken.join(' ') : ''}`)
+  ok(`landing ${tag}: photos load`, r.n >= 5 && !r.broken.length, `${r.n} photos${r.broken.length ? ', broken ' + r.broken.join(' ') : ''}`)
   ok(`landing ${tag}: no sideways scroll`, await noOverflow(p))
   ok(`landing ${tag}: one h1`, (await p.locator('h1').count()) === 1)
   ok(`landing ${tag}: photo labels say examples`, (await p.locator('.lfloat').allInnerTexts()).every((t) => /Example|Days logged/.test(t)))
@@ -95,13 +95,13 @@ for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'desktop', 'ligh
   await p.context().close()
 }
 
-// 6. Client home: plain header with the next action and the week strip, phone light and dark.
+// 6. Client home: date heading, the one main action and the daily summary, phone light and dark.
 for (const [tag, scheme] of [['phone', 'light'], ['phone-dark', 'dark']]) {
   const p = await page('avery', { width: 390, height: 844 }, scheme)
   await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-  ok(`client ${tag}: heading`, /^Hi, /.test(await p.locator('h1').first().innerText()))
+  ok(`client ${tag}: heading`, (await p.locator('h1').first().innerText()) === 'Today')
   ok(`client ${tag}: no hero photo`, (await photosLoaded(p)).n === 0)
-  ok(`client ${tag}: week strip`, (await p.locator('.weekstrip > div').count()) === 3)
+  ok(`client ${tag}: daily summary`, (await p.locator('.dsum').count()) === 1 && (await p.locator('.hero').count()) === 1)
   ok(`client ${tag}: no sideways scroll`, await noOverflow(p))
   await shot(p, `95-client-${tag}`)
   await p.context().close()

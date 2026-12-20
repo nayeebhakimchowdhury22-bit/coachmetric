@@ -53,12 +53,16 @@ ok('menu closed after choosing', (await menuBtn.getAttribute('aria-expanded')) =
 ok('nav marked scrolled', await p.evaluate(() => document.documentElement.classList.contains('scrolled')))
 ok('nav pinned to the top', Math.round((await p.locator('.lnavwrap').boundingBox()).y) === 0)
 
-// Photo tiles hold still under the pointer.
-await p.locator('#styles').scrollIntoViewIfNeeded(); await wait(300)
-const tile = p.locator('.lptile').first()
-const tb = await tile.boundingBox()
-await p.mouse.move(tb.x + tb.width * 0.85, tb.y + tb.height * 0.2); await wait(300)
-ok('tiles do not tilt', (await tf(tile)) === 'none')
+// Product story: natural scrolling moves the stage; Coach / Client switch; Pause stops the rest timer.
+ok('See how it works leads into the story', (await p.locator('.lphero a[href="#story"]').count()) === 1)
+await p.locator('.ststeps article').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(700)
+ok('scrolling to step 2 shows Sam’s phone with the rest timer', (await p.locator('.story').getAttribute('data-step')) === '1' && (await p.locator('.ststage .phone .rest').count()) === 1)
+ok('rest timer runs', (await p.locator('.ststage .rest .run').evaluate((el) => getComputedStyle(el).animationPlayState)) === 'running')
+await p.locator('.story').getByRole('button', { name: 'Pause' }).click()
+ok('Pause stops it', (await p.locator('.ststage .rest .run').evaluate((el) => getComputedStyle(el).animationPlayState)) === 'paused' && (await p.locator('.story').getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')) === 'true')
+await p.getByRole('radio', { name: 'Coach' }).click()
+ok('the switch shows the same moment on the coach’s screen', (await p.locator('.ststage .desk').innerText()).includes('Live session') && (await p.getByRole('radio', { name: 'Coach' }).getAttribute('aria-checked')) === 'true')
+ok('page scroll was never captured', (await p.evaluate(() => getComputedStyle(document.documentElement).overflowY)) !== 'hidden')
 
 // Back to top appears and works.
 await p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await wait(800)
@@ -75,9 +79,10 @@ await r.goto(B + '/', { waitUntil: 'networkidle' })
 ok('reduced motion: no cursor ring', (await r.locator('.cursor').count()) === 0)
 ok('reduced motion: below-fold content visible', (await r.locator('.lfeats').evaluate((el) => getComputedStyle(el).opacity)) === '1')
 ok('reduced motion: instant scrolling', (await r.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)) === 'auto')
-const t2 = await r.locator('.lptile').first().boundingBox()
-await r.mouse.move(t2.x + 20, t2.y + 20); await wait(150)
-ok('reduced motion: no tilt', (await tf(r.locator('.lptile').first())) === 'none')
+ok('reduced motion: hero still has no zoom', (await r.locator('.cinebg .photo').evaluate((el) => getComputedStyle(el).animationName)) === 'none')
+await r.locator('.ststeps article').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(500)
+ok('reduced motion: story frames are still', (await r.locator('.ststage .rest .run').evaluate((el) => getComputedStyle(el).animationName)) === 'none'
+  && (await r.locator('.ststage .scenein').evaluate((el) => getComputedStyle(el).animationName)) === 'none')
 await r.context().close()
 
 // 3. Phone (touch): no cursor, page fully visible, back to top above the content.
@@ -85,6 +90,7 @@ const m = await page(null, { viewport: { width: 390, height: 844 }, hasTouch: tr
 await m.goto(B + '/', { waitUntil: 'networkidle' })
 ok('phone: no cursor ring', (await m.locator('.cursor').count()) === 0)
 ok('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+ok('phone: each story step carries its own close-up', (await m.locator('.stinline .scene').count()) === 4 && !(await m.locator('.ststage').isVisible()))
 await m.context().close()
 
 // 4. Coach portal: still figures, back to top, no cursor ring, menus open on top.

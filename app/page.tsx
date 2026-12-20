@@ -2,22 +2,16 @@ import Link from 'next/link'
 import { Icon, Logo, type IconName } from '@/components/Icon'
 import { Photo } from '@/components/Photo'
 import type { PhotoKey } from '@/lib/photos'
-import { WeekLoop } from '@/components/WeekLoop'
+import { Story } from '@/components/marketing/Story'
 import { Effects, BackToTop } from '@/components/Effects'
 import { NavMenu } from '@/components/NavMenu'
 import { AppTour } from '@/components/AppTour'
 import { Pricing, CONTACT } from '@/components/Pricing'
 import './tour.css'
+import './cinema.css'
 
 // Public landing page. Only features that exist today are described here.
 // Photos are AI-generated stock made for CoachMetric; the small app cards on them are labelled examples.
-const STYLES: { k: PhotoKey; h: string; p: string }[] = [
-  { k: 'strength', h: 'Strength', p: 'Programmes with sets, reps, load and rest.' },
-  { k: 'endurance', h: 'Conditioning', p: 'Sessions on a calendar, logged from the phone.' },
-  { k: 'mobility', h: 'Movement', p: 'Warm-ups, mobility work and recovery days.' },
-  { k: 'habits', h: 'Lifestyle', p: 'Daily habits, steps and sleep, tracked weekly.' },
-]
-
 const ROWS: { id: string; k: PhotoKey; eyebrow: string; h: string; p: string; points: string[]; card: React.ReactNode }[] = [
   {
     id: 'checkins', k: 'checkins', eyebrow: 'Weekly check-ins', h: 'Every client’s week, ready when you are.',
@@ -72,7 +66,7 @@ export default function Landing() {
             <NavMenu label="Features" items={ROWS.map((r) => ({ href: `#${r.id}`, title: r.eyebrow, text: r.h }))
               .concat([{ href: '#more', title: 'And the rest', text: 'Invites, alerts, noticeboard, privacy' }])} />
             <a href="#tour">Tour</a>
-            <a href="#loop">How it works</a>
+            <a href="#story">How it works</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQs</a>
           </span>
@@ -81,39 +75,24 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="lphero">
-        <div className="rise lcopy">
+      <section className="lphero cine" aria-labelledby="hero-h">
+        <div className="cinebg"><Photo k="heroCoach" priority sizes="100vw" position="60% 35%" /></div>
+        <div className="cinecopy">
           <p className="lpkick"><span className="dot" aria-hidden="true" /> Free for up to 5 clients</p>
-          <h1>Coach more clients. <span>Keep every one on track.</span></h1>
-          <p className="lead">Check-ins, training, habits and progress for online coaches and their clients. One app, made for the phone in their pocket.</p>
+          <h1 id="hero-h">See the week behind <span>every workout.</span></h1>
+          <p className="lead">Plan sessions, review check-ins and see how your clients are progressing. One app for you, and one on your clients’ phones.</p>
           <div className="row lpcta">
             <Link className="btn lg" href="/start">Join now <Icon name="chevron" size={18} /></Link>
-            <a className="btn lg secondary" href="#loop">See how it works</a>
+            <a className="btn lg ghostlight" href="#story">See how it works <Icon name="arrowDown" size={16} /></a>
           </div>
-          <ul className="lpticks">
-            <li><Icon name="check" size={16} /> Built for phones first</li>
-            <li><Icon name="check" size={16} /> Your brand on the client app</li>
-            <li><Icon name="check" size={16} /> Data stored in the EU</li>
-          </ul>
-        </div>
-        <div className="lpart">
-          <div className="lpframe"><Photo k="heroCoach" priority sizes="(min-width: 960px) 50vw, 100vw" position="60% 40%" /></div>
-          <div className="lfloat lf-1" aria-hidden="true"><span className="tick"><Icon name="check" size={16} /></span><span><b>Check-in reviewed</b><small>Reply sent · Example</small></span></div>
-          <div className="lfloat lf-2" aria-hidden="true"><small>Days logged this week</small><b>6/7</b><span className="ldots">{[1, 1, 1, 0, 1, 1, 1].map((d, i) => <i key={i} className={d ? 'on' : ''} />)}</span></div>
         </div>
       </section>
 
-      <section className="lwrap lpstyles" id="styles" aria-labelledby="styles-h">
-        <p className="eyebrow2 dark">Who it’s for</p>
-        <h2 id="styles-h" className="display">However you coach, it fits.</h2>
-        <div className="lptiles">
-          {STYLES.map((s) => (
-            <div key={s.h} className="lptile">
-              <Photo k={s.k} sizes="(min-width: 960px) 25vw, 50vw" />
-              <div className="lptilet"><h3>{s.h}</h3><p>{s.p}</p></div>
-            </div>
-          ))}
-        </div>
+      <section className="lwrap cinestory" id="story" aria-labelledby="story-h">
+        <p className="eyebrow2 dark">How it works</p>
+        <h2 id="story-h" className="display">One session, from plan to feedback.</h2>
+        <p className="lsub">Follow Maya, a coach, and Sam, her client, through a single squat session. Switch between their screens at any point.</p>
+        <Story />
       </section>
 
       <section className="lwrap lprows" id="features" aria-label="Features">
@@ -138,15 +117,6 @@ export default function Landing() {
         <h2 id="tour-h" className="display">See inside before you sign up.</h2>
         <p className="lsub">Real screens from CoachMetric, filled with made-up clients. Choose a stop, or let the tour run.</p>
         <AppTour />
-      </section>
-
-      <section className="lband" id="loop" aria-labelledby="loop-h">
-        <div className="lwrap">
-          <p className="eyebrow2">The weekly loop</p>
-          <h2 id="loop-h" className="display">Their week comes to you.<br /><span>Your feedback goes straight back.</span></h2>
-          <p className="lsub">The same simple rhythm for every client, every week. Here's what it looks like.</p>
-          <WeekLoop />
-        </div>
       </section>
 
       <section className="lwrap lfeats" id="more" aria-labelledby="feat-h">
