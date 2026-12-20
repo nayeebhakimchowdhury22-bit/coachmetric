@@ -17,14 +17,17 @@ const open = async (who, width, scale = 1) => {
 const unreadFor = async (name) => (await db.query("select count(*)::int n from public.notifications n join public.memberships m on m.id = n.recipient_id join auth.users u on u.id = m.user_id where u.email = $1 and n.read_at is null", [name])).rows[0].n
 const alertTexts = async (p) => (await p.locator('ul.alerts').first().locator('.alerttext > span').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
 
-// 1. Joining clients already alerted the coach; the list is oldest first and the badge matches.
+// 1. Joining clients already alerted the coach; the list is newest first and the bell's badge matches.
 const q = await open('coach', 1280, 2)
 await q.goto(`${B}/coach/${ws}/alerts`, { waitUntil: 'networkidle' })
 const first = await alertTexts(q)
 const joined = (await db.query("select cp.display_name from public.notifications n join public.client_profiles cp on cp.id = n.client_id where n.workspace_id = $1 and n.kind = 'client_joined' order by n.created_at, n.id", [ws])).rows.map((r) => `Unread: ${r.display_name} accepted your invitation`)
-ok('invitation acceptances listed oldest first', first.length >= 2 && first.slice(0, joined.length).join('|') === joined.join('|'), first.slice(0, 3).join(' / '))
-const badge = await q.locator('.nav a', { hasText: 'Alerts' }).locator('.badge').innerText()
-ok('sidebar badge shows the unread count', Number(badge) === await unreadFor('e2e-coach@example.com'), badge)
+const joinedShown = first.filter((t) => t.endsWith('accepted your invitation'))
+ok('invitation acceptances listed newest first', joinedShown.length >= 2 && joinedShown.join('|') === [...joined].reverse().join('|'), joinedShown.slice(0, 3).join(' / '))
+ok('alerts are not repeated in the sidebar', (await q.locator('.nav a', { hasText: 'Alerts' }).count()) === 0)
+const bellBadge = () => q.getByRole('button', { name: /^Notifications/ }).locator('.badge')
+const badge = await bellBadge().innerText()
+ok('bell badge shows the unread count', Number(badge) === await unreadFor('e2e-coach@example.com'), badge)
 
 // 2. Avery sends a check-in on a phone; the coach gets one alert for it, at the end of the unread list.
 const c = await open('avery', 390, 2)
@@ -38,7 +41,7 @@ const n = (await db.query("select count(*)::int n from public.notifications wher
 ok('one alert per check-in, even though the older function also tried to write one', n === 1, String(n))
 await q.reload({ waitUntil: 'networkidle' })
 const after = await alertTexts(q)
-ok('new check-in alert is last in the oldest-first list', /^Unread: Avery Example sent their check-in for the week of /.test(after.at(-1) ?? ''), after.at(-1))
+ok('new check-in alert is first in the newest-first list', /^Unread: Avery Example sent their check-in for the week of /.test(after[0] ?? ''), after[0])
 await q.screenshot({ path: `${shots}/45-coach-alerts.png` })
 
 // 3. Opening goes to the review and marks it read; the check-in stays in the queue.
@@ -69,7 +72,7 @@ ok('client bell clears after reading', (await c.locator('.topbar [popovertarget=
 await q.goto(`${B}/coach/${ws}/alerts`, { waitUntil: 'networkidle' })
 await q.getByRole('button', { name: 'Mark all as read' }).click()
 await q.getByText("You're up to date.").waitFor({ timeout: 8000 }).catch(() => {})
-ok('mark all clears the badge', await unreadFor('e2e-coach@example.com') === 0 && (await q.locator('.nav a', { hasText: 'Alerts' }).locator('.badge').count()) === 0)
+ok('mark all clears the badge', await unreadFor('e2e-coach@example.com') === 0 && (await bellBadge().count()) === 0)
 ok('read alerts move to Earlier', (await q.getByRole('heading', { name: 'Earlier' }).count()) === 1 && await q.getByText("You're up to date.").isVisible())
 
 // 6. Muting skip requests stops new ones for the coach only.

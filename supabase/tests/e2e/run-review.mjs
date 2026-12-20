@@ -32,7 +32,7 @@ const session = async (vp, scheme = 'light') => {
 }
 const q = await session({ width: 1440, height: 900 })
 const go = (p, path) => p.goto(`${B}/coach/${ws}${path}`, { waitUntil: 'networkidle' })
-const kpi = async (label) => (await q.locator('.statcard').filter({ has: q.locator('.stattop', { hasText: new RegExp(`^${label}$`) }) }).locator('.statval').innerText()).trim()
+const kpi = async (label) => (await q.locator('.stabs a').filter({ hasText: new RegExp(`^${label}`) }).locator('.tcount').innerText()).trim()
 const waitingSql = `from public.weekly_checkins k join public.client_profiles cp on cp.id = k.client_id
   where k.workspace_id = $1 and cp.archived_at is null and not exists (select 1 from public.checkin_reviews r where r.checkin_id = k.id)`
 
@@ -41,14 +41,13 @@ let t0 = Date.now()
 await go(q, '/checkins')
 const listMs = Date.now() - t0
 const toReview = await n(`select count(*) from public.weekly_checkins k where k.workspace_id = $1 and k.week_start >= $2
-  and not exists (select 1 from public.checkin_reviews r where r.checkin_id = k.id) and not exists (select 1 from public.review_drafts d where d.checkin_id = k.id)`, [ws, since])
+  and not exists (select 1 from public.checkin_reviews r where r.checkin_id = k.id)`, [ws, since]) // drafts included
 const drafts = await n(`select count(*) from public.weekly_checkins k join public.review_drafts d on d.checkin_id = k.id where k.workspace_id = $1 and k.week_start >= $2
   and not exists (select 1 from public.checkin_reviews r where r.checkin_id = k.id)`, [ws, since])
 const replied = await n('select count(*) from public.weekly_checkins k join public.checkin_reviews r on r.checkin_id = k.id where k.workspace_id = $1 and k.week_start >= $2', [ws, since])
 ok('To review, Drafts and Replied match the database', Number(await kpi('To review')) === toReview && Number(await kpi('Drafts')) === drafts && Number(await kpi('Replied')) === replied,
   `${await kpi('To review')}/${toReview} ${await kpi('Drafts')}/${drafts} ${await kpi('Replied')}/${replied}`)
-ok('the summary strip has no icon tiles', (await q.locator('.statgrid .chip, .statgrid .icon').count()) === 0)
-ok('every figure says what it counts on hover', (await q.locator('.statgrid .stattop[title]').count()) === 5)
+ok('counts live in the tabs only, with no duplicate summary strip', (await q.locator('.statgrid').count()) === 0)
 const oldest = await one(`select k.id from public.weekly_checkins k where k.workspace_id = $1 and k.week_start >= $2
   and not exists (select 1 from public.checkin_reviews r where r.checkin_id = k.id) and not exists (select 1 from public.review_drafts d where d.checkin_id = k.id)
   order by k.submitted_at, k.id limit 1`, [ws, since])

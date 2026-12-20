@@ -134,7 +134,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
   ], [newItems, tabs, mini, toggleMini])
 
   const cls = ['app', wide ? 'wide' : '', client ? 'client' : '', pref === 'mini' ? 'nav-mini' : pref === 'full' ? 'nav-full' : ''].filter(Boolean).join(' ')
-  const more = tabs.filter((t) => !t.mobile)
+  const more = tabs.filter((t) => !t.mobile && !t.hide)
   return (
     <div className={cls} style={brand as React.CSSProperties | undefined}>
       <a className="skiplink" href="#main">Skip to content</a>
@@ -154,7 +154,8 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
         <nav aria-label="Main" className="nav">
           {sections.map((s, i) => {
             const shut = closed.includes(s.title)
-            const waiting = s.tabs.reduce((n, t) => n + (t.badge ?? 0), 0)
+            const shown = s.tabs.filter((t) => !t.hide)
+            const waiting = shown.reduce((n, t) => n + (t.badge ?? 0), 0)
             const id = `navsec-${i}`
             return (
               <div className={shut ? 'navsec shut' : 'navsec'} key={s.title}>
@@ -164,7 +165,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
                   <Icon name="chevronDown" size={14} />
                 </button>
                 <div className="navitems" id={id}>
-                  {s.tabs.map((t) => (
+                  {shown.map((t) => (
                     <Link key={t.href} href={t.href} className={t.mobile ? 'm' : undefined} aria-current={current(t) ? 'page' : undefined} data-tip={t.label}>
                       <Icon name={t.icon} size={18} />
                       <span className="lbl">{t.short ? <><span className="long">{t.label}</span><span className="short">{t.short}</span></> : t.label}</span>

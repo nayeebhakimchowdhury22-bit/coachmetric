@@ -50,30 +50,37 @@ export default async function ClientProgress({ params, searchParams }: { params:
         <div><b>{aSteps === null ? '–' : Math.round(aSteps).toLocaleString('en-GB')}</b><span>Average steps</span></div>
         <div><b>{aSleep === null ? '–' : `${aSleep.toFixed(1)} h`}</b><span>Average sleep</span></div>
       </div>
-      <div className="chartpair">
-        {daily.weightOn ? (
-          <section className="card panel">
-            <div className="panelbar"><h2>Body weight</h2></div>
-            <div className="chartbox"><Series name="Weight" unit={weightUnit(units)} dp={1} kind="line" avg7 headline="trend" points={w.points} prev={w.prev} periodName={period} empty="No weigh-ins in this period." /></div>
-          </section>
-        ) : null}
-        <section className="card panel">
-          <div className="panelbar"><h2>Steps</h2></div>
-          <div className="chartbox"><Series name="Steps" unit="steps" dp={0} kind="bar" points={st.points} prev={st.prev} periodName={period} empty="No steps logged in this period." /></div>
-        </section>
-        <section className="card panel">
-          <div className="panelbar"><h2>Sleep</h2></div>
-          <div className="chartbox"><Series name="Sleep" unit="h" dp={1} kind="bar" points={sl.points} prev={sl.prev} periodName={period} empty="No sleep logged in this period." /></div>
-        </section>
-        <section className="card panel">
-          <div className="panelbar"><h2>Energy</h2><span className="small muted">1 low to 5 high</span></div>
-          <div className="chartbox"><Series name="Energy" unit="" dp={1} kind="line" domain={[1, 5]} defaultGran="week" points={en.points} prev={en.prev} periodName={period} empty="No energy ratings in this period." /></div>
-        </section>
-        <section className="card panel">
-          <div className="panelbar"><h2>Hunger</h2><span className="small muted">1 low to 5 high</span></div>
-          <div className="chartbox"><Series name="Hunger" unit="" dp={1} kind="line" domain={[1, 5]} defaultGran="week" points={hu.points} prev={hu.prev} periodName={period} empty="No hunger ratings in this period." /></div>
-        </section>
-      </div>
+      {(() => {
+        // Only metrics with something logged in the period get a chart; the rest share one line, so the page
+        // isn't a stack of empty boxes for things the client doesn't track yet.
+        const has = (x: { points: { v: number | null }[] }) => x.points.some((pt) => pt.v !== null)
+        const charts = [
+          ...(daily.weightOn ? [{ k: 'Body weight', show: has(w), el: <Series name="Weight" unit={weightUnit(units)} dp={1} kind="line" avg7 headline="trend" points={w.points} prev={w.prev} periodName={period} empty="No weigh-ins in this period." /> }] : []),
+          { k: 'Steps', show: has(st), el: <Series name="Steps" unit="steps" dp={0} kind="bar" points={st.points} prev={st.prev} periodName={period} empty="No steps logged in this period." /> },
+          { k: 'Sleep', show: has(sl), el: <Series name="Sleep" unit="h" dp={1} kind="bar" points={sl.points} prev={sl.prev} periodName={period} empty="No sleep logged in this period." /> },
+          { k: 'Energy', scale: true, show: has(en), el: <Series name="Energy" unit="" dp={1} kind="line" domain={[1, 5]} defaultGran="week" points={en.points} prev={en.prev} periodName={period} empty="No energy ratings in this period." /> },
+          { k: 'Hunger', scale: true, show: has(hu), el: <Series name="Hunger" unit="" dp={1} kind="line" domain={[1, 5]} defaultGran="week" points={hu.points} prev={hu.prev} periodName={period} empty="No hunger ratings in this period." /> },
+        ]
+        const empty = charts.filter((c) => !c.show).map((c) => c.k)
+        const list = (a: string[]) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`
+        return (
+          <>
+            {charts.some((c) => c.show) ? (
+              <div className="chartpair">
+                {charts.filter((c) => c.show).map((c) => (
+                  <section className="card panel" key={c.k}>
+                    <div className="panelbar"><h2>{c.k}</h2>{'scale' in c ? <span className="small muted">1 low to 5 high</span> : null}</div>
+                    <div className="chartbox">{c.el}</div>
+                  </section>
+                ))}
+              </div>
+            ) : null}
+            {empty.length ? (
+              <p className="card notice small">Nothing logged for {list(empty)} {period}. <Link className="link" href={`/c/${ws}#daily`}>Fill in today&apos;s log</Link> and the chart{empty.length === 1 ? '' : 's'} will appear here.</p>
+            ) : null}
+          </>
+        )
+      })()}
       <ProgressTables metrics={p.metrics} training={p.training} units={units} today={today} showWeight={daily.weightOn} />
     </>
   )

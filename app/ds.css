@@ -421,6 +421,12 @@ dialog.dlg::backdrop { background: rgb(2 6 23 / .45); }
 .app.wide .todaymain > .card, .app.wide .todayside > .card { margin: 0; }
 .panelbar a { text-decoration: none; }
 .panelbar a:hover { text-decoration: underline; }
+/* On a phone the to-do list comes straight after the greeting; the business numbers follow it. */
+@media (max-width: 767px) {
+  .today { display: flex; flex-direction: column; }
+  .today > .todaygrid { order: 1; margin-bottom: 16px; }
+  .today > .statgrid { order: 2; }
+}
 @media (min-width: 1100px) { .todaygrid { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); } }
 @media (min-width: 1500px) { .todaygrid { grid-template-columns: minmax(0, 1fr) 400px; } }
 .app.wide .panel { padding: 0; overflow: hidden; }
@@ -1099,3 +1105,6 @@ h2.btitle { font-size: 18px !important; }
 .chat .composer > .sendbtn { grid-column: 2; grid-row: 1; }
 .chat .composer > .composerhint { grid-column: 1 / -1; margin: 0; }
 .chat .composer > .composerhint:empty { display: none; }
+
+/* Filter bars that apply themselves don't need their Apply button. */
+form[data-auto] > button[type="submit"].secondary { display: none; }

@@ -57,9 +57,10 @@ export function alertLink(ws: string, a: Pick<AlertRow, 'kind' | 'client_id' | '
   }
 }
 
-// Unread first, oldest first, so nothing waits behind newer alerts; then recent read ones, newest first.
+// Unread first, then recent read ones; both newest first, like any inbox. (Check-ins that still need a
+// reply wait in the Check-ins queue, oldest first, so nothing is lost at the bottom of this list.)
 export function splitAlerts<T extends AlertRow>(rows: T[]) {
-  const unread = rows.filter((r) => !r.read_at).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+  const unread = rows.filter((r) => !r.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
   const earlier = rows.filter((r) => r.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
   return { unread, earlier }
 }
