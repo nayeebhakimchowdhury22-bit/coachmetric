@@ -21,7 +21,7 @@ def head(title, desc, path):
   <nav aria-label="Main">
     <a href="/#how">How it works</a>
     <a href="/#features">Features</a>
-    <a href="/#pilot">Pilot</a>
+    <a href="/#pilot">Pricing</a>
     <a class="btn small" href="/#request">Request a pilot place</a>
   </nav>
 </div></header>
