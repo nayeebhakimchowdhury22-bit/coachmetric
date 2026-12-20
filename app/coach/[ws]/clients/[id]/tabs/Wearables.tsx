@@ -143,7 +143,7 @@ export async function WearablesTab({ supabase, ws, id, client, today, units, ran
       {hasComp ? (
         <section className="card panel">
           <div className="panelbar"><h2>Sleep stages</h2><span className="small muted">Minutes per night</span></div>
-          <div className="stack" role="img" aria-label={`Sleep stages per night ${period}`}>
+          <div className="sstack" role="img" aria-label={`Sleep stages per night ${period}`}>
             {comp.map((c) => (
               <div key={c.d} className="col" title={`${c.d}: ${c.parts.map((p) => `${METRIC[p.k].short} ${p.v ?? '–'} min`).join(', ')}`}>
                 {c.parts.map((p) => <i key={p.k} style={{ height: `${((p.v ?? 0) / compMax) * 120}px`, background: p.c }} />)}

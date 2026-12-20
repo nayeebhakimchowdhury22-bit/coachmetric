@@ -124,9 +124,9 @@
 .wcharts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
 .wcharts > .card { margin: 0; }
 .wsrc { font-size: 12.5px; color: var(--mut-ink, var(--muted)); margin: 6px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
-.stack { display: flex; height: 120px; align-items: flex-end; gap: 2px; }
-.stack .col { flex: 1; display: flex; flex-direction: column-reverse; border-radius: 3px 3px 0 0; overflow: hidden; min-width: 2px; }
-.stack .col i { display: block; }
+.sstack { display: flex; height: 120px; align-items: flex-end; gap: 2px; }
+.sstack .col { flex: 1; display: flex; flex-direction: column-reverse; border-radius: 3px 3px 0 0; overflow: hidden; min-width: 2px; }
+.sstack .col i { display: block; }
 .slegend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; margin-top: 6px; }
 .slegend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
 .overlay svg { width: 100%; height: auto; display: block; }
