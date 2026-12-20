@@ -44,7 +44,7 @@ export async function WearablesTab({ supabase, ws, id, client, today, units, ran
         <input type="hidden" name="tab" value="wearables" /><input type="hidden" name="range" value="custom" />
         <label className="sr" htmlFor="wfrom">From</label><input id="wfrom" type="date" name="wfrom" defaultValue={from} max={today} />
         <label className="sr" htmlFor="wto">To</label><input id="wto" type="date" name="wto" defaultValue={to} max={today} />
-        <button className="btn secondary sm" type="submit">Show</button>
+        <button className="btn secondary small" type="submit">Show</button>
       </form>
     </div>
   )
@@ -143,29 +143,33 @@ export async function WearablesTab({ supabase, ws, id, client, today, units, ran
       {hasComp ? (
         <section className="card panel">
           <div className="panelbar"><h2>Sleep stages</h2><span className="small muted">Minutes per night</span></div>
-          <div className="stack" role="img" aria-label={`Sleep stages per night ${period}`}>
+          <div className="wbody">
+          <div className="sstack" role="img" aria-label={`Sleep stages per night ${period}`}>
             {comp.map((c) => (
-              <div key={c.d} className="col" title={`${c.d}: ${c.parts.map((p) => `${METRIC[p.k].short} ${p.v ?? '–'} min`).join(', ')}`}>
+              <div key={c.d} className="scol" title={`${c.d}: ${c.parts.map((p) => `${METRIC[p.k].short} ${p.v ?? '–'} min`).join(', ')}`}>
                 {c.parts.map((p) => <i key={p.k} style={{ height: `${((p.v ?? 0) / compMax) * 120}px`, background: p.c }} />)}
               </div>
             ))}
           </div>
           <div className="slegend">{STAGES.map((s) => <span key={s.k} style={{ ['--c' as string]: s.c }}>{METRIC[s.k].short}</span>)}</div>
           {srcNote(days('sleep_deep'))}
+          </div>
         </section>
       ) : null}
 
       <section className="card panel">
         <div className="panelbar"><h2>Compare two measures</h2></div>
-        <Overlay dates={dates} series={overlay} pairs={PAIRS} />
+        <div className="wbody"><Overlay dates={dates} series={overlay} pairs={PAIRS} /></div>
       </section>
 
       <section className="card panel">
         <div className="panelbar"><h2>Last full week</h2><span className="small muted">Week of {new Date(weekStart + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} against the week before</span></div>
-        <WeekFigures figs={figs} />
-        <h3 className="small">Draft summary</h3>
-        <p className="wdraft">{draft}</p>
-        <p className="small muted">A starting point built from the numbers above. Nothing is sent until you write and send a reply.</p>
+        <div className="wbody">
+          <WeekFigures figs={figs} />
+          <h3 className="small">Draft summary</h3>
+          <p className="wdraft">{draft}</p>
+          <p className="small muted">A starting point built from the numbers above. Nothing is sent until you write and send a reply.</p>
+        </div>
       </section>
     </div>
   )
