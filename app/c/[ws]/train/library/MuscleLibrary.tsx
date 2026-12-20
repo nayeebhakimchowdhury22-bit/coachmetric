@@ -266,7 +266,7 @@ export function MuscleLibrary({ ws, items, initial, animated }: { ws: string; it
                     <span className="mlib-tgt">
                       {t.primary ? <span className="tg">{muscleLabel(t.primary)}</span> : <span className="tg q">No single main muscle</span>}
                       {match === 'secondary' ? <span className="tg sec">Supporting match</span> : null}
-                      {item.animated ? <span className="tg demo">Demo</span> : null}
+                      {item.animated || item.video ? <span className="tg demo">Demo</span> : null}
                       {item.own ? <span className="tg">Your coach&apos;s</span> : null}
                     </span>
                   </span>

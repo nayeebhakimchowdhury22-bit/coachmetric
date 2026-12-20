@@ -1,5 +1,6 @@
 import { Shell } from '@/components/Shell'
 import '@/app/client.css'
+import '@/app/immersive.css'
 import { cookies } from 'next/headers'
 import { clientTabs } from '@/components/tabs'
 import { loadWorkspace } from '@/lib/app/context'

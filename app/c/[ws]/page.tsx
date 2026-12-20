@@ -17,6 +17,8 @@ import { ActionTicks } from '@/components/ActionTicks'
 import '@/app/wearables.css'
 import { loadAutofill } from '@/lib/wearables/autofill'
 import { Autofill } from '@/components/wearables/Autofill'
+import { HeroAction, type Hero } from '@/components/client/HeroAction'
+import { detailForDaily, hm } from '@/lib/app/metric-detail'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,7 +51,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     supabase.from('workout_logs').select('session_id, version_id, local_date').eq('client_id', client.id)
       .order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(1).maybeSingle(),
     // A session the coach planned for today on the calendar comes first.
-    supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: today, to_d: today }),
+    supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: thisWeek, to_d: addDays(thisWeek, 6) }),
     myThread(supabase, ws),
   ])
   const newMsgs = thread?.unread ?? 0
@@ -61,7 +63,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const planSessions = [...((plan.data?.programme_versions as unknown as PlanSessions)?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
   const last = lastWorkout.data
   const doneToday = last && last.local_date === today ? planSessions.find((x) => x.id === last.session_id) ?? null : null
-  const plannedToday = ((todayPlan.data ?? []) as { session_id: string; local_time: string }[])
+  const weekPlan = (todayPlan.data ?? []) as { session_id: string; local_time: string; local_date?: string }[]
+  const plannedToday = weekPlan.filter((p) => !p.local_date || p.local_date === today)
     .map((p) => ({ s: planSessions.find((x) => x.id === p.session_id), time: p.local_time.slice(0, 5) }))
     .find((p) => p.s && p.s.id !== doneToday?.id) ?? null
   const next = plannedToday?.s ?? nextSession(planSessions, last && last.version_id === plan.data?.version_id ? last.session_id : null)
@@ -70,25 +73,63 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const first = client.display_name.split(/\s+/)[0]
   const isToday = date === today
   const dayName = isToday ? 'Today' : new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  // The one thing to do now. Order: today's planned session, unread feedback, the weekly check-in, then the plan.
+  const exCount = (x: { session_exercises: { count: number }[] }) => x.session_exercises[0]?.count ?? 0
+  const laterThisWeek = weekPlan.filter((p) => p.local_date && p.local_date > today).sort((a, b) => a.local_date!.localeCompare(b.local_date!))[0]
+  const laterName = laterThisWeek ? planSessions.find((x) => x.id === laterThisWeek.session_id)?.name : null
+  const usesCalendar = weekPlan.length > 0
+  const hero: Hero = archived ? { kind: 'none', eyebrow: 'Account paused', title: 'Your coach has paused your account', sub: 'You can still look back at everything you logged.', href: null, cta: null, icon: 'pause' }
+    : plannedToday?.s ? { kind: 'start', eyebrow: `Planned for today · ${plannedToday.time}`, title: plannedToday.s.name, sub: `${exCount(plannedToday.s)} exercises. Log each set as you go.`, href: `/c/${ws}/train?session=${plannedToday.s.id}`, cta: 'Start workout', icon: 'dumbbell' }
+    : unread.data?.length ? { kind: 'feedback', eyebrow: 'From your coach', title: 'Your feedback is ready', sub: 'Your coach replied to your check-in.', href: `/c/${ws}/checkin`, cta: 'Read feedback', icon: 'mail' }
+    : !lastCheckin.data ? { kind: 'checkin', eyebrow: 'Weekly check-in', title: "Last week's check-in is ready", sub: 'It takes about a minute. Your coach replies here.', href: `/c/${ws}/checkin`, cta: 'Complete check-in', icon: 'clipboard' }
+    : doneToday ? { kind: 'done', eyebrow: 'Done today', title: doneToday.name, sub: next ? `Next up: ${next.name}.` : 'Nice work.', href: `/c/${ws}/train`, cta: 'See your workout', icon: 'checkCircle' }
+    : usesCalendar && !plannedToday ? { kind: 'rest', eyebrow: 'Rest day', title: 'Nothing planned today', sub: laterThisWeek && laterName ? `Next: ${laterName} on ${new Date(laterThisWeek.local_date! + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}.` : 'Recover well. Your next session will show here.', href: null, cta: null, icon: 'moon' }
+    : next ? { kind: 'next', eyebrow: 'Next session', title: next.name, sub: `${exCount(next)} exercises. Open it when you're ready.`, href: `/c/${ws}/train?session=${next.id}`, cta: 'Start workout', icon: 'dumbbell' }
+    : { kind: 'none', eyebrow: 'Today', title: 'Log how your day went', sub: 'Fill in what you measured. Skip anything you didn’t.', href: '#daily', cta: 'Log today', icon: 'activity' }
+  const sessionNames = Object.fromEntries(planSessions.map((x) => [x.id, x.name]))
+  const tile = (r: (typeof rows)[number]) => {
+    const d = detailForDaily(r.key)
+    const v = r.value
+    const show = v === null ? null : r.key === 'sleep_hours' ? hm(v) : r.key === 'steps' ? Math.round(v).toLocaleString('en-GB') : `${v.toLocaleString('en-GB')}${r.unit ? ` ${r.unit}` : ''}`
+    return { key: r.key, label: r.key === 'sleep_hours' ? 'Sleep' : r.label, show, href: d ? `/c/${ws}/progress/${d}?p=7&d=${date}` : null,
+      pct: v !== null && r.target ? Math.min(100, Math.round((v / r.target) * 100)) : null, target: r.target, source: r.source }
+  }
+
   return (
     <div className="ctoday">
-      <header className="chead">
-        <div>
-          <p className="cdate">{fmt(date)}</p>
-          <h1>{isToday ? `Hi, ${first}` : dayName}</h1>
-        </div>
-        {isToday && !archived ? (
-          <div className="cacts">
-            {next ? <Link className="btn" href={`/c/${ws}/train?session=${next.id}`}>Start {next.name}</Link> : null}
-            <a className={next ? 'btn secondary' : 'btn'} href="#daily">Log today</a>
+      <header className="hdate">
+        <div className="hdate-row">
+          <div>
+            <p className="cdate">{fmt(date)}</p>
+            <h1>{isToday ? 'Today' : dayName}</h1>
           </div>
-        ) : null}
+          <nav className="hdate-step" aria-label="Change day">
+            {date > earliest ? <Link className="iconbtn" href={`/c/${ws}?date=${addDays(date, -1)}`} aria-label="Previous day"><Icon name="arrowLeft" size={18} /></Link> : <span />}
+            {date < today ? <Link className="iconbtn" href={date === addDays(today, -1) ? `/c/${ws}` : `/c/${ws}?date=${addDays(date, 1)}`} aria-label="Next day"><Icon name="arrowRight" size={18} /></Link> : null}
+          </nav>
+        </div>
+        <DayPicker base={`/c/${ws}`} days={daily.strip} selected={date} today={today} />
       </header>
-      <dl className="weekstrip" aria-label="Your week">
-        <div><dt>Days logged</dt><dd>{days7}<span>/7</span></dd></div>
-        <div><dt>Workouts this week</dt><dd>{trained.count ?? 0}</dd></div>
-        <div><dt>Weekly check-in</dt><dd>{lastCheckin.data ? 'Sent' : archived ? '–' : <Link href={`/c/${ws}/checkin`}>Due</Link>}</dd></div>
-      </dl>
+      {isToday ? <HeroAction ws={ws} hero={hero} sessions={sessionNames} /> : null}
+      {rows.length ? (
+        <section aria-labelledby="sum-h" className="dsum">
+          <h2 id="sum-h" className="sr">{isToday ? 'Today so far' : `${dayName} summary`}</h2>
+          <ul className="dsum-grid" role="list">
+            {rows.map(tile).map((t) => (
+              <li key={t.key}>
+                {t.href ? (
+                  <Link href={t.href} className="dtile" aria-label={`${t.label}: ${t.show ?? 'not logged'}. Open history`}>
+                    <span className="dtile-l">{t.label}</span>
+                    <strong className={t.show ? '' : 'none'}>{t.show ?? '–'}</strong>
+                    {t.pct !== null ? <span className="dtile-bar" aria-hidden="true"><i style={{ width: `${t.pct}%` }} /></span> : null}
+                    <span className="dtile-s">{t.target && t.pct !== null ? `${t.pct}% of ${t.target.toLocaleString('en-GB')}` : t.show ? (t.source ? 'From your device' : 'Logged') : 'Not logged'}</span>
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
 
       {/* Desktop: the daily check-in on the left, to-dos and the rest beside it. Phones: one column, to-dos first. */}
@@ -97,15 +138,10 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           <section className="card dailycard" id="daily" aria-labelledby="daily-h">
             <div className="dailytop">
               <div>
-                <h2 id="daily-h">Daily log</h2>
+                <h2 id="daily-h">{isToday ? "Log today" : `Log ${dayName}`}</h2>
                 <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
               </div>
             </div>
-            <DayPicker base={`/c/${ws}`} days={daily.strip} selected={date} today={today} />
-            <nav className="spread noprint daynav" aria-label="Choose a day">
-              {date > earliest ? <Link className="link small" href={`/c/${ws}?date=${addDays(date, -1)}#daily`}>← Previous day</Link> : <span />}
-              {date < today ? <Link className="link small" href={date === addDays(today, -1) ? `/c/${ws}#daily` : `/c/${ws}?date=${addDays(date, 1)}#daily`}>Next day →</Link> : null}
-            </nav>
             {autofill ? <Autofill key={`af-${date}`} ws={ws} date={date} data={autofill} stepTarget={rows.find((r) => r.key === 'steps')?.target ?? null} readOnly={archived} devicesHref={`/c/${ws}/devices`} /> : null}
             <MetricDay key={`${date}:${rows.map((r) => (r.source ? `${r.source}${r.version}` : '')).join(',')}`} ws={ws} date={date} rows={rows} readOnly={archived} />
             <div className="dayphotos">
@@ -121,12 +157,12 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
             <div className="tasklist" aria-label="To do">
               {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
               {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
-              {unread.data?.length ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
-              {!lastCheckin.data && !archived ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
+              {unread.data?.length && hero.kind !== 'feedback' ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
+              {!lastCheckin.data && !archived && hero.kind !== 'checkin' ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
             </div>
           ) : null}
 
-          {next && !archived ? (
+          {next && !archived && hero.kind !== 'next' && hero.kind !== 'start' ? (
             <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession">
               <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
               <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}

@@ -49,3 +49,23 @@ catalogue on the Exercises page (with a "Has an animation" filter) and star what
 ## Tests
 `lib/app/motion.test.ts`, `supabase/tests/motion.test.mjs`, and the browser suite
 `supabase/tests/e2e/run-exercise-motion.mjs` (needs `MOTION_PACK` and `CATALOGUE_PACK`).
+
+## Video demonstrations and written steps (20 Dec)
+
+Only 420 of the 1,500 catalogue exercises have an animation, so every catalogue exercise also gets the YouTube
+video named in the catalogue pack.
+
+- `lib/app/catalogue-videos.json` maps catalogue id to `[video id, channel]`. Rebuild it from a pack with
+  `node scripts/catalogue-videos.mjs <unzipped pack>`. The pack's metadata is MIT licensed (Kinetic.place and the
+  Open-Source Workout Database contributors; see the pack's LICENSES.txt). The videos stay on YouTube and belong to
+  their channels; the player names the channel under every video.
+- `components/DemoVideo.tsx` shows our own poster and loads nothing from YouTube until the person presses play. It
+  then plays from `www.youtube-nocookie.com` (privacy-enhanced mode). The CSP allows frames from that host only
+  (`lib/csp.ts`).
+- Where: the client library page and workout logger (when no approved animation exists, the logger shows the
+  video instead), and the coach's exercise page. The catalogue's own review status for the videos was
+  "pending_review"; a coach who finds a wrong video can make their own version of the exercise with their own link.
+- Written steps: `lib/app/howto.ts` gives steps and cues for the exercise's kind of movement (about 60 families
+  matched by name, then by category), plus one set-up line for the equipment. Pages say these are general steps.
+  An exercise's own cues or instructions always win, and coach-made exercises never get general steps. "Make
+  your own version" starts from the general text so a coach can tailor it.

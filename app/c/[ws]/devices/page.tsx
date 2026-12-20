@@ -27,7 +27,9 @@ export default async function Devices({ params }: { params: Promise<{ ws: string
         {PROVIDERS.map((p) => {
           const c = conns.find((x) => x.provider === p.key)
           const av = availability(p.key, env)
-          const st = c ? statusLabel[c.status] ?? statusLabel.active! : null
+          // Connected but quiet for more than a day and a half: say so, rather than showing old figures as current.
+          const stale = c && c.status === 'active' && c.last_success_at && Date.now() - Date.parse(c.last_success_at) > 36 * 3600 * 1000
+          const st = c ? (stale ? { label: 'Out of date', tone: 'skip' } : statusLabel[c.status] ?? statusLabel.active!) : null
           const imported = prefs.filter((x) => x.import_on && p.metrics.includes(x.metric_key))
           const shared = imported.filter((x) => x.share_on)
           const needsReconnect = c && ['expired', 'reconnect_required', 'permission_required'].includes(c.status)
@@ -52,6 +54,9 @@ export default async function Devices({ params }: { params: Promise<{ ws: string
               ) : <p className="devnote">{av === 'available' ? `${p.metrics.length} measurements available: ${p.metrics.slice(0, 5).map((m) => METRIC[m].short.toLowerCase()).join(', ')} and more.` : av === 'not_configured' ? 'Not switched on for this workspace yet.' : p.note}</p>}
               {c && imported.length ? <div className="chips" aria-label="Imported measurements">{imported.slice(0, 8).map((x) => <span key={x.metric_key} className={`chip2 on${x.share_on ? ' shared' : ''}`}>{METRIC[x.metric_key].short}</span>)}{imported.length > 8 ? <span className="chip2">+{imported.length - 8}</span> : null}</div> : null}
               {c?.last_error && !needsReconnect ? <p className="devnote" role="status">Last attempt didn’t finish. CoachMetric retries automatically.</p> : null}
+              {stale ? <p className="devnote" role="status">No new readings since {ago(c!.last_success_at)}. Open the {p.label} app so it can upload, then sync here. Older readings stay as they are.</p> : null}
+              {c?.status === 'permission_required' ? <p className="devnote" role="status">{p.label} stopped sharing some measurements. Reconnect and allow them, or leave it: nothing is filled in without permission.</p> : null}
+              {c?.status === 'syncing' ? <p className="devnote" role="status">Bringing in your readings now. This page updates when it finishes.</p> : null}
               <div className="devacts">
                 {archived ? null : !c ? (av === 'available' ? <Link className="btn" href={`/c/${ws}/devices/connect?provider=${p.key}&step=2`}>Connect</Link> : null)
                   : needsReconnect ? <Link className="btn" href={`/c/${ws}/devices/connect?provider=${p.key}&step=2`}>Reconnect</Link>

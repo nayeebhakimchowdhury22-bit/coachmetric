@@ -1,0 +1,21 @@
+/* ---------- Video demonstration (loads on tap) ---------- */
+.dvid { margin: 0; display: grid; gap: 6px; }
+.dvid-poster { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; align-items: center; gap: 14px; width: 100%; aspect-ratio: 16 / 9; padding: 20px; border-radius: var(--r-lg); background: #18181b; color: #fafafa; overflow: hidden; }
+.dvid-poster::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 20%, rgb(5 150 105 / .35), transparent 60%); }
+.dvid-poster > * { position: relative; }
+.dvid-play { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fafafa; color: #18181b; transition: transform var(--d1) var(--ease); }
+.dvid-play svg { width: 24px; height: 24px; margin-left: 3px; }
+.dvid-poster:hover .dvid-play { transform: scale(1.06); }
+.dvid-poster:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.dvid-text { display: grid; gap: 2px; min-width: 0; }
+.dvid-text strong { font-size: 16px; font-weight: 600; }
+.dvid-text span { font-size: 13.5px; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dvid-frame { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-lg); overflow: hidden; background: #000; }
+.dvid-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.dvid-cap { font-size: 12.5px; color: var(--mut); }
+.dvid.compact .dvid-poster { aspect-ratio: auto; padding: 12px 14px; border-radius: var(--r-md); }
+.dvid.compact .dvid-play { width: 40px; height: 40px; }
+.dvid.compact .dvid-play svg { width: 18px; height: 18px; }
+.dvid.compact .dvid-text strong { font-size: 14.5px; }
+.howto-note { margin: -4px 0 8px; }
+@media (prefers-reduced-motion: reduce) { .dvid-play { transition: none; } }

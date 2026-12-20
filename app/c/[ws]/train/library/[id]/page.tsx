@@ -7,6 +7,9 @@ import { muscleDef, muscleLabel, parseQuery, queryString, selectionTitle, target
 import { toLines } from '@/lib/app/exercises'
 import { PageHeader } from '@/components/PageHeader'
 import { MotionPlayer } from '@/components/MotionPlayer'
+import { DemoVideo } from '@/components/DemoVideo'
+import { catalogueVideo } from '@/lib/app/demo-video'
+import { howTo } from '@/lib/app/howto'
 import { Figure, MiniFigure } from '@/components/anatomy/Figure'
 import { Icon } from '@/components/Icon'
 import { BackToWorkout } from './BackToWorkout'
@@ -40,8 +43,12 @@ export default async function LibraryExercise({ params, searchParams }: { params
   ])
   const demo = motion.get(id)
   const t = targetsOf(x)
-  const cues = toLines(x.cues)
-  const steps = toLines(x.instructions)
+  const video = catalogueVideo(x.catalogue_id)
+  // The exercise's own words win; catalogue exercises without any get the written steps for their kind of movement.
+  const own = { cues: toLines(x.cues), steps: toLines(x.instructions) }
+  const general = !x.workspace_id && !own.steps.length && !own.cues.length ? howTo(x) : null
+  const cues = general ? general.cues : own.cues
+  const steps = general ? general.steps : own.steps
 
   // Similar exercises: the same main muscle in the same catalogue, the same kind of equipment first.
   const similar = t.primary ? items
@@ -66,10 +73,11 @@ export default async function LibraryExercise({ params, searchParams }: { params
       <BackToWorkout ws={ws} />
       <div className="lex">
         <div className="lex-main">
-          {demo ? (
+          {demo || video ? (
             <section className="exsec" aria-labelledby="demo-h">
               <h2 id="demo-h">Demonstration</h2>
-              <MotionPlayer ws={ws} asset={demo.asset} name={x.name} />
+              {demo ? <MotionPlayer ws={ws} asset={demo.asset} name={x.name} /> : null}
+              {video ? <DemoVideo video={video.id} channel={video.channel} name={x.name} compact={!!demo} /> : null}
             </section>
           ) : null}
           <section className="lex-anat" aria-labelledby="mus-h">
@@ -95,6 +103,7 @@ export default async function LibraryExercise({ params, searchParams }: { params
           {steps.length ? (
             <section className="exsec" aria-labelledby="ins-h">
               <h2 id="ins-h">How to do it</h2>
+              {general ? <p className="small muted howto-note">General steps for a {general.family}. Follow your coach&apos;s notes where they differ.</p> : null}
               {steps.length > 1 ? <ol className="steplist">{steps.map((c, n) => <li key={n}>{c}</li>)}</ol> : <p className="exprose">{steps[0]}</p>}
             </section>
           ) : null}
@@ -104,7 +113,7 @@ export default async function LibraryExercise({ params, searchParams }: { params
               <ul className="cuelist">{cues.map((c, n) => <li key={n}>{c}</li>)}</ul>
             </section>
           ) : null}
-          {!demo && !steps.length && !cues.length ? (
+          {!demo && !video && !steps.length && !cues.length ? (
             <p className="lex-none">No demonstration or written steps for this exercise yet. Ask your coach if you&apos;re unsure how to do it.</p>
           ) : null}
         </div>
@@ -163,7 +172,7 @@ function AltList({ ws, rows, qs }: { ws: string; rows: Awaited<ReturnType<typeof
               <span className="mlib-main">
                 <strong>{i.name}</strong>
                 <span className="mlib-meta">{i.equipment_detail ?? EQUIP[i.equipment]}{i.level && i.level !== 'Unrated' ? ` · ${i.level}` : ''}</span>
-                {i.animated ? <span className="mlib-tgt"><span className="tg demo">Demo</span></span> : null}
+                {i.animated || i.video ? <span className="mlib-tgt"><span className="tg demo">Demo</span></span> : null}
               </span>
               <Icon name="chevron" size={16} />
             </Link>

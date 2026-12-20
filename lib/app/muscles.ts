@@ -94,6 +94,7 @@ export function targetsOf(row: { target?: string | null; muscle_group?: string |
 export type LibraryItem = {
   id: string; name: string; aliases: string[]; equipment: string; equipment_detail: string | null; level: string | null
   category: string | null; target: string | null; muscle_group: string; animated: boolean; own: boolean
+  video?: boolean // a catalogue video demonstration exists
 }
 export type Targeting = 'any' | 'primary'
 export type LibraryQuery = { muscles: MuscleId[]; q: string; equipment: string[]; level: string; targeting: Targeting }

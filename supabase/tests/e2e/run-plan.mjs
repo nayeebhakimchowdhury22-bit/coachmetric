@@ -114,8 +114,9 @@ const isoDow = ((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1
 await db.query("insert into public.session_rules (workspace_id, client_id, assignment_id, session_id, weekday, local_time, time_zone, valid_from, created_by) values ($1, $2, $3, $4, $5, '18:30', 'Europe/London', $6, $7)",
   [ws, avery, assignment, lowerB, isoDow, today, owner])
 await c.reload({ waitUntil: 'networkidle' })
-const planned = await c.locator('a.nextsession').innerText()
-ok("home opens today's planned session first", planned.includes('Planned for today at 18:30') && planned.includes('Lower B') && (await c.locator('a.nextsession').getAttribute('href')).endsWith(lowerB), planned)
+// Today's planned session becomes Home's one main action (the immersive Home hero).
+const planned = await c.locator('.hero').innerText()
+ok("home opens today's planned session first", planned.includes('Planned for today · 18:30') && planned.includes('Lower B') && (await c.locator('.hero a.btn').getAttribute('href')).endsWith(lowerB), planned)
 await c.goto(`${B}/c/${ws}/train?session=${upperAId}`, { waitUntil: 'networkidle' })
 await c.selectOption(`#swap-${ex['Bench press']}`, ex['Incline DB press'])
 ok('last result appears for the exercise done last time', (await c.locator('section.logex').first().innerText()).includes('60 lb × 8'))
