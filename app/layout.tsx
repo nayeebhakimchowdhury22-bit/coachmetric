@@ -5,6 +5,7 @@ import './globals.css'
 import './ds.css'
 import './look.css'
 import './motion.css'
+import './exercise.css'
 import { cookies } from 'next/headers'
 
 // Self-hosted at build time (served from our own domain, so the CSP's font-src 'self' holds).

@@ -58,3 +58,30 @@ export function groupAZ(rows: CatalogueRow[]): [string, CatalogueRow[]][] {
   }
   return [...out]
 }
+
+// Colour family for a muscle group or a catalogue target ("Quads", "Middle Back"), so each tag reads at a glance.
+// The word is always shown too: colour only helps tell tags apart.
+export type Tone = (typeof MUSCLES)[number] | 'full'
+const TONE_WORDS: [Tone, RegExp][] = [
+  ['cardio', /cardio|heart|conditioning/], ['full', /full body|total body/], ['mobility', /mobility|stretch|flexib|hip flexor/],
+  ['biceps', /bicep|brachialis|forearm|grip/], ['triceps', /tricep/], ['shoulders', /shoulder|delt|rotator/],
+  ['chest', /chest|pec/], ['back', /\bback\b|\blats?\b|trap|rhomboid|erector/], ['core', /\bcore\b|\babs?\b|abdominal|oblique|waist/],
+  ['legs', /leg|quad|glute|hamstring|calf|calves|adductor|abductor|hip|shin/],
+]
+export function toneOf(word: string): Tone {
+  const w = word.trim().toLowerCase()
+  if ((MUSCLES as readonly string[]).includes(w)) return w as Tone
+  return TONE_WORDS.find(([, re]) => re.test(w))?.[0] ?? 'full'
+}
+// "Core, Cardiovascular System" -> ['Core', 'Cardiovascular System'], duplicates dropped.
+export const splitTargets = (s: string | null | undefined): string[] =>
+  [...new Set((s ?? '').split(/[,;/]/).map((t) => t.trim()).filter(Boolean))]
+// Cues and instructions as short lines: one per line break, or per sentence when written as one paragraph.
+export function toLines(s: string | null | undefined): string[] {
+  const t = (s ?? '').trim()
+  if (!t) return []
+  const lines = t.split(/\r?\n+/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean)
+  if (lines.length > 1) return lines
+  const sentences = t.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((l) => l.trim()).filter(Boolean)
+  return sentences.length > 1 ? sentences : [t]
+}

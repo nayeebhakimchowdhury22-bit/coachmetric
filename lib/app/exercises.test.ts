@@ -27,3 +27,30 @@ test('counts follow the filters', () => {
 test('A to Z groups put non-letters under #', () => {
   assert.deepEqual(groupAZ(rows.filter((x) => !x.archived_at)).map(([k, v]) => [k, v.length]), [['#', 1], ['B', 2], ['S', 1]])
 })
+
+test('toneOf maps muscle groups and catalogue targets to a colour family', async () => {
+  const { toneOf } = await import('./exercises.ts')
+  assert.equal(toneOf('core'), 'core')
+  assert.equal(toneOf('Quads'), 'legs')
+  assert.equal(toneOf('Middle Back'), 'back')
+  assert.equal(toneOf('Lats'), 'back')
+  assert.equal(toneOf('Cardiovascular System'), 'cardio')
+  assert.equal(toneOf('Full Body'), 'full')
+  assert.equal(toneOf('Hip Flexors'), 'mobility')
+  assert.equal(toneOf('Rear Delts'), 'shoulders')
+  assert.equal(toneOf('Abs'), 'core')
+  assert.equal(toneOf('Abductors'), 'legs')
+  assert.equal(toneOf('Lateral Deltoid'), 'shoulders')
+  assert.equal(toneOf('Lower Back'), 'back')
+  assert.equal(toneOf('Something new'), 'full')
+})
+
+test('splitTargets and toLines', async () => {
+  const { splitTargets, toLines } = await import('./exercises.ts')
+  assert.deepEqual(splitTargets('Core, Cardiovascular System, Core'), ['Core', 'Cardiovascular System'])
+  assert.deepEqual(splitTargets(null), [])
+  assert.deepEqual(toLines('- Brace hard\n- Ribs down\n\n3. Drive up'), ['Brace hard', 'Ribs down', 'Drive up'])
+  assert.deepEqual(toLines('Brace hard. Keep ribs down. Drive through the heel.'), ['Brace hard.', 'Keep ribs down.', 'Drive through the heel.'])
+  assert.deepEqual(toLines('Keep it slow'), ['Keep it slow'])
+  assert.deepEqual(toLines('  '), [])
+})
