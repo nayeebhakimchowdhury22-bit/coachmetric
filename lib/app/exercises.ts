@@ -7,13 +7,14 @@ export type CatalogueRow = {
   id: string; name: string; aliases: string[]; muscle_group: string; equipment: string; source: 'built_in' | 'workspace'
   review_status: 'ok' | 'needs_review'; archived_at: string | null; video_url: string | null
   favourite: boolean; recent: boolean; in_plan: boolean
+  catalogue_id?: string | null; equipment_detail?: string | null; animated?: boolean
 }
 export type View = 'all' | 'workspace' | 'built_in' | 'favourites' | 'review' | 'recent' | 'in_plan' | 'archived'
 export const VIEWS: { k: View; label: string }[] = [
   { k: 'all', label: 'All' }, { k: 'workspace', label: 'Yours' }, { k: 'built_in', label: 'Built-in' }, { k: 'favourites', label: 'Favourites' },
   { k: 'review', label: 'Needs review' }, { k: 'recent', label: 'Recently used' }, { k: 'in_plan', label: 'In a client plan' }, { k: 'archived', label: 'Archived' },
 ]
-export type Filters = { q: string; muscle: string; equipment: string; video: 'any' | 'yes' | 'no' }
+export type Filters = { q: string; muscle: string; equipment: string; video: 'any' | 'yes' | 'no' | 'animated' }
 
 export function inView(r: CatalogueRow, v: View): boolean {
   if (v === 'archived') return r.archived_at !== null
@@ -36,6 +37,7 @@ export function matches(r: CatalogueRow, f: Filters): boolean {
   if (f.equipment && r.equipment !== f.equipment) return false
   if (f.video === 'yes' && !r.video_url) return false
   if (f.video === 'no' && r.video_url) return false
+  if (f.video === 'animated' && !r.animated) return false
   return true
 }
 

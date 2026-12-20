@@ -23,6 +23,12 @@ export function tokenFromHash(hash: string): string | null {
 
 // Database errors are mapped to plain messages. Unknown errors never leak details.
 const known: Record<string, string> = {
+  motion_import_invalid: 'That file has no rows this page can import.',
+  motion_renderer_invalid: 'Those renderer files are not the packaged vector.js and press.js.',
+  motion_renderer_missing: 'Upload the renderer files (vector.js and press.js) before the manifest.',
+  motion_review_invalid: 'Choose approve or reject, with a note of up to 500 characters.',
+  motion_reason_needed: 'Say why it is rejected, so the next version can fix it.',
+  motion_not_found: "That animation isn't available.",
   alert_kind_invalid: "That kind of alert can't be changed here.",
   branding_conflict: 'Branding was changed in another tab or window. Reload this page to see the latest, then try again.',
   branding_invalid: 'Use a hex colour such as #1e3a8a.',

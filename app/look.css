@@ -144,3 +144,23 @@
 .hero.withphoto .stat { background: rgb(255 255 255 / .14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .nextsession.withcover { display: grid !important; grid-template-columns: 64px minmax(0, 1fr); column-gap: 14px; align-items: center; border-left: 0; }
 .nscover { grid-row: 1 / span 3; width: 64px; height: 64px; border-radius: 14px; overflow: hidden; }
+
+/* Exercise demonstration player (components/MotionPlayer). 9:16 stage, controls underneath. */
+.mp { display: grid; gap: 10px; margin: 10px 0; max-width: 360px; }
+.mp-stage { aspect-ratio: 9 / 16; width: min(100%, calc(70vh * 9 / 16)); border-radius: var(--r-lg); overflow: hidden; background: light-dark(#eef4f4, #1b2a30); border: 1px solid var(--line); display: grid; place-items: center; }
+.mp-stage iframe { width: 100%; height: 100%; border: 0; display: block; }
+.mp-broken { padding: 16px; text-align: center; color: var(--mut-ink); }
+.mp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mp-note { margin: 0; }
+.mp-start { margin: 8px 0 4px; }
+.mp-compact { max-width: 280px; }
+.mp-compact .mp-stage { width: min(100%, calc(56vh * 9 / 16)); }
+.mp:fullscreen, .mp.mp-over { max-width: none; width: 100%; height: 100%; margin: 0; padding: 12px; background: var(--bg); grid-template-rows: 1fr auto auto; }
+.mp.mp-over { position: fixed; inset: 0; z-index: 1000; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+.mp:fullscreen .mp-stage, .mp.mp-over .mp-stage { height: 100%; width: auto; max-width: 100%; justify-self: center; }
+main.admin { max-width: 1100px; padding: 24px 16px 64px; }
+main.admin table { width: 100%; }
+.mp-review { display: grid; gap: 20px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; }
+@media (max-width: 760px) { .mp-review { grid-template-columns: 1fr; } }
+.mpchecks label { display: flex; gap: 10px; align-items: center; margin: 6px 0; font-weight: 400; }
+.mpchecks input[type=checkbox] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
