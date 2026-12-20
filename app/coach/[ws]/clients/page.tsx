@@ -1,38 +1,45 @@
 import Link from 'next/link'
 import { loadCoach, uuid } from '@/lib/app/context'
+import { currentUserId } from '@/lib/supabase/server'
 import { loadDirectory } from '@/lib/app/directory-data'
-import { STATUSES, SORTS, GROUPS, GOALS, statusOf, filterRows, sortRows, counts, groupKey, type DirStatus, type Sort, type Group, type DirRow, type Filters } from '@/lib/app/directory'
+import { VIEWS, SORTS, GROUPS, GOALS, statusOf, filterRows, sortRows, counts, viewCounts, viewOf, pickView, neighbours, groupKey, type ViewKey, type Sort, type Group, type DirRow, type Filters } from '@/lib/app/directory'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
 import { SubmitOnChange } from '@/components/SubmitOnChange'
 import { ClientPreview } from '@/components/clients/ClientPreview'
+import { PreviewCheckins } from '@/components/clients/PreviewCheckins'
+import { ClientsTable } from '@/components/clients/ClientsTable'
 import { RowKeys } from '@/components/clients/RowKeys'
 import { Logged, NextCheckin, Rate, initials, short, since } from '@/components/clients/bits'
 
 export const dynamic = 'force-dynamic'
 
 const PAGE = 50
-const EMPTY: Record<DirStatus, string> = { review: 'Nothing waiting for a reply', attention: 'Nobody needs attention', new: 'No new clients', ontrack: 'Nobody on track yet', archived: 'No archived clients' }
-type Search = { q?: string; status?: string; goal?: string; programme?: string; sort?: string; group?: string; view?: string; page?: string; preview?: string; archived?: string }
+const EMPTY: Record<ViewKey, string> = { all: 'No active clients', feedback: 'Nothing waiting for feedback', due: 'No check-ins due', needsyou: 'Nobody needs you right now', attention: 'Nobody needs attention',
+  new: 'No new clients', ontrack: 'Nobody on track yet', noprog: 'Every client has a programme', nointake: 'Everyone has answered the starting questions', archived: 'No archived clients' }
+type Search = { q?: string; view?: string; status?: string; goal?: string; programme?: string; sort?: string; group?: string; layout?: string; page?: string; preview?: string; archived?: string; from?: string }
 
-// Client directory: every client with their status, programme, logging and check-in rhythm. Filters,
-// sorting and grouping run over the whole roster, then the list shows 50 at a time.
+// Clients (Attio-style): saved views over the whole roster, search, filters, sort and grouping in one
+// compact toolbar, a table whose columns each coach can show, order and size, and a preview beside the
+// list that steps through the same filtered list and can reply to a waiting check-in in place. Every
+// choice lives in the URL, so closing a preview or the profile brings back the same list.
 export default async function Clients({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<Search> }) {
   const { ws } = await params
   const sp = await searchParams
   const { supabase, workspace, today } = await loadCoach(ws)
-  const { rows, programmes } = await loadDirectory(supabase, ws, today, workspace.time_zone)
+  const [{ rows, programmes }, userId] = await Promise.all([loadDirectory(supabase, ws, today, workspace.time_zone), currentUserId()])
 
-  const status: Filters['status'] = sp.archived === '1' ? 'archived' : (STATUSES.some((s) => s.k === sp.status) ? sp.status as DirStatus : 'all')
   const f: Filters = {
-    q: (sp.q ?? '').trim().slice(0, 80), status,
+    q: (sp.q ?? '').trim().slice(0, 80), view: pickView(sp.view, sp.status, sp.archived),
     goal: sp.goal && GOALS[sp.goal] ? sp.goal : '',
     programme: sp.programme === 'none' || (sp.programme && uuid.safeParse(sp.programme).success) ? sp.programme : '',
     sort: SORTS.some((s) => s.k === sp.sort) ? sp.sort as Sort : 'name',
     group: GROUPS.some((g) => g.k === sp.group) ? sp.group as Group : 'none',
   }
-  const view = sp.view === 'cards' ? 'cards' : 'table'
-  const tally = counts(filterRows(rows, { ...f, status: 'all' }).concat(filterRows(rows, { ...f, status: 'archived' })))
+  // ?view=cards was the old layout switch.
+  const layout = sp.layout === 'cards' || sp.view === 'cards' ? 'cards' : 'table'
+  const fromToday = sp.from === 'today'
+  const tally = viewCounts(filterRows(rows, { ...f, view: 'all' }).concat(filterRows(rows, { ...f, view: 'archived' })))
   const found = sortRows(filterRows(rows, f), f.sort, f.group)
   const pages = Math.max(1, Math.ceil(found.length / PAGE))
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1))
@@ -41,18 +48,27 @@ export default async function Clients({ params, searchParams }: { params: Promis
   if (f.group !== 'none') for (const r of found) { const k = groupKey(r, f.group).key; groupSize.set(k, (groupSize.get(k) ?? 0) + 1) }
 
   // Links keep every other choice; changing a filter goes back to page 1.
-  const href = (o: Partial<Record<keyof Search, string | null>>) => {
-    const cur: Record<string, string> = { q: f.q, status: f.status === 'all' ? '' : f.status, goal: f.goal, programme: f.programme,
-      sort: f.sort === 'name' ? '' : f.sort, group: f.group === 'none' ? '' : f.group, view: view === 'table' ? '' : view, page: page > 1 ? String(page) : '', preview: '' }
+  const params_ = (o: Partial<Record<keyof Search, string | null>>) => {
+    const cur: Record<string, string> = { q: f.q, view: f.view === 'all' ? '' : f.view, goal: f.goal, programme: f.programme,
+      sort: f.sort === 'name' ? '' : f.sort, group: f.group === 'none' ? '' : f.group, layout: layout === 'table' ? '' : layout, page: page > 1 ? String(page) : '',
+      from: fromToday ? 'today' : '', preview: '' }
     const p = new URLSearchParams()
     for (const [k, v] of Object.entries({ ...cur, ...o })) if (v) p.set(k, v)
-    const s = p.toString()
-    return `/coach/${ws}/clients${s ? `?${s}` : ''}`
+    return p.toString()
   }
+  const href = (o: Partial<Record<keyof Search, string | null>>) => { const s = params_(o); return `/coach/${ws}/clients${s ? `?${s}` : ''}` }
   const previewRow = sp.preview && uuid.safeParse(sp.preview).success ? rows.find((r) => r.id === sp.preview) ?? null : null
+  // Previous / next run over the whole filtered list (every page), and keep the page the row is on.
+  const pvHref = (id: string) => { const at = found.findIndex((r) => r.id === id); const pg = at < 0 ? page : Math.floor(at / PAGE) + 1
+    return href({ preview: id, page: pg > 1 ? String(pg) : '' }) }
+  const nb = previewRow ? neighbours(found, previewRow.id) : null
+  const nameOf = (id: string | null) => (id ? rows.find((r) => r.id === id)?.name ?? null : null)
+  // After a reply is sent the client leaves "Awaiting feedback", so the next one is the row after it.
+  const nextUp = nb?.next ? { href: pvHref(nb.next), name: nameOf(nb.next)! } : null
   const filtered = !!(f.q || f.goal || f.programme)
   const totals = counts(rows)
   const activeCount = totals.all
+  const v = viewOf(f.view)
 
   const header = (
     <PageHeader title="Clients" sub={`${activeCount} active${totals.archived ? ` · ${totals.archived} archived` : ''}`}
@@ -72,15 +88,15 @@ export default async function Clients({ params, searchParams }: { params: Promis
     )
   }
 
-  const tabs: { k: Filters['status']; label: string }[] = [{ k: 'all', label: 'All active' }, ...STATUSES.map((s) => ({ k: s.k, label: s.label }))]
+  const views = VIEWS.filter((x) => x.main || x.k === f.view)
   const Status = ({ r }: { r: DirRow }) => {
     const s = statusOf(r.status)
     return <span className={`sbadge ${s.tone}`} title={s.define}>{s.label}</span>
   }
   const Actions = ({ r }: { r: DirRow }) => (
     <span className="rowacts">
-      {r.checkinId ? <Link className="btn small" href={`/coach/${ws}/review/${r.checkinId}`} aria-describedby={`n-${r.id}`}>Review</Link> : null}
-      <Link className="iconbtn" id={`pv-${r.id}`} data-preview href={href({ preview: r.id, page: page > 1 ? String(page) : '' })} scroll={false}
+      {r.checkinId ? <Link className="btn small" href={href({ preview: r.id })} scroll={false} aria-describedby={`n-${r.id}`}>Review</Link> : null}
+      <Link className="iconbtn" id={`pv-${r.id}`} data-preview href={href({ preview: r.id })} scroll={false}
         aria-label={`Preview ${r.name}`} title="Preview (P)"><Icon name="panel" size={16} /></Link>
     </span>
   )
@@ -88,17 +104,22 @@ export default async function Clients({ params, searchParams }: { params: Promis
   return (
     <div className="dirpage">
       {header}
-      <nav className="stabs" aria-label="Client status">
-        {tabs.map((t) => (
-          <Link key={t.k} href={href({ status: t.k === 'all' ? '' : t.k, page: '' })} aria-current={f.status === t.k ? 'page' : undefined}>
+      {fromToday ? (
+        <p className="fromtoday small"><Link href={`/coach/${ws}`}><Icon name="arrowLeft" size={13} /> Back to Today</Link>
+          <span className="muted">Showing <strong>{v.label}</strong>, opened from Today</span></p>
+      ) : null}
+      <nav className="stabs" aria-label="Saved views">
+        {views.map((t) => (
+          <Link key={t.k} href={href({ view: t.k === 'all' ? '' : t.k, page: '' })} aria-current={f.view === t.k ? 'page' : undefined} title={t.define}>
             {t.label}<span className="tcount">{tally[t.k]}</span>
           </Link>
         ))}
       </nav>
 
       <form className="filterbar dirbar" role="search" action={`/coach/${ws}/clients`} method="get">
-        {f.status !== 'all' ? <input type="hidden" name="status" value={f.status} /> : null}
-        {view === 'cards' ? <input type="hidden" name="view" value="cards" /> : null}
+        {f.view !== 'all' ? <input type="hidden" name="view" value={f.view} /> : null}
+        {layout === 'cards' ? <input type="hidden" name="layout" value="cards" /> : null}
+        {fromToday ? <input type="hidden" name="from" value="today" /> : null}
         <div className="field grow">
           <label htmlFor="cl-q">Find a client</label>
           <span className="inputicon"><Icon name="search" size={15} /><input id="cl-q" name="q" type="search" defaultValue={f.q} placeholder="Search by name" maxLength={80} autoComplete="off" /></span>
@@ -129,51 +150,25 @@ export default async function Clients({ params, searchParams }: { params: Promis
         <button className="btn secondary" type="submit">Apply</button>
         <SubmitOnChange />
         <span className="viewseg" role="group" aria-label="Layout">
-          <Link href={href({ view: '' })} aria-current={view === 'table' ? 'true' : undefined} aria-label="Table" title="Table"><Icon name="list" size={16} /></Link>
-          <Link href={href({ view: 'cards' })} aria-current={view === 'cards' ? 'true' : undefined} aria-label="Cards" title="Cards"><Icon name="grid" size={16} /></Link>
+          <Link href={href({ layout: '' })} aria-current={layout === 'table' ? 'true' : undefined} aria-label="Table" title="Table"><Icon name="list" size={16} /></Link>
+          <Link href={href({ layout: 'cards' })} aria-current={layout === 'cards' ? 'true' : undefined} aria-label="Cards" title="Cards"><Icon name="grid" size={16} /></Link>
         </span>
       </form>
 
       {filtered ? (
-        <p className="filtersum small muted">{found.length} of {totals[f.status]} {found.length === 1 ? 'client matches' : 'clients match'}. <Link href={href({ q: '', goal: '', programme: '', page: '' })}>Clear filters</Link></p>
+        <p className="filtersum small muted">{found.length} of {viewCounts(rows)[f.view]} {found.length === 1 ? 'client matches' : 'clients match'}. <Link href={href({ q: '', goal: '', programme: '', page: '' })}>Clear filters</Link></p>
       ) : null}
 
       {!found.length ? (
         <section className="card">
           {filtered ? <EmptyState icon="search" title="No clients match these filters" action={<Link className="btn secondary" href={href({ q: '', goal: '', programme: '', page: '' })}>Clear filters</Link>} />
-            : f.status === 'all' ? <EmptyState icon="users" title="No active clients"><p>Every client is archived. Invite someone new, or see them on the Archived tab.</p></EmptyState>
-            : <EmptyState icon="users" title={EMPTY[f.status]}><p>{statusOf(f.status).define}</p></EmptyState>}
+            : f.view === 'all' ? <EmptyState icon="users" title="No active clients"><p>Every client is archived. Invite someone new, or see them in the Archived view.</p></EmptyState>
+            : <EmptyState icon="users" title={EMPTY[f.view]}><p>{v.define}</p></EmptyState>}
         </section>
-      ) : view === 'table' ? (
-        <section className="card tablecard" id="dir">
-          <table className="dtable dirtable">
-            <caption className="sr">Clients, {f.status === 'all' ? 'all active' : statusOf(f.status).label.toLowerCase()}, sorted by {SORTS.find((s) => s.k === f.sort)!.label.toLowerCase()}</caption>
-            <thead><tr>
-              <th scope="col">Client</th><th scope="col">Status</th><th scope="col" className="c-prog">Programme</th>
-              <th scope="col"><abbr title="Days with something logged, last 7 days">Logged, 7 days</abbr></th>
-              <th scope="col" className="c-rate"><abbr title="Weekly check-ins sent over the last 4 full weeks they were with you; approved skips are left out">Check-ins, 4 wks</abbr></th>
-              <th scope="col" className="c-last">Last logged</th><th scope="col">Next check-in</th><th scope="col" className="actcell"><span className="sr">Actions</span></th>
-            </tr></thead>
-            {groups(shown, f.group).map((g) => (
-              <tbody key={g.key}>
-                {f.group !== 'none' ? <tr className="grouprow"><th scope="colgroup" colSpan={8}>{g.label} <span className="tcount">{groupSize.get(g.key)}</span></th></tr> : null}
-                {g.rows.map((r) => (
-                  <tr key={r.id} data-row aria-current={previewRow?.id === r.id ? 'true' : undefined}>
-                    <td className="first"><span className="who"><span className="avatar" aria-hidden="true">{initials(r.name)}</span>
-                      <Link href={`/coach/${ws}/clients/${r.id}`} data-primary><strong id={`n-${r.id}`}>{r.name}</strong><span className="small">{r.goalLabel}</span></Link></span></td>
-                    <td data-label="Status"><Status r={r} />{r.reasons[0] && r.status !== 'ontrack' ? <span className="cellsub muted">{r.reasons[0].text}</span> : null}</td>
-                    <td data-label="Programme" className="c-prog">{r.programme ? <span title={`Since ${short(r.programme.starts)}`}>{r.programme.name}</span> : <span className="muted">None</span>}</td>
-                    <td data-label="Logged, 7 days"><Logged n={r.daysLogged7} /></td>
-                    <td data-label="Check-ins, 4 wks" className="num c-rate"><Rate rate={r.rate} /></td>
-                    <td data-label="Last logged" className="c-last">{since(r.lastLogged, today)}</td>
-                    <td data-label="Next check-in"><NextCheckin next={r.next} /></td>
-                    <td className="actcell"><Actions r={r} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </section>
+      ) : layout === 'table' ? (
+        <ClientsTable ws={ws} userId={userId ?? 'me'} today={today} grouped={f.group !== 'none'} previewId={previewRow?.id ?? null} query={params_({})}
+          caption={`Clients, ${v.label.toLowerCase()}, sorted by ${SORTS.find((x) => x.k === f.sort)!.label.toLowerCase()}`}
+          groups={groups(shown, f.group).map((g) => ({ ...g, count: groupSize.get(g.key) ?? g.rows.length }))} />
       ) : (
         <div id="dir">
           {groups(shown, f.group).map((g) => (
@@ -214,7 +209,13 @@ export default async function Clients({ params, searchParams }: { params: Promis
       <p className="keyhint small muted" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open · <kbd>P</kbd> preview</p>
       <RowKeys within="#dir" />
 
-      {previewRow ? <ClientPreview supabase={supabase} ws={ws} row={previewRow} today={today} units={workspace.units} closeHref={href({ preview: '' })} /> : null}
+      {previewRow ? (
+        <ClientPreview supabase={supabase} ws={ws} row={previewRow} today={today} units={workspace.units} closeHref={href({ preview: '' })}
+          nav={nb && nb.at >= 0 ? { prevHref: nb.prev ? pvHref(nb.prev) : null, nextHref: nb.next ? pvHref(nb.next) : null, prevName: nameOf(nb.prev), nextName: nameOf(nb.next), at: nb.at, total: found.length, view: v.label } : undefined}>
+          <PreviewCheckins supabase={supabase} ws={ws} clientId={previewRow.id} clientName={previewRow.name} today={today} waitingId={previewRow.checkinId}
+            next={nextUp} doneHref={href({ preview: '' })} />
+        </ClientPreview>
+      ) : null}
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { attentionQueue, type Reason } from './attention.ts'
 
 export type DirStatus = 'review' | 'attention' | 'new' | 'ontrack' | 'archived'
 export const STATUSES: { k: DirStatus; label: string; tone: string; define: string }[] = [
-  { k: 'review', label: 'Needs review', tone: 'pending', define: 'A check-in is waiting for your reply, or your reply is drafted but not sent.' },
+  { k: 'review', label: 'Awaiting feedback', tone: 'pending', define: 'A check-in is waiting for your reply, or your reply is drafted but not sent.' },
   { k: 'attention', label: 'Needs attention', tone: 'attn', define: 'Missed last week’s check-in, asked to skip a week, has overdue actions, or logged nothing for 7 days.' },
   { k: 'new', label: 'New', tone: 'draft', define: 'Joined since the start of last week, so has no full week with you yet.' },
   { k: 'ontrack', label: 'On track', tone: 'reviewed', define: 'Nothing waiting and nothing flagged.' },
@@ -94,15 +94,46 @@ export type Group = 'none' | 'status' | 'goal' | 'programme'
 export const GROUPS: { k: Group; label: string }[] = [
   { k: 'none', label: 'No grouping' }, { k: 'status', label: 'Group by status' }, { k: 'goal', label: 'Group by goal' }, { k: 'programme', label: 'Group by programme' },
 ]
-const RANK: Record<DirStatus, number> = { review: 0, attention: 1, new: 2, ontrack: 3, archived: 4 }
+export const RANK: Record<DirStatus, number> = { review: 0, attention: 1, new: 2, ontrack: 3, archived: 4 }
 const byName = (a: DirRow, b: DirRow) => a.name.localeCompare(b.name, 'en-GB') || a.id.localeCompare(b.id)
 
-export type Filters = { q: string; status: DirStatus | 'all'; goal: string; programme: string; sort: Sort; group: Group }
+// Saved views (Attio-style): each is a rule over the same rows, so a view's count and its list always
+// agree, and Today links straight to them. Only views the data supports: programmes have no planned end
+// date, so there is no "Programme ending" view.
+export type ViewKey = 'all' | 'feedback' | 'due' | 'needsyou' | 'attention' | 'new' | 'ontrack' | 'noprog' | 'nointake' | 'archived'
+export const VIEWS: { k: ViewKey; label: string; define: string; match: (r: DirRow) => boolean; main?: boolean }[] = [
+  { k: 'all', label: 'All clients', define: 'Every active client.', match: (r) => r.status !== 'archived', main: true },
+  { k: 'feedback', label: 'Awaiting feedback', define: STATUSES[0]!.define, match: (r) => r.status === 'review', main: true },
+  { k: 'due', label: 'Check-ins due', define: 'Last full week’s check-in hasn’t arrived (a pending skip request counts as due until you decide).', match: (r) => r.status !== 'archived' && (r.next?.kind === 'due' || r.next?.kind === 'skip'), main: true },
+  { k: 'needsyou', label: 'Needs you', define: 'Awaiting feedback or needing attention: the same clients as Today’s list.', match: (r) => r.status === 'review' || r.status === 'attention' },
+  { k: 'attention', label: 'Needs attention', define: STATUSES[1]!.define, match: (r) => r.status === 'attention', main: true },
+  { k: 'new', label: 'New', define: STATUSES[2]!.define, match: (r) => r.status === 'new', main: true },
+  { k: 'ontrack', label: 'On track', define: STATUSES[3]!.define, match: (r) => r.status === 'ontrack', main: true },
+  { k: 'noprog', label: 'No programme', define: 'Active clients with no training programme assigned.', match: (r) => r.status !== 'archived' && !r.programme, main: true },
+  { k: 'nointake', label: 'Starting answers missing', define: 'Active clients who haven’t filled in the starting questions yet.', match: (r) => r.status !== 'archived' && !r.intake },
+  { k: 'archived', label: 'Archived', define: STATUSES[4]!.define, match: (r) => r.status === 'archived', main: true },
+]
+export const viewOf = (k: ViewKey) => VIEWS.find((v) => v.k === k)!
+// Older links used ?status=; they map onto the matching view.
+export function pickView(view?: string, status?: string, archived?: string): ViewKey {
+  if (archived === '1') return 'archived'
+  if (VIEWS.some((v) => v.k === view)) return view as ViewKey
+  const old: Record<string, ViewKey> = { review: 'feedback', attention: 'attention', new: 'new', ontrack: 'ontrack', archived: 'archived' }
+  return old[status ?? ''] ?? 'all'
+}
+export function viewCounts(rows: DirRow[]): Record<ViewKey, number> {
+  const out = Object.fromEntries(VIEWS.map((v) => [v.k, 0])) as Record<ViewKey, number>
+  for (const r of rows) for (const v of VIEWS) if (v.match(r)) out[v.k]++
+  return out
+}
 
-// Status 'all' means every active client; archived clients show only on their own tab.
+export type Filters = { q: string; view: ViewKey; goal: string; programme: string; sort: Sort; group: Group }
+
+// The 'all' view means every active client; archived clients show only in their own view.
 export function filterRows(rows: DirRow[], f: Filters): DirRow[] {
   const t = f.q.trim().toLocaleLowerCase('en-GB')
-  return rows.filter((r) => (f.status === 'all' ? r.status !== 'archived' : r.status === f.status)
+  const inView = viewOf(f.view).match
+  return rows.filter((r) => inView(r)
     && (!t || r.name.toLocaleLowerCase('en-GB').includes(t))
     && (!f.goal || r.goal === f.goal)
     && (!f.programme || (f.programme === 'none' ? !r.programme : r.programme?.id === f.programme)))
@@ -138,4 +169,11 @@ export function counts(rows: DirRow[]): Record<DirStatus | 'all', number> {
   const out = { all: 0, review: 0, attention: 0, new: 0, ontrack: 0, archived: 0 }
   for (const r of rows) { out[r.status]++; if (r.status !== 'archived') out.all++ }
   return out
+}
+
+// The rows either side of one row in the list as filtered and sorted, for previous / next in the preview.
+export function neighbours<T extends { id: string }>(list: T[], id: string): { prev: string | null; next: string | null; at: number } {
+  const at = list.findIndex((r) => r.id === id)
+  if (at < 0) return { prev: null, next: null, at }
+  return { prev: list[at - 1]?.id ?? null, next: list[at + 1]?.id ?? null, at }
 }

@@ -15,10 +15,12 @@ const addDays = (iso: string, n: number) => {
 }
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next }: {
+export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in' }: {
   ws: string; checkinId: string; clientName: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
   // The next check-in still waiting for a reply, if any, so the coach can carry on straight away.
   next: { href: string; name: string } | null
+  doneHref?: string // where to go after sending when there is no next one (default: the check-ins list)
+  nextLabel?: 'check-in' | 'client'
 }) {
   const router = useRouter()
   const [picked, setPicked] = useState<string[]>(draft?.template_ids ?? [])
@@ -87,6 +89,14 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
     return () => document.removeEventListener('keydown', on)
   }, [])
 
+  // Leaving with changes the autosave hasn't stored yet asks first.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
   const toggle = (id: string) => { touch(); setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id])) }
   const toggleAction = (id: string) => {
     touch()
@@ -113,7 +123,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         try {
           const r = await sendReview(ws, checkinId, sendKey.current, rev)
           if (!r.ok) { setMsg(r.error); router.refresh(); return }
-          router.push(next && goNext ? next.href : `/coach/${ws}/checkins`)
+          router.push(next && goNext ? next.href : doneHref ?? `/coach/${ws}/checkins`, { scroll: nextLabel !== 'client' })
         } catch { setMsg("We couldn't confirm it was sent. Press Send again: it will only go once.") }
       })
     }}>
@@ -194,7 +204,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         {next ? (
           <label className="check small">
             <input className="nextpick" type="checkbox" checked={goNext} onChange={(e) => setGoNext(e.target.checked)} />
-            <span>Then open the next waiting check-in ({next.name})</span>
+            <span>{nextLabel === 'client' ? `Then go to the next client (${next.name})` : `Then open the next waiting check-in (${next.name})`}</span>
           </label>
         ) : null}
         <div className="row">

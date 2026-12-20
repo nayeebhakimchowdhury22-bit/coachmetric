@@ -115,16 +115,21 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     waiting: reviews, drafts: draftIds, skips: new Set((skips.data ?? []).map((s) => s.client_id as string)), overdueActions: lateBy, coveredLastWeek: covered, intakeDone,
   }).map((r) => ({ ...r, reasons: r.reasons.filter((x) => x.kind !== 'intake') })).filter((r) => r.reasons.length)
   const noIntake = list.filter((c) => !intakeDone.has(c.client_id)).length
+  // Same rule as the Clients "Check-ins due" view: with the coach all last week, and no check-in or approved skip for it.
+  const dueCount = list.filter((c) => (joined.get(c.client_id) ?? today) <= last && !covered.has(c.client_id)).length
+  const view = (k: string) => `/coach/${ws}/clients?view=${k}&from=today`
   const names = new Map(list.map((c) => [c.client_id, c.display_name]))
+  const awaiting = new Set(reviews.filter((r) => names.has(r.client_id)).map((r) => r.client_id)).size
   type S = { client_id: string; session_name: string; local_date: string; local_time: string | null; moved: boolean }
   const upcoming = ((sessions.data ?? []) as S[]).filter((x) => names.has(x.client_id))
     .sort((a, b) => a.local_date.localeCompare(b.local_date) || (a.local_time ?? '').localeCompare(b.local_time ?? '')).slice(0, 12)
   const byDay = [...new Set(upcoming.map((x) => x.local_date))]
 
   const todos: { icon: IconName; title: string; count: number; href: string }[] = [
+    { icon: 'clock', title: 'Check-ins due', count: dueCount, href: view('due') },
     { icon: 'shield', title: 'Data requests', count: requests.count ?? 0, href: `/coach/${ws}/requests` },
     { icon: 'calendar', title: 'Skip requests', count: skips.data?.length ?? 0, href: `/coach/${ws}/checkins?view=skips` },
-    { icon: 'users', title: 'Starting answers missing', count: noIntake, href: `/coach/${ws}/clients` },
+    { icon: 'users', title: 'Starting answers missing', count: noIntake, href: view('nointake') },
     { icon: 'mail', title: 'Open invitations', count: invites.count ?? 0, href: `/coach/${ws}/invite` },
     { icon: 'clipboard', title: 'Planned clients to invite', count: planned.count ?? 0, href: `/coach/${ws}/invite` },
   ].filter((t) => t.count > 0) as { icon: IconName; title: string; count: number; href: string }[]
@@ -164,8 +169,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
         <Kpi label="Active clients" value={String(active)} sub={places ? `${Math.max(0, places - active)} of ${places} places free` : 'Today'}
           trend={weeks.map((w) => w.active)} delta={{ value: change(active, activeAgo), unit: 'count', vs: 'vs 4 weeks ago' }} href={`/coach/${ws}/clients`}
           define="Clients who have joined and are not archived, today." />
-        <Kpi label="To review" value={String(reviews.length)} sub={overdue ? `${overdue} waiting ${OVERDUE_DAYS}+ days` : 'None overdue'} href={`/coach/${ws}/checkins`}
-          define={`Check-ins waiting for your reply. Overdue means waiting ${OVERDUE_DAYS} days or more.`} />
+        <Kpi label="Awaiting feedback" value={String(awaiting)} sub={`${reviews.length} check-in${reviews.length === 1 ? '' : 's'}${overdue ? `, ${overdue} waiting ${OVERDUE_DAYS}+ days` : ', none overdue'}`} href={view('feedback')}
+          define={`Clients with a check-in waiting for your reply (the Clients "Awaiting feedback" view). Overdue means waiting ${OVERDUE_DAYS} days or more.`} />
         <Kpi label="Check-in rate" value={pct(nowWk.checkinRate)} sub={`Week of ${label(nowWk.start)}`} trend={weeks.map((w) => w.checkinRate)}
           delta={{ value: change(nowWk.checkinRate, prevWk?.checkinRate ?? null), unit: 'pts', vs: 'vs week before' }} href={`/coach/${ws}/checkins?view=missing`}
           define="Share of clients active all week who sent that week's check-in." />
@@ -183,7 +188,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
             <header className="panelbar">
               <h2 id="attn-h">Needs your attention</h2>
               {attention.length ? <span className="tcount">{attention.length}</span> : null}
-              <Link className="small" href={`/coach/${ws}/clients`}>All clients</Link>
+              <Link className="small" href={view('needsyou')}>Open as a list</Link>
             </header>
             {!list.length ? (
               <EmptyState photo="together" icon="userPlus" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}>Invite your first client</Link>}>
@@ -211,7 +216,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
                 ))}
               </ul>
             )}
-            {attention.length > 10 ? <p className="panelfoot"><Link href={`/coach/${ws}/clients`}>{attention.length - 10} more in Clients</Link></p> : null}
+            {attention.length > 10 ? <p className="panelfoot"><Link href={view('needsyou')}>{attention.length - 10} more in Clients</Link></p> : null}
           </section>
 
           <section className="card panel" aria-labelledby="adh">

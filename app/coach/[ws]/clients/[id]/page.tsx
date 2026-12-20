@@ -13,13 +13,14 @@ import { HabitsTab } from './tabs/Habits'
 import { GoalsTab } from './tabs/Goals'
 import { AccountTab } from './tabs/Account'
 import { WearablesTab } from './tabs/Wearables'
+import { NutritionTab } from './tabs/Nutrition'
 import type { Ctx } from './tabs/ctx'
 
 export const dynamic = 'force-dynamic'
 
 const TABS = [
   { k: 'overview', label: 'Overview' }, { k: 'progress', label: 'Progress' }, { k: 'checkins', label: 'Check-ins' }, { k: 'training', label: 'Training' },
-  { k: 'habits', label: 'Habits' }, { k: 'wearables', label: 'Wearable analytics' }, { k: 'goals', label: 'Goals and targets' }, { k: 'account', label: 'Account' },
+  { k: 'habits', label: 'Habits' }, { k: 'nutrition', label: 'Nutrition' }, { k: 'wearables', label: 'Wearable analytics' }, { k: 'goals', label: 'Goals and targets' }, { k: 'account', label: 'Account' },
 ] as const
 type Tab = (typeof TABS)[number]['k']
 const long = (iso: string, tz: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: tz })
@@ -80,6 +81,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
         : tab === 'checkins' ? <CheckinsTab {...ctx} />
         : tab === 'training' ? <TrainingTab {...ctx} />
         : tab === 'habits' ? <HabitsTab {...ctx} />
+        : tab === 'nutrition' ? <NutritionTab {...ctx} />
         : tab === 'wearables' ? <WearablesTab {...ctx} />
         : tab === 'goals' ? <GoalsTab {...ctx} />
         : <AccountTab {...ctx} />}

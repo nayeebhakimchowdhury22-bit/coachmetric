@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { directoryRows, filterRows, sortRows, counts, type DirInput } from './directory.ts'
+import { directoryRows, filterRows, sortRows, counts, viewCounts, pickView, neighbours, type DirInput } from './directory.ts'
 
 const now = new Date('2026-12-19T12:00:00Z')
 const c = (id: string, o: Partial<DirInput['clients'][number]> = {}): DirInput['clients'][number] => ({
@@ -44,13 +44,37 @@ test('filters, sorting and grouping', () => {
     c('amy', { name: 'Amy', goal: 'gain', daysLogged7: 1 }), c('bo', { name: 'Bo', daysLogged7: 6 }),
     c('cy', { name: 'Cy', goal: 'gain', daysLogged7: 3 }), c('dee', { name: 'Dee', archived: true }),
   ], { programmes: new Map([['bo', { id: 'p1', name: 'Upper lower', starts: '2026-11-02' }]]) }))
-  assert.deepEqual(filterRows(rows, { q: '', status: 'all', goal: '', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Amy', 'Bo', 'Cy'])
-  assert.deepEqual(filterRows(rows, { q: 'c', status: 'all', goal: '', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Cy'])
-  assert.deepEqual(filterRows(rows, { q: '', status: 'all', goal: 'gain', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Amy', 'Cy'])
-  assert.deepEqual(filterRows(rows, { q: '', status: 'all', goal: '', programme: 'none', sort: 'name', group: 'none' }).map((r) => r.name), ['Amy', 'Cy'])
-  assert.deepEqual(filterRows(rows, { q: '', status: 'archived', goal: '', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Dee'])
+  assert.deepEqual(filterRows(rows, { q: '', view: 'all', goal: '', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Amy', 'Bo', 'Cy'])
+  assert.deepEqual(filterRows(rows, { q: 'c', view: 'all', goal: '', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Cy'])
+  assert.deepEqual(filterRows(rows, { q: '', view: 'all', goal: 'gain', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Amy', 'Cy'])
+  assert.deepEqual(filterRows(rows, { q: '', view: 'all', goal: '', programme: 'none', sort: 'name', group: 'none' }).map((r) => r.name), ['Amy', 'Cy'])
+  assert.deepEqual(filterRows(rows, { q: '', view: 'archived', goal: '', programme: '', sort: 'name', group: 'none' }).map((r) => r.name), ['Dee'])
   const active = rows.filter((r) => r.status !== 'archived')
   assert.deepEqual(sortRows(active, 'logged', 'none').map((r) => r.name), ['Amy', 'Cy', 'Bo'])
   assert.deepEqual(sortRows(active, 'name', 'programme').map((r) => r.name), ['Bo', 'Amy', 'Cy'])
   assert.deepEqual(counts(rows), { all: 3, review: 0, attention: 0, new: 0, ontrack: 3, archived: 1 })
+})
+
+test('saved views: counts and lists come from the same rule, old links still work', () => {
+  const rows = directoryRows(base([c('w'), c('m'), c('n', { joined: '2026-12-15' }), c('o'), c('x', { archived: true })], {
+    waiting: [{ checkin_id: 'k', client_id: 'w', submitted_at: '2026-12-18T09:00:00Z' }],
+    sent: [{ client_id: 'w', week_start: '2026-12-07' }, { client_id: 'o', week_start: '2026-12-07' }],
+    programmes: new Map([['o', { id: 'p1', name: 'Upper lower', starts: '2026-11-02' }]]),
+  }))
+  const vc = viewCounts(rows)
+  for (const k of ['all', 'feedback', 'due', 'needsyou', 'attention', 'new', 'ontrack', 'noprog', 'nointake', 'archived'] as const) {
+    assert.equal(filterRows(rows, { q: '', view: k, goal: '', programme: '', sort: 'name', group: 'none' }).length, vc[k], k)
+  }
+  assert.deepEqual([vc.all, vc.feedback, vc.due, vc.needsyou, vc.noprog, vc.archived], [4, 1, 1, 2, 3, 1])
+  assert.equal(pickView(undefined, 'review'), 'feedback')
+  assert.equal(pickView('due'), 'due')
+  assert.equal(pickView('nonsense'), 'all')
+  assert.equal(pickView(undefined, undefined, '1'), 'archived')
+})
+
+test('previous and next stay inside the filtered list', () => {
+  const list = ['a', 'b', 'c'].map((id) => ({ id }))
+  assert.deepEqual(neighbours(list, 'a'), { prev: null, next: 'b', at: 0 })
+  assert.deepEqual(neighbours(list, 'c'), { prev: 'b', next: null, at: 2 })
+  assert.deepEqual(neighbours(list, 'zz'), { prev: null, next: null, at: -1 })
 })
