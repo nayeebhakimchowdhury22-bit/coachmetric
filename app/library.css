@@ -1,0 +1,169 @@
+/* Muscle map and exercise library (client Training). The figure is graphite; emerald only marks what is chosen.
+   Every selected state also has an outline and a text label, never colour alone. */
+:root {
+  --fig-body: light-dark(#dcdce1, #1c1c20);
+  --fig-edge: light-dark(#cfcfd5, #2a2a2e);
+  --fig-muscle: light-dark(#a1a1aa, #3a3a40);
+  --fig-hover: light-dark(#71717a, #5b5b63);
+  --fig-on: light-dark(#059669, #34d399);
+  --fig-on-line: light-dark(#064e3b, #a7f3d0);
+  --fig-sec: light-dark(#a7f3d0, rgb(52 211 153 / .38));
+  --fig-sec-line: light-dark(#34d399, #34d399);
+  --fig-ink: light-dark(rgb(0 0 0 / .13), rgb(0 0 0 / .28));
+}
+
+/* ---------- the drawing ---------- */
+.fig { display: block; width: 100%; height: 100%; overflow: visible; }
+.fig-body path { fill: var(--fig-body); stroke: var(--fig-edge); stroke-width: 1; }
+.fig-m path { fill: var(--fig-muscle); stroke: var(--fig-body); stroke-width: 1.2; stroke-linejoin: round; transition: fill var(--d2) var(--ease), stroke var(--d2) var(--ease); }
+.fig-m path.fig-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
+.fig-lines path { fill: none; stroke: var(--fig-ink); stroke-width: 1; stroke-linecap: round; pointer-events: none; }
+.fig-m[role=checkbox] { cursor: pointer; outline: none; }
+.fig-m.is-hover path:not(.fig-hit) { fill: var(--fig-hover); }
+.fig-m.is-on path:not(.fig-hit), .fig-m.is-primary path:not(.fig-hit) { fill: var(--fig-on); stroke: var(--fig-on-line); stroke-width: 1.6; }
+.fig-m.is-secondary path:not(.fig-hit) { fill: var(--fig-sec); stroke: var(--fig-sec-line); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.fig-m[role=checkbox]:focus-visible path:not(.fig-hit) { stroke: var(--ink); stroke-width: 2.4; }
+/* a brief swell on the region just chosen */
+@keyframes mpulse { 0% { opacity: .55; } 100% { opacity: 1; } }
+.fig[class*=pulse-] .fig-m.is-on path { animation: mpulse var(--d3) var(--ease); }
+@keyframes figin { from { opacity: 0; transform: scaleX(.94); } to { opacity: 1; transform: none; } }
+
+/* thumbnails and the exercise page's small figure */
+.fig-mini .fig-body path { stroke-width: 0; }
+.fig-mini .fig-m path { stroke-width: 1.6; }
+.fig-mini .fig-lines { display: none; }
+
+/* ---------- layout ---------- */
+.mlib { display: grid; gap: 20px; align-items: start; }
+@media (min-width: 1024px) {
+  .mlib { grid-template-columns: minmax(300px, 40%) minmax(0, 1fr); gap: 32px; }
+  .mlib-map { position: sticky; top: calc(var(--top, 56px) + 16px); }
+  .mlib-collapse { display: none; }
+  .mlib-peek { display: none !important; }
+}
+.mlib-map { display: grid; gap: 12px; }
+.mlib-maphead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mlib-maphead .mlib-collapse { margin-left: auto; }
+.mseg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-md); background: var(--raise); }
+.mseg button { min-height: 36px; min-width: 72px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--mut); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background var(--d1), color var(--d1); }
+.mseg button[aria-pressed=true] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(24 24 27 / .12), 0 0 0 1px var(--line); }
+.mlib-multi { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 500; min-height: 44px; cursor: pointer; }
+.mlib-multi input { width: 20px; height: 20px; min-height: 0; accent-color: var(--fig-on); margin: 0; }
+
+.mlib-stage[hidden] { display: none; }
+.mlib-stage { position: relative; display: grid; gap: 10px; padding: 12px 0 4px; border-radius: var(--r-xl); background: var(--card); border: 1px solid var(--line); }
+.mlib-figwrap { position: relative; margin: 0 auto; height: min(62vh, 560px); aspect-ratio: 240 / 520; animation: figin var(--d2) var(--ease); }
+@media (min-width: 1024px) { .mlib-figwrap { height: clamp(360px, calc(100vh - 360px), 600px); } }
+@media (max-width: 767px) { .mlibpage .pagehead p { display: none; } .mlib-other.muted { display: none; } .mlib-figwrap { height: min(44vh, 380px); } .mlib-stage { padding-top: 8px; } .mlib-maphead { flex-wrap: nowrap; } .mlib-multi span { white-space: nowrap; } }
+.mlib-tag { position: absolute; transform: translate(10px, -50%); padding: 2px 8px; border-radius: var(--r-xs); background: var(--elev); color: var(--ink); border: 1.5px solid var(--fig-on); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-lg); }
+.mlib-tag.hov { border-color: var(--line2); font-weight: 500; color: var(--ink2); }
+.mlib-other { margin: 0; padding: 0 16px 8px; font-size: 13px; text-align: center; color: var(--ink2); }
+.mlib-other .link { min-height: 0; padding: 0; }
+
+.mlib-groups { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.mlib-groups summary { padding: 0 14px; font-size: 14px; }
+.mlib-groups ul { list-style: none; margin: 0; padding: 4px 8px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px; }
+.mlib-gchk { display: flex; align-items: center; gap: 10px; margin: 0; min-height: 40px; padding: 0 8px; border-radius: var(--r-sm); font-weight: 500; font-size: 14px; cursor: pointer; }
+.mlib-gchk:hover { background: var(--hover); }
+.mlib-gchk input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--fig-on); }
+.mlib-gchk .n { margin-left: auto; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- results ---------- */
+.mlib-results { display: grid; gap: 12px; scroll-margin-top: calc(var(--top, 56px) + 8px); }
+.mlib-sticky { display: grid; gap: 8px; }
+@media (max-width: 1023px) {
+  .mlib-sticky { position: sticky; top: var(--top, 56px); z-index: 5; margin: 0 -14px; padding: 10px 14px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+}
+.mlib-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mlib .mlib-head h2 { margin: 0; font-size: 22px; letter-spacing: -.015em; }
+.mlib-count { margin: 2px 0 0; font-size: 13px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.mlib-chips, .mlib-active { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.mchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.mchip.on { background: var(--fig-on); border-color: var(--fig-on); color: var(--onem); }
+.mchip svg { opacity: .85; }
+.mchip:hover { border-color: var(--ink2); }
+.mlib-peek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--sel); font-size: 14px; }
+.mlib-peek .btn { margin: 0; }
+
+.mlib-tools { display: grid; gap: 10px; }
+.mlib-search { position: relative; }
+.mlib-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--mut); pointer-events: none; }
+.mlib .mlib-search input[type=search] { padding-left: 38px; min-height: 44px; font-size: 15px; }
+.mlib-alias { justify-self: start; margin: 0 !important; }
+.mlib-equip { border: 0; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+@media (min-width: 1024px) { .mlib-equip { flex-wrap: wrap; overflow: visible; } }
+.mchk { position: relative; flex: none; margin: 0; }
+.mchk input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mchk span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card); font-size: 13px; font-weight: 500; color: var(--ink2); cursor: pointer; transition: background var(--d1), border-color var(--d1), color var(--d1); white-space: nowrap; }
+.mchk input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.mchk input:focus-visible + span { outline: 2px solid var(--em); outline-offset: 2px; }
+.mlib-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mlib-selects .mini { margin: 0; display: grid; gap: 4px; font-size: 12px; font-weight: 500; color: var(--mut); }
+.mlib .mlib-selects select { min-height: 40px; font-size: 14px; padding: 6px 10px; }
+.mlib-active .mchip { min-height: 28px; font-size: 12px; background: var(--raise); }
+
+.mlib-back { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 40px; padding: 0 12px; border-radius: 999px; background: var(--ink); color: var(--bg) !important; font-size: 14px; font-weight: 500; text-decoration: none; margin-bottom: 8px; }
+
+.mlib-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.mlib-list > li { border-bottom: 1px solid var(--line); }
+.mlib-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 76px; padding: 8px 4px; color: inherit; text-decoration: none; border-radius: var(--r-sm); transition: background var(--d1); }
+.mlib-row:hover { background: var(--hover); }
+.mlib-row > svg { color: var(--mut); }
+.mlib-thumb { display: grid; place-items: center; width: 52px; height: 60px; overflow: hidden; border-radius: var(--r-md); background: var(--raise); }
+.mlib-thumb .fig { width: 52px; height: 60px; }
+.mlib-main { display: grid; gap: 2px; }
+.mlib-main strong { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.mlib-meta { font-size: 13px; color: var(--mut); }
+.mlib-tgt { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.tg { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--r-xs); font-size: 11.5px; font-weight: 500; line-height: 20px; background: var(--raise); color: var(--ink2); }
+.tg.sec { background: transparent; border: 1px dashed var(--line2); }
+.tg.demo { color: var(--em); background: var(--sel); }
+.tg.q { color: var(--mut); }
+.mlib-more { padding: 14px 0; text-align: center; border-bottom: 0 !important; }
+.mlib-zero { padding: 24px 16px; border: 1px dashed var(--line2); border-radius: var(--r-lg); text-align: center; }
+.mlib-zero p { margin: 0 0 6px; }
+.mlib-zero ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 2px; justify-items: center; }
+.mlib-foot { margin: 4px 0 0; }
+
+/* ---------- exercise page ---------- */
+.lex { display: grid; gap: 24px; align-items: start; }
+@media (min-width: 900px) { .lex { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; } .lex-side { position: sticky; top: calc(var(--top, 56px) + 16px); } }
+.lex-main { display: grid; gap: 22px; }
+.lex-none { padding: 16px; border-radius: var(--r-lg); background: var(--raise); color: var(--ink2); margin: 0; }
+.lex-last { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-variant-numeric: tabular-nums; }
+.lex-last span { color: var(--mut); }
+.lex-side { display: grid; gap: 16px; }
+.lex-figs { display: grid; gap: 8px; }
+.lex-figs.n2 { grid-template-columns: 1fr 1fr; }
+.lex-anat { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--card); }
+.lex-anathead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.lex-anathead h2 { margin: 0; font-size: 15px; }
+.lex-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink2); }
+.lex-legend .key, .lex-kv .key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.lex-legend .k1 { background: var(--fig-on); outline: 1px solid var(--fig-on-line); }
+.lex-legend .k2 { background: var(--fig-sec); outline: 1px dashed var(--fig-sec-line); }
+.lex-figs figure { margin: 0; display: grid; justify-items: center; gap: 6px; padding: 16px 0 10px; border-radius: var(--r-lg); background: var(--raise); }
+.lex-figs .fig { height: clamp(240px, 42vh, 380px); width: auto; }
+.lex-lastbox h2 { margin: 0 0 4px; font-size: 14px; }
+.lex-lastbox p { margin: 0; }
+.lex-last { display: grid !important; gap: 2px; }
+.lex-figs figcaption { font-size: 12px; color: var(--mut); }
+.lex-kv .key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.lex-kv .key.k1 { background: var(--fig-on); outline: 1px solid var(--fig-on-line); }
+.lex-kv .key.k2 { background: var(--fig-sec); outline: 1px dashed var(--fig-sec-line); }
+.lex-more { margin: 0 !important; }
+.lex-alts { margin-top: 28px; }
+.lex-alts h2 { margin-bottom: 2px; }
+.lex-alts > p { margin: 0 0 10px; }
+@media (prefers-reduced-motion: reduce) { .mlib-figwrap { animation: none; } }
+
+/* Train page entry */
+.libentry { display: grid !important; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; text-decoration: none; transition: border-color var(--d1), background var(--d1); }
+.libentry:hover { border-color: var(--line2); background: var(--hover); }
+.libentry-fig { display: grid; place-items: center; height: 72px; border-radius: var(--r-md); background: var(--raise); }
+.libentry-fig .fig { height: 64px; width: auto; }
+.libentry-text { display: grid; gap: 2px; }
+.libentry-text strong { font-size: 15px; }
+.libentry-text span { font-size: 13px; color: var(--mut); }
+.libentry > svg { color: var(--mut); }
+.lxlib { margin: 2px 0 0; }

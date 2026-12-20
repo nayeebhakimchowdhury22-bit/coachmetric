@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { logWorkout } from '@/app/actions/client'
 import { MotionPlayer } from '@/components/MotionPlayer'
 import { fromStoredKg, toStoredKg, rxFacts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
@@ -203,6 +204,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
             ) : null}
             {motion ? <MotionPlayer key={motion} ws={ws} asset={motion} name={name} compact /> : null}
             {video ? <p className="small" style={{ margin: '2px 0 0' }}><a href={video} target="_blank" rel="noopener noreferrer">Watch how it&apos;s done</a></p> : null}
+            <p className="small lxlib"><Link href={`/c/${ws}/train/library/${alt ? alt.id : x.exercise_id}`}>Muscles worked and similar exercises</Link></p>
             {usable.length ? (
               <div className="swap">
                 <label className="small" htmlFor={`swap-${x.exercise_id}`}>Exercise to do</label>
