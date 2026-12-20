@@ -58,3 +58,11 @@ test('the Supabase URL must not carry a path such as /rest/v1', () => {
   assert.throws(() => parseEnv({ ...staging, NEXT_PUBLIC_SUPABASE_URL: 'https://staging-ref.supabase.example.com/rest/v1/' }), /nothing after the host/)
   assert.equal(parseEnv({ ...staging, NEXT_PUBLIC_SUPABASE_URL: 'https://staging-ref.supabase.example.com/' }).APP_ENV, 'staging')
 })
+
+test('wearable settings: a 32-byte token key, and the provider stand-in only for local tests', () => {
+  const key = Buffer.alloc(32, 1).toString('base64')
+  assert.equal(parseEnv({ ...staging, WEARABLE_TOKEN_KEY: key }).WEARABLE_TOKEN_KEY, key)
+  assert.throws(() => parseEnv({ ...staging, WEARABLE_TOKEN_KEY: Buffer.alloc(16).toString('base64') }), /WEARABLE_TOKEN_KEY/)
+  assert.throws(() => parseEnv({ ...staging, WEARABLE_PROVIDER_BASE: 'http://127.0.0.1:4010' }), /WEARABLE_PROVIDER_BASE/)
+  assert.equal(parseEnv({ ...local, WEARABLE_PROVIDER_BASE: 'http://127.0.0.1:4010' }).WEARABLE_PROVIDER_BASE, 'http://127.0.0.1:4010')
+})

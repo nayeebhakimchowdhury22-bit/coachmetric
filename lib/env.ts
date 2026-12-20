@@ -21,6 +21,20 @@ const schema = z
     // Scheduled email job (P10). Vercel Cron sends it as a bearer token; the database holds its digest.
     CRON_SECRET: z.string().min(32).max(200).optional(),
     APP_ORIGIN: z.url(),
+    // Wearables. The token key encrypts provider tokens before they reach the database (32 bytes, base64);
+    // the previous key is kept only while rotating. Provider credentials come from each developer portal.
+    WEARABLE_TOKEN_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes, base64').optional(),
+    WEARABLE_TOKEN_KEY_PREVIOUS: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes, base64').optional(),
+    WHOOP_CLIENT_ID: z.string().min(8).max(200).optional(),
+    WHOOP_CLIENT_SECRET: z.string().min(8).max(400).optional(),
+    OURA_CLIENT_ID: z.string().min(8).max(200).optional(),
+    OURA_CLIENT_SECRET: z.string().min(8).max(400).optional(),
+    GARMIN_CLIENT_ID: z.string().min(8).max(200).optional(),
+    GARMIN_CLIENT_SECRET: z.string().min(8).max(400).optional(),
+    GOOGLE_HEALTH_CLIENT_ID: z.string().min(8).max(200).optional(),
+    GOOGLE_HEALTH_CLIENT_SECRET: z.string().min(8).max(400).optional(),
+    // Automated tests only: a local stand-in for provider servers.
+    WEARABLE_PROVIDER_BASE: z.url().optional(),
   })
   .superRefine((v, ctx) => {
     const isLoopback = (u: string) => /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(u)
@@ -44,6 +58,8 @@ const schema = z
     } catch {
       /* z.url() already reported it */
     }
+    if (v.WEARABLE_PROVIDER_BASE && (v.APP_ENV !== 'local' || !isLoopback(v.WEARABLE_PROVIDER_BASE)))
+      fail('WEARABLE_PROVIDER_BASE', 'only for local tests, on a loopback address')
     // P09: live payment keys are refused everywhere until a separate human approval.
     // Secret or restricted keys, test mode only.
     if (v.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(v.STRIPE_SECRET_KEY))

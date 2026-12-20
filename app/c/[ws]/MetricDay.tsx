@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveMetric } from '@/app/actions/client'
+import { PROVIDER, isProvider } from '@/lib/wearables/catalogue'
 
 export type MetricRow = {
   key: string; label: string; unit: string; min: number; max: number; step: number
   value: number | null; version: number | null; target: number | null
+  source?: string | null // the device it was confirmed from, when it came from one
 }
 
 type Pending = { value: number | null; version: number | null }
@@ -92,7 +94,7 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
           <div className={`dmetric${s.saved !== null ? ' filled' : ''}`} key={r.key}>
             {scale ? (
               <fieldset className="scale5" disabled={readOnly}>
-                <legend>{r.label}</legend>
+                <legend>{r.label}{r.source && isProvider(r.source) && s.saved === r.value ? <span className="srcbadge">From {PROVIDER[r.source].label}</span> : null}</legend>
                 <div className="scalebtns">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <label key={n}>
@@ -108,6 +110,7 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
               <div className="numrow">
                 <label htmlFor={`m-${r.key}`}>
                   {r.label}
+                  {r.source && isProvider(r.source) && s.saved === r.value ? <span className="srcbadge">From {PROVIDER[r.source].label}</span> : null}
                   {r.target !== null ? <span className="small muted mtarget">Target {r.target.toLocaleString('en-GB')}{r.unit ? ` ${r.unit}` : ''}</span> : null}
                 </label>
                 <span className="numfield">

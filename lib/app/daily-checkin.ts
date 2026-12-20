@@ -16,7 +16,7 @@ export async function loadDailyCheckin(supabase: SupabaseClient, clientId: strin
   const [defs, settings, obs, targets, week] = await Promise.all([
     supabase.from('metric_definitions').select('key, label, unit, min_value, max_value, step').order('key'),
     supabase.from('client_metric_settings').select('metric_key, enabled').eq('client_id', clientId),
-    supabase.from('metric_observations').select('metric_key, value, version').eq('client_id', clientId).eq('local_date', date),
+    supabase.from('metric_observations').select('metric_key, value, version, source_provider').eq('client_id', clientId).eq('local_date', date),
     supabase.from('client_targets').select('metric_key, target').eq('client_id', clientId).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`),
     supabase.from('metric_observations').select('local_date, metric_key').eq('client_id', clientId).gte('local_date', from).lte('local_date', today).limit(500),
   ])
@@ -37,6 +37,7 @@ export async function loadDailyCheckin(supabase: SupabaseClient, clientId: strin
         key: d.key, label: d.label, unit: isW ? weightUnit(units) : d.unit === '1–5' || d.unit === 'steps' ? '' : d.unit ?? '',
         min: conv(Number(d.min_value)), max: conv(Number(d.max_value)), step: Number(d.step),
         value: o ? conv(Number(o.value)) : null, version: o?.version ?? null, target: t ? Number(t.target) : null,
+        source: (o as { source_provider?: string | null } | undefined)?.source_provider ?? null,
       }
     })
   const keys = new Set(rows.map((r) => r.key))
