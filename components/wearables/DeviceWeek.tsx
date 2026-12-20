@@ -18,11 +18,13 @@ export async function DeviceWeek({ supabase, ws, client, name, weekStart, stepTa
     <section className="card panel" aria-labelledby="devices-h">
       <header className="panelbar"><h2 id="devices-h">From their devices</h2>
         <Link className="small" href={`/coach/${ws}/clients/${client}?tab=wearables`}>Wearable analytics</Link></header>
-      {demo ? <p className="small demotag">Demo data</p> : null}
-      <WeekFigures figs={figs} />
-      <h3 className="small">Draft summary</h3>
-      <p className="wdraft">{weekDraft(name, figs)}</p>
-      <p className="small muted">Built from the shared readings above. Copy what helps into your feedback; nothing is sent from here.</p>
+      <div className="wbody">
+        {demo ? <p className="small"><span className="demotag">Demo data</span></p> : null}
+        <WeekFigures figs={figs} />
+        <h3 className="small">Draft summary</h3>
+        <p className="wdraft">{weekDraft(name, figs)}</p>
+        <p className="small muted">Built from the shared readings above. Copy what helps into your feedback; nothing is sent from here.</p>
+      </div>
     </section>
   )
 }
