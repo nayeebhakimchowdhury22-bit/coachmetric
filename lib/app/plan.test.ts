@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toStoredKg, fromStoredKg, restText, effortText, rxParts, move, starterSessions, UPPER_LOWER, usableDraft, nextSession } from './plan.ts'
+import { toStoredKg, fromStoredKg, restText, effortText, rxParts, rxFacts, move, starterSessions, UPPER_LOWER, usableDraft, nextSession } from './plan.ts'
 
 test('pounds are stored as kilograms and survive the round trip', () => {
   assert.equal(toStoredKg(135, 'lb'), 61.23)
@@ -55,4 +55,13 @@ test('home opens the session after the last one logged, wrapping round', () => {
   const s = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
   assert.equal(nextSession(s, null)?.id, 'a'); assert.equal(nextSession(s, 'a')?.id, 'b'); assert.equal(nextSession(s, 'c')?.id, 'a')
   assert.equal(nextSession(s, 'gone')?.id, 'a'); assert.equal(nextSession([], 'a'), null)
+})
+
+test('a prescription also splits into labelled tiles for the client workout page', () => {
+  assert.deepEqual(rxFacts({ sets: 3, rep_low: 8, rep_high: 10, start_kg: null, load_unit: 'kg', effort_kind: 'rpe', effort: 7.5, rest_seconds: 120, tempo: '3-0-1-0' }), [
+    { key: 'sets', label: 'Sets', value: '3 × 8–10' }, { key: 'effort', label: 'Effort', value: 'RPE 7.5' },
+    { key: 'rest', label: 'Rest', value: '2 min' }, { key: 'tempo', label: 'Tempo', value: '3-0-1-0' },
+  ])
+  assert.deepEqual(rxFacts({ sets: 2, rep_low: 10, rep_high: 10, start_kg: 20, load_unit: 'kg', effort_kind: null, effort: null, rest_seconds: null, tempo: null }),
+    [{ key: 'sets', label: 'Sets', value: '2 × 10' }, { key: 'load', label: 'Load', value: '20 kg' }])
 })
