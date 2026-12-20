@@ -59,31 +59,28 @@ const go = (path) => q.goto(`${B}/coach/${ws}${path}`, { waitUntil: 'networkidle
 const text = async (loc) => (await loc.textContent())?.replace(/\s+/g, ' ').trim() ?? ''
 const rowNames = async () => (await q.locator('.dtable tbody tr td.first strong').allTextContents())
 
-// 1. Sidebar: short, admin pages moved, counters, folding that persists.
+// 1. Sidebar: short, admin pages moved, counters, no folding headings, Settings and Help pinned at the foot.
 await go('/checkins')
-const navText = await text(q.locator('.side nav'))
+const navText = await text(q.locator('.side'))
 ok('sidebar has no Billing or Data requests items', !navText.includes('Billing') && !navText.includes('Data requests'))
 ok('Check-ins counter counts check-ins without a reply', (await text(q.locator('.nav a', { hasText: 'Check-ins' }).locator('.badge'))) === '4')
 ok('account area is pinned at the bottom of the sidebar', await q.evaluate(() => {
   const me = document.querySelector('.side .me').getBoundingClientRect(); return Math.abs(me.bottom - window.innerHeight) < 2
 }))
-const coaching = q.locator('.navtitle', { hasText: 'Coaching' })
-await coaching.click()
-ok('folding a section hides its pages', (await coaching.getAttribute('aria-expanded')) === 'false' && !(await q.locator('.nav a', { hasText: 'Programmes' }).isVisible()))
-await q.reload({ waitUntil: 'networkidle' })
-ok('a folded section stays folded after reload', (await q.locator('.navtitle', { hasText: 'Coaching' }).getAttribute('aria-expanded')) === 'false')
-await go('/exercises')
-ok('a folded section still shows the page you are on', await q.locator('.nav a', { hasText: 'Exercises' }).isVisible() && !(await q.locator('.nav a', { hasText: 'Habits' }).isVisible()))
-await q.locator('.navtitle', { hasText: 'Workspace' }).click()
-ok('a folded section shows its total counter', /^\d+$/.test(await text(q.locator('.navtitle', { hasText: 'Workspace' }).locator('.badge'))))
-await q.locator('.navtitle', { hasText: 'Workspace' }).click(); await q.locator('.navtitle', { hasText: 'Coaching' }).click()
-ok('unfolding brings the pages back', await q.locator('.nav a', { hasText: 'Habits' }).isVisible() && await q.locator('.nav a', { hasText: 'Today' }).isVisible())
+ok('sections have no headings to fold', (await q.locator('.navtitle').count()) === 0 && await q.locator('.nav a', { hasText: 'Habits' }).isVisible())
+const pin = await q.evaluate(() => {
+  const p = document.querySelector('.side .navpin'), me = document.querySelector('.side .me')
+  return p && [...p.querySelectorAll('a')].map((a) => a.textContent.trim()).join(',') + '|' + (Math.abs(p.getBoundingClientRect().bottom - me.getBoundingClientRect().top) < 2)
+})
+ok('Settings and Help are pinned just above the account', pin === 'Settings,Help|true', String(pin))
+const rowH = await q.locator('.nav a', { hasText: 'Clients' }).evaluate((a) => a.getBoundingClientRect().height)
+ok('sidebar rows are roomy', rowH >= 44, String(rowH))
 const activeBg = await q.locator('.nav a[aria-current=page]').evaluate((a) => [getComputedStyle(a).backgroundColor, getComputedStyle(a).outlineStyle])
 ok('the current page has a soft background and no outline', activeBg[0] !== 'rgba(0, 0, 0, 0)' && activeBg[1] === 'none', activeBg.join(' '))
 
 // 2. Settings area: admin pages under one heading with tabs.
 await go('/billing')
-ok('Billing sits inside Settings', (await q.locator('.nav a[aria-current=page]').textContent()).includes('Settings') && (await text(q.locator('.subnav a[aria-current=page]'))) === 'Billing')
+ok('Billing sits inside Settings', (await q.locator('.side a[aria-current=page]').textContent()).includes('Settings') && (await text(q.locator('.subnav a[aria-current=page]'))) === 'Billing')
 await q.locator('.subnav a', { hasText: 'Data requests' }).click(); await q.waitForURL('**/requests')
 ok('Data requests reachable from the Settings tabs', await q.getByText('No open requests').isVisible())
 await q.locator('.subnav a', { hasText: 'General' }).click(); await q.waitForURL('**/settings')
