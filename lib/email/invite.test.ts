@@ -41,18 +41,21 @@ test('sends once with an idempotency key and reports provider failures', async (
   assert.deepEqual(r2, { sent: false, reason: 'failed' })
 })
 
-test('branding colours the header and button; plain keeps the CoachMetric green', () => {
+test('branding colours the mark, panel and button; plain keeps the CoachMetric green', () => {
   const b = inviteEmail({ business: 'Carter Coaching', theme: 'brand', brand: '#1e3a8a' }, link)
-  assert.match(b.html, /background:#1e3a8a;color:#ffffff/)
-  assert.match(b.html, /font-weight:700;font-size:18px">Carter Coaching</)
+  assert.match(b.html, /background-color:#1e3a8a;color:#ffffff/)
+  assert.match(b.html, />CC<\/div>/)
+  assert.match(b.html, />Carter Coaching<\/td>/)
+  assert.match(b.html, /You’re invited\./)
+  assert.equal((b.html.match(/class="e-step"/g) ?? []).length, 3)
   const p = inviteEmail({ business: 'Carter Coaching', theme: 'plain', brand: '#1e3a8a' }, link)
   assert.doesNotMatch(p.html, /#1e3a8a/)
-  assert.match(p.html, /background:#047857/)
+  assert.match(p.html, /background-color:#047857/)
 })
 
 test('a pale brand colour still gives a readable button', () => {
   const m = inviteEmail({ business: 'Sun Club', brand: '#facc15' }, link)
-  assert.match(m.html, /background:#facc15;color:#0e1b16/)
+  assert.match(m.html, /background-color:#facc15;color:#0e1b16/)
 })
 
 test('reply-to is used only when the coach opts in', async () => {

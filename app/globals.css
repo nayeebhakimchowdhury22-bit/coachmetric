@@ -939,3 +939,4 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .reminderset legend { font-weight: 600; padding: 0; margin-bottom: 2px; }
 .reminderset .check { margin: 8px 0; }
 .small.warn { color: var(--amber-ink); }
+.mailframe { display: block; width: 100%; height: 720px; border: 1px solid var(--line); border-radius: 10px; background: #f7f6f2; color-scheme: light; }

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { saveBranding, type BrandPatch } from '@/app/actions/settings'
 import { brandTheme, normHex, ratioText, type BrandTheme, type Check } from '@/lib/app/brand'
 import { inviteModel } from '@/lib/email/invite-model'
+import { inviteEmail } from '@/lib/email/invite'
 
 type Brand = { brand_color: string; dark_accent: string | null; brand_on_dashboard: boolean; invite_theme: 'brand' | 'plain'; invite_reply_to: boolean }
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; at: string } | { kind: 'failed'; error: string } | { kind: 'conflict'; error: string }
@@ -67,7 +68,9 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress, lo
   const brandOk = normHex(brandText) !== null
   const darkOk = v.dark_accent === null || normHex(darkText) !== null
   const checks: Check[] = [...theme.light.checks, ...theme.dark.checks]
-  const model = inviteModel({ business, theme: v.invite_theme, brand: v.brand_color, replyTo: v.invite_reply_to, logo })
+  const look = { business, theme: v.invite_theme, brand: v.brand_color, replyTo: v.invite_reply_to, logo }
+  const model = inviteModel(look)
+  const mailHtml = inviteEmail(look, 'https://coachmetric.example/join').html
 
   return (
     <div className="brandform">
@@ -155,7 +158,7 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress, lo
           {replyAddress ? <>Replies go to your sign-in address, {replyAddress}, which clients will then see. </> : null}
           Off by default, so your address stays private.</span></span>
       </label>
-      <InvitePreview model={model} replyAddress={v.invite_reply_to ? replyAddress : null} />
+      <InvitePreview model={model} html={mailHtml} replyAddress={v.invite_reply_to ? replyAddress : null} />
     </div>
   )
 }
@@ -179,25 +182,16 @@ function BrandPreview({ mode, theme, business, logo }: { mode: 'light' | 'dark';
   )
 }
 
-function InvitePreview({ model, replyAddress }: { model: ReturnType<typeof inviteModel>; replyAddress: string | null }) {
+function InvitePreview({ model, html, replyAddress }: { model: ReturnType<typeof inviteModel>; html: string; replyAddress: string | null }) {
+  // The exact email that would be sent, drawn in a sandboxed frame (no scripts, no links followed).
   return (
     <figure className="mailpv" aria-label="Invitation email preview">
       <dl className="mailhead small">
         <dt>Subject</dt><dd>{model.subject}</dd>
         <dt>Reply-to</dt><dd>{replyAddress ?? 'None (replies are not delivered)'}</dd>
       </dl>
-      <div className="mailbody">
-        {model.header && model.logo
-          ? <div className="mailband logo" style={{ borderBottomColor: model.header.bg }}><img src={model.logo} alt={model.name} /></div>
-          : model.header ? <div className="mailband" style={{ background: model.header.bg, color: model.header.ink }}>{model.name}</div> : null}
-        <div className="mailtext">
-          <p>{model.intro}</p>
-          <p><span className="mailbtn" style={{ background: model.button.bg, color: model.button.ink }}>{model.button.label}</span></p>
-          <p className="small">{model.notes.map((n) => <span key={n}>{n}<br /></span>)}</p>
-          {model.replyNote ? <p className="small">{model.replyNote}</p> : null}
-        </div>
-      </div>
-      <figcaption className="small muted">A preview only: nothing is sent from here. Email apps pick their own dark mode, so the email is shown in light.</figcaption>
+      <iframe className="mailframe" title="Invitation email preview" sandbox="" srcDoc={html} loading="lazy" />
+      <figcaption className="small muted">A preview only: nothing is sent from here. Email apps that use dark mode show a dark version.</figcaption>
     </figure>
   )
 }

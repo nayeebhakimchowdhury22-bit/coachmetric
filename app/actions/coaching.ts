@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
-import { friendlyError } from '@/lib/validation'
+import { friendlyError, COACH_PLAN_FULL } from '@/lib/validation'
 
 // Coach actions. Each one is checked again in the database: owner of this workspace, with MFA.
 const uuid = z.uuid()
@@ -67,7 +67,7 @@ export async function setArchived(ws: string, clientId: string, archived: boolea
   if (!p.success) return { ok: false, error: friendlyError(undefined) }
   const supabase = await userClient()
   const { error } = await supabase.rpc('set_client_archived', { client: p.data.c, archived: p.data.a })
-  if (error) return { ok: false, error: friendlyError(error.message) }
+  if (error) return { ok: false, error: error.message.includes('plan_capacity') ? COACH_PLAN_FULL : friendlyError(error.message) }
   revalidatePath(`/coach/${p.data.ws}`, 'layout')
   return { ok: true }
 }

@@ -5,7 +5,7 @@ import { env } from '@/lib/env'
 import { sendInviteEmail } from '@/lib/email/invite'
 import { brandAssetPath } from '@/lib/app/logo-check'
 import { businessIdentity } from '@/lib/app/brand'
-import { emailSchema, nameSchema, tokenSchema, friendlyError, NOTICE_VERSION } from '@/lib/validation'
+import { emailSchema, nameSchema, tokenSchema, friendlyError, COACH_PLAN_FULL, NOTICE_VERSION } from '@/lib/validation'
 import { z } from 'zod'
 
 const uuid = z.uuid()
@@ -20,7 +20,7 @@ export async function createInvitation(workspaceId: string, rawEmail: string, re
   const supabase = await userClient()
   // The database checks that the caller owns this workspace, has MFA and has a free place.
   const { data, error } = await supabase.rpc('create_invitation', { ws: ws.data, invitee_email: email.data })
-  if (error || !data?.[0]) return { ok: false, error: friendlyError(error?.message) }
+  if (error || !data?.[0]) return { ok: false, error: error?.message?.includes('plan_capacity') ? COACH_PLAN_FULL : friendlyError(error?.message) }
   // Reminder emails the coach chose; copied onto the client when they join.
   const daily = reminders?.daily === true, weekly = reminders?.weekly !== false
   if (daily || !weekly) {
