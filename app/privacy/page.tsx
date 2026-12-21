@@ -1,0 +1,102 @@
+import type { Metadata } from 'next'
+import { LegalPage } from '@/components/LegalPage'
+import { CONTACT, LEGAL } from '@/lib/legal'
+
+export const metadata: Metadata = { title: 'Privacy notice · CoachMetric', description: 'How CoachMetric handles personal information.' }
+
+// Plain-English notice describing what the app does today. Placeholders in [square brackets] and the
+// "[Adviser to confirm …]" lines are left visible on purpose for the founder's adviser.
+export default function Privacy() {
+  const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+  return (
+    <LegalPage title="Privacy notice" current="privacy">
+      <h2>Who we are</h2>
+      <p>
+        CoachMetric is provided by {LEGAL.entity}, {LEGAL.address}. ICO registration number: {LEGAL.ico}.
+        Contact: {mail}.
+      </p>
+      <p>CoachMetric is software that online fitness coaches use to work with their clients. It is for adults (18 and over).</p>
+
+      <h2>If you are a coach</h2>
+      <p>
+        For your own account we are the controller. We hold your name, email address, business name and logo, your
+        settings, your two-step sign-in set-up and your billing records. We use them to run your account, take payment
+        through Stripe, keep the service secure and contact you about your account.
+      </p>
+      <table>
+        <tbody>
+          <tr><th scope="row">Lawful basis</th><td>Contract (providing the service you signed up for), and legitimate interests for security and fraud prevention</td></tr>
+          <tr><th scope="row">How long</th><td>While your account is open, then [adviser to confirm period] after you close it. Billing records are kept for 6 years for tax.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>If you are a coach’s client</h2>
+      <p>
+        Your coach invites you and decides what is collected about you and why. Your coach is the controller; we process
+        your information on their behalf under a written agreement with them. Depending on what your coach uses, this can
+        include your check-ins (such as sleep, energy, training and habits), body weight if you turn it on, workouts you
+        log, food you record, progress photos, messages with your coach and video replies from your coach.
+      </p>
+      <p>
+        Some of this is health information. It is recorded only when you enter it or choose to share it. Body weight is off
+        unless you turn it on.
+      </p>
+      <p>
+        <strong>Wearables.</strong> If you connect a device such as WHOOP, we import the readings you choose, and they are
+        shared with your coach only if you allow it. You can disconnect at any time in Settings.
+      </p>
+      <p>Your coach will tell you how long they keep your information. You can ask them, or us, about it at any time.</p>
+
+      <h2>AI assistance</h2>
+      <p>
+        Coaches can choose to switch on AI assistance. It is off unless they do. When it is on, short summaries of
+        check-in figures are sent to our AI provider to help word suggestions for the coach. Names are replaced with codes
+        first, and emails, free-text answers, private notes and wearable data are never sent. Nothing is sent to a client
+        or changed without the coach pressing a button.
+      </p>
+
+      <h2>Cookies</h2>
+      <p>
+        We use only the cookies the app needs to work: one that keeps you signed in, and one that remembers whether you
+        chose light or dark mode. We use no analytics, advertising or tracking cookies, so we don’t ask for cookie consent.
+      </p>
+
+      <h2>Who helps us run CoachMetric</h2>
+      <p>Our application data is stored in the European Union (Ireland). These providers process it for us:</p>
+      <table>
+        <thead><tr><th scope="col">Provider</th><th scope="col">What for</th></tr></thead>
+        <tbody>
+          <tr><td>Supabase</td><td>Database, sign-in, and storing photos and videos</td></tr>
+          <tr><td>Vercel</td><td>Hosting the app</td></tr>
+          <tr><td>Resend</td><td>Sending sign-in codes, invitations and reminder emails</td></tr>
+          <tr><td>Stripe</td><td>Coach subscription payments</td></tr>
+          <tr><td>Anthropic</td><td>AI assistance, only where a coach has switched it on</td></tr>
+          <tr><td>WHOOP</td><td>Wearable readings, only where a client has connected their device</td></tr>
+        </tbody>
+      </table>
+      <p>[Adviser to confirm any transfers outside the UK and EU and the safeguards used.]</p>
+      <p>We never sell personal information or use it for advertising.</p>
+
+      <h2>Keeping it safe</h2>
+      <p>
+        Every workspace is kept separate in the database, so a coach sees only their own clients. Coaches use two-step
+        sign-in. Data is encrypted in transit and at rest, and wearable connection keys are sealed with an extra layer of
+        encryption.
+      </p>
+
+      <h2>Your rights</h2>
+      <p>
+        You can ask for a copy of your information, ask for it to be corrected or deleted, object to how it is used, or ask
+        for its use to be limited. Clients can download their data and make these requests in Settings in the app; we pass
+        requests to your coach where they decide. Anyone can email {mail}.
+      </p>
+      <p>
+        If you’re unhappy with how we handle your information, please tell us first. You can also complain to the
+        Information Commissioner’s Office at <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.
+      </p>
+
+      <h2>Changes to this notice</h2>
+      <p>If we change this notice in a way that matters, we’ll tell you in the app or by email before the change applies.</p>
+    </LegalPage>
+  )
+}

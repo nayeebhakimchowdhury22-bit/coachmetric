@@ -48,7 +48,7 @@ export default function Start() {
           <input id="email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-describedby="start-msg" />
           <p id="start-msg" role="alert">{msg}</p>
           <button className="btn" disabled={pending} type="submit">{pending ? 'Sending…' : 'Join now'}</button>
-          <p className="small muted">CoachMetric is for coaching adults (18 and over).</p>
+          <p className="small muted">CoachMetric is for coaching adults (18 and over). By joining you agree to our <Link href="/terms" target="_blank">terms</Link> and confirm you’ve read our <Link href="/privacy" target="_blank">privacy notice</Link>.</p>
         </form>
       ) : (
         <form onSubmit={check} className="card" noValidate>

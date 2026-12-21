@@ -1,10 +1,10 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { CONTACT } from '@/lib/legal'
 
 // Pricing on the landing page. Prices and client limits set by the founder on 20 Dec 2026.
 // Every plan has every feature; plans differ only by how many active clients they hold.
-export const CONTACT = 'hello@coachmetric.app'
 type Plan = { key: string; name: string; price: number | null; upTo: number | null; blurb: string; points: string[]; cta: string }
 export const PLANS: Plan[] = [
   { key: 'starter', name: 'Starter', price: 0, upTo: 5, blurb: 'Try it properly with your first few clients.', cta: 'Join now',

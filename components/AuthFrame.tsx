@@ -18,7 +18,8 @@ export function AuthFrame({ title, intro, children }: {
           {intro ? <div className="authintro">{intro}</div> : null}
           {children}
         </div>
-        <p className="authfoot"><Icon name="shield" size={14} /> Invite-only pilot. Data stored in the EU.</p>
+        <p className="authfoot"><Icon name="shield" size={14} /> Data stored in the EU.
+          <span className="authlegal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></span></p>
       </section>
     </main>
   )

@@ -96,6 +96,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
       </section>
 
       </div>
+      <p className="small muted" style={{ marginTop: 16 }}><Link href="/terms">Terms of service</Link> · <Link href="/privacy">Privacy notice</Link></p>
     </>
   )
 }

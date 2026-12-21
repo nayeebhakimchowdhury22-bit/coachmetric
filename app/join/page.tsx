@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CodeSignIn } from '@/components/CodeSignIn'
 import { redeemInvitation } from '@/app/actions/invitations'
@@ -56,8 +57,7 @@ export default function Join() {
           <input id="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
           <p />
           <label className="check"><input id="adult" type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I confirm I am 18 or over.</label>
-          <label className="check"><input id="notice" type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> I have read the privacy notice explaining how my coach and CoachMetric use my information.</label>
-          <p className="small">The approved privacy notice will be linked here before the pilot opens.</p>
+          <label className="check"><input id="notice" type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> I have read the <Link href="/privacy" target="_blank">privacy notice</Link> explaining how my coach and CoachMetric use my information.</label>
           <p role="alert">{msg}</p>
           <button className="btn" disabled={pending} type="submit">{pending ? 'Joining…' : 'Join'}</button>
         </form>
