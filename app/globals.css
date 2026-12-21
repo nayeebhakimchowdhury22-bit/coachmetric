@@ -33,6 +33,7 @@
   --em-ink: light-dark(#065f46, #6ee7b7);
   --mut-ink: light-dark(#52525b, #d4d4d8);
   --amber-ink: light-dark(#92400e, #fcd34d);
+  --red-ink: light-dark(#b91c1c, #fca5a5);
   /* meaning only: always with a word, never colour alone */
   --down: light-dark(#b91c1c, #f87171);
   --danger: #dc2626;
@@ -336,7 +337,11 @@ main.auth { max-width: none; margin: 0; padding: 0; min-height: 100vh; min-heigh
 .lnav .btn { margin-left: auto; }
 .lnavlinks { display: none; gap: 24px; margin-left: 28px; font-size: 15px; font-weight: 550; }
 .lnavlinks a { color: var(--mut); text-decoration: none; } .lnavlinks a:hover { color: var(--ink); }
+.lnav .btn, .lnav .lsignin, .lnavlinks a, .lnavlinks button { white-space: nowrap; }
+@media (max-width: 380px) { .lnav { gap: 10px; padding-inline: 14px; } }
+/* on a tablet the five links and the two actions do not fit one line: keep the three that matter most */
 @media (min-width: 760px) { .lnavlinks { display: flex; } }
+@media (min-width: 760px) and (max-width: 1023px) { .lnavlinks { gap: 18px; margin-left: 16px; } .lnavlinks a[href="#tour"], .lnavlinks a[href="#faq"] { display: none; } }
 .btn.lg { min-height: 48px; padding: 12px 22px; font-size: 16px; border-radius: var(--r-md); }
 
 .eyebrow2 { display: inline-block; font-size: 14px; font-weight: 500; color: #6ee7b7; margin: 0 0 12px; }
@@ -396,7 +401,7 @@ h2.display { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.1; letter-spaci
 .ring5 circle { fill: none; stroke-width: 5; stroke: #e2ebe6; }
 .ring5 circle + circle { stroke: #10b981; stroke-linecap: round; stroke-dasharray: 86 100; }
 .ring5 span { display: grid; } .ring5 b { font-size: 22px; } .ring5 small { color: #56675f; font-size: 12px; }
-.pnote { margin: 14px 0 0; font-size: 13px; color: #56675f; display: flex; align-items: center; gap: 8px; }
+.pnote { margin: 14px 0 0; font-size: 13px; color: var(--mut); display: flex; align-items: center; gap: 8px; }
 .pnote::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; animation: pulse 1.6s infinite; }
 .push { display: flex; gap: 10px; align-items: center; padding: 11px; border-radius: var(--r-lg); background: rgb(255 255 255 / .96); box-shadow: 0 10px 24px -12px rgb(0 0 0 / .35); margin-bottom: 14px; font-size: 12.5px; }
 .push > span:last-child { display: grid; } .push small { color: #56675f; }

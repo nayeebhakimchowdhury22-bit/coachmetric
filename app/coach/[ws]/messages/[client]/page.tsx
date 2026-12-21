@@ -28,14 +28,18 @@ export default async function CoachConversation({ params }: { params: Promise<{ 
     if (me) me.unread = false
   }
   const enabled = !!t?.enabled && !client.archived_at
+  const others = list.items.some((i) => i.id !== id)
   return (
     <>
       <PageHeader title={client.display_name} crumbs={[{ href: `/coach/${ws}/messages`, label: 'Messages' }]}
         actions={<Link className="btn small secondary" href={`/coach/${ws}/clients/${id}`}>Profile</Link>} />
-      <div className="msgsplit">
-        <aside className="card panel msgside" aria-label="Other conversations">
-          <ThreadList ws={ws} items={list.items} current={id} tz={workspace.time_zone} today={today} />
-        </aside>
+      {/* the side list only when there is another conversation to switch to; otherwise the thread takes the width */}
+      <div className={others ? 'msgsplit' : 'msgsplit solo'}>
+        {others ? (
+          <aside className="card panel msgside" aria-label="Other conversations">
+            <ThreadList ws={ws} items={list.items} current={id} tz={workspace.time_zone} today={today} />
+          </aside>
+        ) : null}
         <section className="card panel msgmain" aria-label={`Messages with ${client.display_name}`}>
           <Conversation ws={ws} client={id} coach tz={workspace.time_zone} initial={conv.msgs} enabled={enabled} more={conv.more}
             me="You" other={client.display_name}

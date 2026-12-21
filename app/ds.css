@@ -461,7 +461,9 @@ dialog.dlg::backdrop { background: rgb(9 9 11 / .45); }
 .attnwho { flex: 1; display: grid; gap: 4px; min-width: 0; }
 .attnname { font-weight: 500; color: var(--ink) !important; text-decoration: none; justify-self: start; }
 .attnname:hover { text-decoration: underline; }
-.attnwhy { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.attnwhy { display: flex; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+/* long reasons wrap on a phone instead of running under the Review button */
+.attnwhy .sbadge { white-space: normal; min-width: 0; }
 .attn .btn { flex: none; margin: 0; }
 
 .todos { list-style: none; margin: 0; padding: 4px 8px; }
@@ -494,6 +496,8 @@ dialog.dlg::backdrop { background: rgb(9 9 11 / .45); }
 .dirbar { flex-wrap: wrap; }
 .app.wide .dirbar .field { flex: 0 1 170px; }
 .app.wide .dirbar .field.grow { flex: 1 1 220px; }
+/* on the narrowest phones two filters share a row and fill it, instead of one half-width filter per row */
+@media (max-width: 420px) { .app.wide .dirbar .field { flex: 1 1 130px; } }
 .viewseg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-sm); background: var(--raise); margin-left: auto; }
 .viewseg a { display: grid; place-items: center; width: 30px; height: 28px; border-radius: var(--r-xs); color: var(--mut) !important; }
 .viewseg a:hover { color: var(--ink) !important; }
@@ -1103,6 +1107,7 @@ h2.btitle { font-size: 18px !important; }
 .msgfoot .msgswitch p { margin: 2px 0 0; }
 @media (min-width: 1100px) {
   .msgsplit { grid-template-columns: 300px 1fr; }
+  .msgsplit.solo { grid-template-columns: minmax(0, 1fr); }
   .msgside { display: block; max-height: 72vh; overflow-y: auto; }
 }
 .msgbulk { display: grid; gap: 10px; }

@@ -13,6 +13,7 @@
 .nsub { margin: 0; font-size: 13.5px; color: var(--mut); }
 .nmacros { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .nmacros li { display: grid; gap: 4px; align-content: start; }
+.nmacros .nval .muted { white-space: nowrap; font-size: .82em; }
 .nval { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nval small { font-size: 12.5px; font-weight: 500; color: var(--mut); }
 .nweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
