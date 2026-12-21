@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, type IconName } from './Icon'
+import { PLANS } from './pricing-plans'
 import { CONTACT } from '@/lib/legal'
-import { MAX_CLIENTS, PLANS, clientsLabel, costPerClient, fitFor, valueLine } from '@/lib/pricing'
+import { MAX_CLIENTS, clientsLabel, costPerClient, fitFor, valueLine } from '@/lib/pricing'
 
 const join = (plan: string) => `/start?plan=${plan}`
 const mail = (plan: string, clients: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(`CoachMetric ${plan} plan`)}&body=${encodeURIComponent(`Name:\nBusiness name:\nRoughly how many clients: ${clients}\n`)}`

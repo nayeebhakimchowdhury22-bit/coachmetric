@@ -1,0 +1,95 @@
+// Billing in a real browser: Starter -> Pro -> Elite -> Pro -> cancelled -> Starter. Run after reset.sh with
+// stub-stripe.mjs up and the app started with STRIPE_API_BASE, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
+// STRIPE_PRICE_PRO=price_StubPro and STRIPE_PRICE_ELITE=price_StubElite, and CRON_SECRET (see README).
+// Optional SHOTS=/some/folder saves screenshots. People are invented.
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+import path from 'node:path'
+import pg from 'pg'
+const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
+const SHOTS = process.env.SHOTS, STUB = 'http://127.0.0.1:54350', B = 'http://localhost:3000'
+const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
+const row = async () => (await db.query('select * from public.workspace_subscriptions where workspace_id = $1', [ws])).rows[0]
+const stats = async () => (await fetch(`${STUB}/__stats`)).json()
+const set = async (b) => (await (await fetch(`${STUB}/__set`, { method: 'POST', body: JSON.stringify(b) })).json()).outcome
+await fetch(`${STUB}/__reset`, { method: 'POST' })
+const results = [], errors = []
+const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`)
+await db.query("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8'))) on conflict (name) do update set digest = excluded.digest", [process.env.CRON_SECRET])
+await db.query("update public.workspace_subscriptions set plan = 'starter', status = 'active' where workspace_id = $1", [ws])
+
+const browser = await chromium.launch()
+const as = async (who, viewport = { width: 1280, height: 900 }) => {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 })
+  await ctx.addCookies([{ name: 'sb-127-auth-token', value: cookies[who], domain: 'localhost', path: '/' }])
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(`${who}: ${e.message}`)); return p
+}
+const p = await as('coach')
+const shot = async (pg_, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await pg_.screenshot({ path: path.join(SHOTS, name), fullPage: true }) } }
+const open = async () => { await p.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' }) }
+const card = (name) => p.locator('.billplans > li').filter({ has: p.getByRole('heading', { name: new RegExp(`^${name}`) }) })
+const confirm = async (button) => {
+  await p.getByRole('button', { name: button }).click()
+  await p.getByRole('button', { name: 'Confirm' }).click()
+  await p.waitForURL(/\/billing\?chose=/); await p.waitForLoadState('networkidle')
+}
+
+await open()
+ok('four plans with the agreed prices', (await p.locator('.billplans > li').count()) === 4
+  && /Free/.test(await card('Starter').innerText()) && /£25 a month[\s\S]*Up to 40/.test(await card('Pro').innerText())
+  && /£50 a month[\s\S]*Up to 150/.test(await card('Elite').innerText()) && /Get in touch/.test(await card('Enterprise').innerText()))
+ok('Starter is marked as the current plan', /Your plan/.test(await card('Starter').innerText()))
+await shot(p, '1-starter.png')
+
+await confirm('Subscribe to Pro')
+let r = await row()
+ok('Pro after checkout', r.plan === 'professional' && r.price_ref === 'price_StubPro' && r.status === 'active', JSON.stringify([r.plan, r.price_ref]))
+ok('the page confirms Pro with 40 places', /You’re on Pro, with places for 40 clients/.test(await p.locator('main').innerText()))
+await shot(p, '2-pro.png')
+
+await confirm('Switch to Elite')
+r = await row()
+let s = await stats()
+ok('Elite after the switch, on the same subscription', r.plan === 'business' && r.price_ref === 'price_StubElite' && s.checkout.length === 1)
+ok('the switch uses its own portal set-up', s.portal[0].configuration === 'bpc_stub1' && s.portal[0]['flow_data[type]'] === 'subscription_update_confirm')
+await shot(p, '3-elite.png')
+
+// 41 invented clients don't fit Pro: the button goes, and a page opened earlier is refused too.
+const stale = await as('coach'); await stale.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' })
+const seed = await db.query('select * from public.client_profiles where workspace_id = $1 limit 1', [ws])
+const cols = Object.keys(seed.rows[0]).filter((c) => !['id', 'membership_id', 'display_name'].includes(c)).join(', ')
+await db.query(`with u as (insert into auth.users (id, email, email_confirmed_at) select gen_random_uuid(), 'bill-fill-' || g || '@example.com', now() from generate_series(1, 39) g returning id),
+  m as (insert into public.memberships (workspace_id, user_id, role) select $1, id, 'client' from u returning id)
+  insert into public.client_profiles (membership_id, display_name, ${cols}) select m.id, 'Billing filler', ${cols} from m, (select * from public.client_profiles where id = $2) c`, [ws, seed.rows[0].id])
+await open()
+ok('Pro can’t be chosen with 41 clients', /You have 41 active clients\. Archive 1/.test(await card('Pro').innerText()) && (await card('Pro').getByRole('button').count()) === 0)
+await stale.getByRole('button', { name: 'Switch to Pro' }).click()
+await stale.getByText(/Pro holds 40 active clients and you have 41/).waitFor()
+ok('the server refuses it as well', (await stats()).portal.length === 1)
+await shot(p, '4-too-many.png')
+await db.query("update public.client_profiles set archived_at = now() where workspace_id = $1 and display_name = 'Billing filler'", [ws])
+await open(); await confirm('Switch to Pro')
+ok('back to Pro once they fit, reusing the set-up', (await row()).plan === 'professional' && (await stats()).configs.length === 1)
+
+ok('failed payment recorded', (await set({ status: 'past_due' })) === 'synced_past_due'); await open()
+ok('failed payment: told to fix it, no switching', /last payment failed/.test(await p.locator('main').innerText()) && (await p.getByRole('button', { name: /Switch/ }).count()) === 0)
+await set({ status: 'active', cancel_at_period_end: true }); await open()
+ok('cancelling: keeps Pro, then Starter', /You keep Pro until .*, then move to free Starter/.test(await p.locator('main').innerText()) && (await p.getByRole('button', { name: /Switch/ }).count()) === 0)
+await shot(p, '5-cancelling.png')
+ok('the end is recorded', (await set({ status: 'canceled' })) === 'ended_to_starter'); await open()
+ok('ended: free Starter, can subscribe again', /You’re on Starter/.test(await p.locator('main').innerText()) && (await p.getByRole('button', { name: 'Subscribe to Pro' }).count()) === 1)
+await confirm('Subscribe to Elite')
+s = await stats()
+ok('resubscribing keeps the same billing account', s.checkout[1].customer === 'cus_StubCoach1' && (await row()).plan === 'business')
+
+const phone = await as('coach', { width: 390, height: 844 })
+await phone.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' })
+ok('no sideways scrolling on a phone', await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+await shot(phone, '6-phone.png')
+const client = await as('avery')
+await client.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' })
+ok('a client gets Not found', await client.getByRole('heading', { name: /not found/i }).first().isVisible())
+ok('no page errors', errors.length === 0, errors.join('; '))
+console.log(results.join('\n'))
+await browser.close(); await db.end()
+process.exit(results.some((x) => x.startsWith('FAIL')) ? 1 : 0)

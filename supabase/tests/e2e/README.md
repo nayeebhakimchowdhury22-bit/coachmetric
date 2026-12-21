@@ -24,3 +24,7 @@ and dark (about 610 views). It fails on sideways scrolling, page or console erro
 WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,500-movement catalogue first;
 `SHOTS=<dir>` saves a screenshot of every view; `ONLY=<regex>` limits it to matching paths. Takes about 8 minutes.
 - `run-videos.mjs`: video check-in replies (fake camera). `stub-auth.mjs` also stands in for Storage, keeping files in `/tmp/e2e-storage`.
+- `run-billing.mjs`: Pro and Elite, switching, a failed payment, cancelling and resubscribing. Start
+  `stub-stripe.mjs` (with the same `STRIPE_WEBHOOK_SECRET`) and give the app and the script `CRON_SECRET`; the app
+  also needs `STRIPE_API_BASE=http://127.0.0.1:54350`, a made-up `STRIPE_SECRET_KEY=sk_test_...`,
+  `STRIPE_PRICE_PRO=price_StubPro` and `STRIPE_PRICE_ELITE=price_StubElite`.

@@ -60,7 +60,7 @@ ok('weekly check-in sent', true)
 await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
 ok('no programme empty state', await p.getByText("hasn't given you a programme").isVisible())
 await p.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' }); await shot(p, '03-client-progress')
-ok('progress shows steps averages', await p.getByRole('columnheader', { name: 'Steps' }).isVisible())
+ok('progress shows steps averages', await p.locator('a.pcard').filter({ hasText: 'Steps' }).filter({ hasNotText: 'Nothing logged yet' }).isVisible())
 // client cannot open coach pages
 await p.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 ok('client cannot open coach pages', await p.getByRole('heading', { name: 'Not found' }).isVisible())
@@ -138,7 +138,7 @@ await q.goto(`${B}/coach/${ws}/clients/${averyId}?tab=account`, { waitUntil: 'ne
 await q.getByRole('button', { name: 'Archive client' }).click(); await q.getByRole('button', { name: 'Yes, archive' }).click()
 await q.getByRole('button', { name: 'Restore client' }).waitFor()
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-ok('archived client sees paused notice and read-only inputs', (await p.getByText('paused your account').isVisible()) && (await p.locator('#m-steps').isDisabled()))
+ok('archived client sees paused notice and read-only inputs', (await p.getByText('paused your account').first().isVisible()) && (await p.locator('#m-steps').isDisabled()))
 await q.getByRole('button', { name: 'Restore client' }).click(); await q.getByRole('button', { name: 'Archive client' }).waitFor()
 
 // ---- another coach and another client ----
@@ -149,7 +149,7 @@ await o.page.goto(`${B}/coach/${ws}/clients/${averyId}/report`, { waitUntil: 'ne
 ok('other coach cannot open the report', await o.page.getByRole('heading', { name: 'Not found' }).isVisible())
 const b = await persona('blake')
 await b.page.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' })
-ok('Blake sees an empty progress page, not Avery data', await b.page.getByText('Nothing recorded in this period yet').isVisible())
+ok('Blake sees an empty progress page, not Avery data', (await b.page.getByText('Nothing logged in the').isVisible()) && (await b.page.locator('a.pcard:not(.empty)').count()) === 0)
 
 // ---- skip request: Blake asks, the coach approves ----
 await b.page.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PLANS, clientsLabel, costPerClient, fitFor, valueLine } from './pricing.ts'
+import { PLANS } from '../components/pricing-plans.ts'
+import { clientsLabel, costPerClient, fitFor, valueLine } from './pricing.ts'
 
 test('each client count gets the right plan at every boundary', () => {
   const want: [number, string][] = [[0, 'Starter'], [1, 'Starter'], [5, 'Starter'], [6, 'Pro'], [25, 'Pro'], [39, 'Pro'], [40, 'Pro'],
