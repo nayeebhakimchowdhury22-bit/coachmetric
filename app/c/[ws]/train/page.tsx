@@ -8,8 +8,6 @@ import Link from 'next/link'
 import { Figure } from '@/components/anatomy/Figure'
 import { Icon } from '@/components/Icon'
 import '@/app/library.css'
-import { Photo } from '@/components/Photo'
-import { programmePhoto } from '@/lib/photos'
 import { catalogueVideo } from '@/lib/app/demo-video'
 import { howTo } from '@/lib/app/howto'
 import { motionIndex } from '@/lib/app/motion-data'
@@ -114,13 +112,16 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
         <Icon name="chevron" size={18} />
       </Link>
       {pv && sessions.length ? (
-        <section className="card progcard" aria-label="Your programme">
-          <span className="progcover" aria-hidden="true"><Photo k={programmePhoto(pv.programmes.name, pv.programmes.id)} sizes="96px" /></span>
-          <dl className="exfacts progfacts">
-            <div className="fact big tn-used"><dt>Your programme</dt><dd>{pv.programmes.name}<span className="sub">Version {pv.version}</span></dd></div>
-            <div className="fact tn-equip"><dt>Sessions</dt><dd>{sessions.length}<span className="sub">in this programme</span></dd></div>
-            {week.length ? <div className="fact tn-core"><dt>This week</dt><dd>{week.filter((i) => i.status === 'done').length} of {week.length}<span className="sub">sessions done</span></dd></div> : null}
-            <div className="fact tn-cat"><dt>Next up</dt><dd>{sessions.find((x) => x.id === suggested)?.name ?? sessions[0]!.name}</dd></div>
+        <section className="card progcard" aria-labelledby="prog-h">
+          <header className="proghead">
+            <p className="progeye">Your programme</p>
+            <h2 id="prog-h">{pv.programmes.name}</h2>
+            <p className="small muted">Version {pv.version}</p>
+          </header>
+          <dl className="progstats">
+            <div><dt>Sessions</dt><dd className="tnum">{sessions.length}</dd><dd className="sub">in this programme</dd></div>
+            {week.length ? <div><dt>This week</dt><dd className="tnum">{week.filter((i) => i.status === 'done').length} of {week.length}</dd><dd className="sub">sessions done</dd></div> : null}
+            <div><dt>Next up</dt><dd>{sessions.find((x) => x.id === suggested)?.name ?? sessions[0]!.name}</dd></div>
           </dl>
         </section>
       ) : null}

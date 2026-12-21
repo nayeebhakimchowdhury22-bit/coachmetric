@@ -116,7 +116,7 @@
 .app.client .emptystate { padding: 28px 16px; }
 
 /* Train */
-.progcard { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; }
+.progcard { display: grid; gap: 18px; }
 .progcover { display: none; }
 .progcard h2 { margin: 2px 0 0 !important; font-size: 17px !important; }
 .app.client .weekplan li { min-height: 52px; }
@@ -159,15 +159,22 @@
 }
 
 /* ---------- Train: the coach's exercise-page look (fact tiles, tinted cue panels) ---------- */
-/* Programme strip: cover photo beside coloured fact tiles */
-.app.client .progcard { grid-template-columns: 88px minmax(0, 1fr); gap: 16px; align-items: stretch; }
-.app.client .progcard .progcover { width: 88px; height: auto; min-height: 88px; }
-.progfacts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+/* programme summary: name first, then three figures in a row (two up on phones) */
+.proghead { display: grid; gap: 2px; }
+.proghead p { margin: 0; }
+.progeye { font-size: 12.5px; font-weight: 500; color: var(--mut); }
+.app .progcard .proghead h2 { margin: 2px 0 0 !important; font-size: clamp(20px, 2.4vw, 24px) !important; letter-spacing: -.02em; line-height: 1.2; }
+.progstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0; border-top: 1px solid var(--line); padding-top: 16px; gap: 16px 0; }
+.progstats > div { padding: 0 20px; border-left: 1px solid var(--line); min-width: 0; }
+.progstats > div:first-child { padding-left: 0; border-left: 0; }
+.progstats dt { font-size: 12.5px; font-weight: 500; color: var(--mut); }
+.progstats dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; color: var(--ink); line-height: 1.25; overflow-wrap: anywhere; }
+.progstats dd.sub { margin: 2px 0 0; font-size: 12.5px; font-weight: 400; color: var(--mut); }
 @media (max-width: 560px) {
-  .app.client .progcard { grid-template-columns: 1fr; }
-  .app.client .progcard .progcover { width: 100%; height: 96px; min-height: 0; }
-  .progfacts { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .progfacts .fact.big { grid-column: 1 / -1; }
+  .progstats { grid-template-columns: 1fr 1fr; }
+  .progstats > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .progstats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .progstats dd { font-size: 18px; }
 }
 
 /* Workout logger: a card per exercise, prescription as tiles, sets in a tidy grid, Save always in reach */
