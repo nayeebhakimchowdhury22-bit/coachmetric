@@ -136,8 +136,9 @@ export default function Landing() {
 
       <section className="lwrap lprice" id="pricing" aria-labelledby="price-h">
         <p className="eyebrow2 dark">Pricing</p>
-        <h2 id="price-h" className="display">Start free. Pay as your roster grows.</h2>
-        <p className="lsub">Every plan has every feature. The only difference is how many clients you can coach. Your clients never pay a penny.</p>
+        <h2 id="price-h" className="display">Every feature. Every plan.</h2>
+        <p className="lsub">Only pay more when your coaching business grows.</p>
+        <p className="lpromise">Full access to CoachMetric from day one. No locked features. No per-client surcharges within your plan. Just simple, predictable pricing.</p>
         <Pricing />
         <p className="small muted pnote">Prices in pounds sterling, billed monthly. Everyone starts free on Starter, with no card needed.</p>
       </section>

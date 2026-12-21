@@ -17,8 +17,8 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 39
   await p.goto(B + '/', { waitUntil: 'networkidle' })
   ok(`${tag}: nav has Join now`, (await p.locator('.lnav a.btn').innerText()).trim() === 'Join now' && (await p.locator('.lnav a.btn').getAttribute('href')) === '/start')
   ok(`${tag}: no "invitation only" on the landing page`, !/invitation only/i.test(await p.locator('main').innerText()))
-  await p.locator('.plan2 a.btn', { hasText: 'Join now' }).nth(1).click(); await p.waitForURL('**/start?plan=pro')
-  ok(`${tag}: Pro button opens Join now with a Starter note`, /start free on Starter/i.test(await p.locator('main').innerText()))
+  await p.locator('.plan2 a.btn', { hasText: 'Grow your business' }).click(); await p.waitForURL('**/start?plan=pro')
+  ok(`${tag}: Pro button opens the join page with a Starter note`, /start free on Starter/i.test(await p.locator('main').innerText()))
   ok(`${tag}: start page fits the screen`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
   await ctx.close()
 }

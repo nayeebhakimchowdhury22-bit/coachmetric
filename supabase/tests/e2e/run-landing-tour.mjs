@@ -1,6 +1,6 @@
 // Landing page tour, pricing and FAQs in a real browser: every tour stop shows a loaded screenshot, the tour
-// advances on its own and stops when a stop is picked, the client slider picks the right plan, prices match
-// the founder's price list, FAQs open one at a time, and nothing scrolls sideways on phone, tablet or desktop.
+// advances on its own and stops when a stop is picked, the client slider picks the right plan and cost per client, prices
+// match the founder's price list, cards line up, FAQs open one at a time, and nothing scrolls sideways on phone, tablet or desktop.
 // Signed-out page; needs only the app running. Run after reset.sh like the other suites.
 import { chromium } from 'playwright'
 const B = 'http://localhost:3000'
@@ -42,18 +42,44 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 82
   await p.locator('#pricing').scrollIntoViewIfNeeded(); await p.waitForTimeout(1300)
   const prices = (await p.locator('.plan2 .pprice').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
   ok(`${tag}: prices match the price list`, prices.join('|') === 'Free|£25/month|£50/month|Let’stalk', prices.join('|'))
-  const fitAt = async (n) => { await p.locator('#clients-n').fill(String(n)); return p.locator('.plan2.fit h3').innerText() }
-  ok(`${tag}: 3 clients fits Starter`, (await fitAt(3)) === 'Starter')
-  ok(`${tag}: 5 clients fits Starter`, (await fitAt(5)) === 'Starter')
-  ok(`${tag}: 6 clients fits Pro`, (await fitAt(6)) === 'Pro')
-  ok(`${tag}: 40 clients fits Pro`, (await fitAt(40)) === 'Pro')
-  ok(`${tag}: 41 clients fits Elite`, (await fitAt(41)) === 'Elite')
-  ok(`${tag}: 150 clients fits Elite`, (await fitAt(150)) === 'Elite')
-  ok(`${tag}: 151 clients fits Enterprise`, (await fitAt(151)) === 'Enterprise')
-  ok(`${tag}: one plan marked as the fit`, (await p.locator('.plan2.fit').count()) === 1 && (await p.locator('.pfit').count()) === 1)
-  const hrefs = await p.locator('.plan2 a.btn').evaluateAll((a) => a.map((x) => x.getAttribute('href')))
-  ok(`${tag}: plan buttons join, Enterprise emails`, hrefs.slice(0, 3).every((h) => h.startsWith('/start')) && hrefs[3].startsWith('mailto:'), hrefs.join(' '))
-  ok(`${tag}: plan buttons say Join now`, (await p.locator('.plan2 a.btn').allInnerTexts()).slice(0, 3).every((t) => t.trim() === 'Join now'))
+  const badge = p.locator('.pfit'), value = p.locator('.psvalue .sr')
+  ok(`${tag}: headline`, (await p.locator('#price-h').innerText()) === 'Every feature. Every plan.')
+  ok(`${tag}: opens on 25 clients and Pro`, (await badge.innerText()) === 'Best for 25 clients' && (await p.locator('.plan2.fit h3').innerText()) === 'Pro')
+  const boxes = () => p.locator('.plans, .plan2, .plan2 .btn, .pperks').evaluateAll((els) => els.map((e) => `${e.offsetTop},${e.offsetHeight},${e.offsetWidth}`).join('|'))
+  const before = await boxes()
+  const wrong = [], moved = []
+  for (const [n, plan, line] of [
+    [0, 'Starter', 'Free until you have more than 5 clients.'], [1, 'Starter', 'Coach 1 client for free.'], [5, 'Starter', 'Coach 5 clients for free.'],
+    [6, 'Pro', '£4.17'], [25, 'Pro', '£1.00'], [39, 'Pro', '£0.64'], [40, 'Pro', '£0.63'], [41, 'Elite', '£1.22'], [75, 'Elite', '£0.67'],
+    [100, 'Elite', '£0.50'], [149, 'Elite', '£0.34'], [150, 'Elite', '£0.33'], [151, 'Enterprise', 'Custom pricing for your coaching business.']]) {
+    await p.locator('#clients-n').fill(String(n))
+    const want = line.startsWith('£') ? `Coach ${n} clients for just ${line} per client, per month.` : line
+    const got = [await p.locator('.plan2.fit h3').allInnerTexts(), await badge.allInnerTexts(), await value.textContent()]
+    if (got[0].join() !== plan || got[1].join() !== `Best for ${n} ${n === 1 ? 'client' : 'clients'}` || got[2] !== want) wrong.push(`${n}: ${JSON.stringify(got)}`)
+    if ((await boxes()) !== before) moved.push(n)
+  }
+  ok(`${tag}: plan, badge and cost per client right at 13 client counts`, !wrong.length, wrong.join(' '))
+  ok(`${tag}: nothing moves as the recommendation changes`, !moved.length, moved.join(' '))
+  const mail = decodeURIComponent(await p.locator('.plan2 a.btn').nth(3).getAttribute('href'))
+  ok(`${tag}: Enterprise enquiry carries the client count`, mail.startsWith('mailto:') && mail.includes('Roughly how many clients: 151'), mail)
+  await p.locator('#clients-n').fill('40'); await p.waitForTimeout(500)
+  ok(`${tag}: shown cost settles on the right figure`, (await p.locator('.psvalue [aria-hidden]').innerText()) === 'Coach 40 clients for just £0.63 per client, per month.')
+  ok(`${tag}: three selling points on every card`, (await p.locator('.plan2').evaluateAll((c) => c.map((x) => x.querySelectorAll('.pticks li').length))).join() === '3,3,3,3')
+  const buttons = await p.locator('.plan2 a.btn').evaluateAll((a) => a.map((x) => `${x.textContent.trim()} ${x.getAttribute('href').split('&')[0].split('?subject')[0]}`))
+  ok(`${tag}: plan buttons keep their destinations`, buttons.join('|') === 'Start for free /start?plan=starter|Grow your business /start?plan=pro|Scale your coaching /start?plan=elite|Speak to our team mailto:info@coachmetric.com', buttons.join('|'))
+  ok(`${tag}: four advantages listed`, (await p.locator('.pperk').count()) === 4)
+  // Cards sharing a row line up part by part: name, price, description, divider, each point, button.
+  const uneven = await p.evaluate(() => {
+    const rows = {}
+    for (const c of document.querySelectorAll('.plan2')) (rows[c.offsetTop] ??= []).push(c)
+    const bad = []
+    for (const cards of Object.values(rows)) for (const s of ['h3', '.pprice', '.pblurb', '.pticks', '.pticks li:nth-child(1)', '.pticks li:nth-child(2)', '.pticks li:nth-child(3)', '.btn']) {
+      const tops = cards.map((c) => Math.round(c.querySelector(s).getBoundingClientRect().top - c.getBoundingClientRect().top))
+      if (Math.max(...tops) - Math.min(...tops) > 1) bad.push(`${s} ${tops}`)
+    }
+    return bad
+  })
+  ok(`${tag}: card parts line up`, !uneven.length, uneven.join(' '))
 
   // FAQs
   const faqs = p.locator('.faq')
