@@ -59,6 +59,9 @@
 
 /* ---------- pricing ---------- */
 .lprice { margin: 0 auto 96px; scroll-margin-top: 72px; }
+#price-h { text-wrap: balance; }
+.lprice .lsub { margin-bottom: 8px; }
+.lpromise { margin: 0 0 32px; max-width: 72ch; color: var(--mut); font-size: 15.5px; text-wrap: pretty; }
 .pslider { display: grid; gap: 12px; max-width: 760px; padding: 22px 24px; margin-bottom: 24px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-lg); }
 .pslider label { font-weight: 650; font-size: 16px; }
 .psrow { display: flex; align-items: center; gap: 18px; }
@@ -71,7 +74,12 @@
 .psrow input[type=range]:focus-visible { outline: 2px solid var(--em); outline-offset: 4px; border-radius: 8px; }
 .psn { flex: none; min-width: 112px; text-align: right; color: var(--mut); font-size: 15px; }
 .psn b { font: 800 28px/1 var(--font-sans), system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.psfit { margin: 0; color: var(--mut); font-size: 15.5px; min-height: 1.5em; }
+.psfit { display: grid; gap: 2px; color: var(--mut); font-size: 15.5px; }
+.psfit p { margin: 0; }
+.psvalue { font-variant-numeric: tabular-nums; }
+.psvalue b { font-weight: 650; }
+/* Phones: the cost line can take one line or two, so keep room for two and nothing below it moves. */
+@media (max-width: 559px) { .psvalue { min-height: 3em; } }
 .psfit b { color: var(--em); }
 .psfitin { display: inline-block; animation: fitin .35s ease both; }
 @keyframes fitin { from { opacity: 0; transform: translateY(4px); } }
@@ -85,17 +93,37 @@
 @keyframes planin { from { opacity: 0; transform: translateY(18px); } }
 .plan2.fit { border-color: var(--em); box-shadow: 0 0 0 1px var(--em), 0 28px 56px -30px color-mix(in srgb, var(--em) 70%, transparent); transform: translateY(-4px); }
 .plan2 h3 { margin: 0; font-size: 19px; }
-.pfit { position: absolute; top: -12px; left: 20px; padding: 3px 10px; border-radius: 999px; background: var(--em); color: #fff; font-size: 12.5px; font-weight: 700; animation: fitin .35s ease both; }
-@media (prefers-color-scheme: dark) { .pfit { color: #052e22; } }
+/* Cards in a row share one set of row heights, so names, prices, descriptions, dividers, points and buttons line up. */
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 680px) {
+    .plan2 { display: grid; grid-row: span 7; grid-template-rows: subgrid; }
+    .plan2 .pticks { grid-row: span 3; grid-template-rows: subgrid; }
+  }
+}
+.pfit { position: absolute; top: -12px; left: 20px; padding: 3px 10px; border-radius: 999px; background: var(--em); color: var(--onem); font-size: 12.5px; font-weight: 700; white-space: nowrap; animation: fitin .35s ease both; }
 .pprice { margin: 0; display: flex; align-items: baseline; gap: 4px; min-height: 52px; }
 .pprice b { color: var(--ink); font: 800 44px/1 var(--font-sans), system-ui, sans-serif; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .pprice span { color: var(--mut); font-size: 15px; }
-.pblurb { margin: 0; color: var(--mut); font-size: 15px; min-height: 3em; }
+.pblurb { margin: 0; color: var(--mut); font-size: 15px; text-wrap: balance; }
 .pticks { list-style: none; margin: 4px 0 8px; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 9px; font-size: 14.5px; flex: 1; align-content: start; }
 .pticks li { display: flex; gap: 8px; align-items: flex-start; }
+.pticks li > span { text-wrap: balance; }
+.pticks b { font-weight: 600; white-space: nowrap; }
 .pticks .icon { flex: none; margin-top: 2px; color: var(--em); }
+/* Four across: just enough extra room for each client allowance to stay on one line. */
+@media (min-width: 1100px) { .plan2 { padding-inline: 18px; } .pticks { font-size: 14px; letter-spacing: -.01em; } }
 .plan2 .btn { width: 100%; justify-content: center; }
-.pnote { margin: 18px 0 0; text-align: center; }
+.pperks { margin-top: 56px; }
+.pperks h3 { margin: 0 0 24px; text-wrap: balance; font-size: 22px; letter-spacing: -.02em; }
+.pperks ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px 32px; }
+.pperkno { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--mut); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pperkno .icon { color: var(--em); }
+.pperk h4 { margin: 0 0 4px; font-size: 16px; font-weight: 600; letter-spacing: -.011em; }
+.pperk p { margin: 0; color: var(--mut); font-size: 15px; text-wrap: balance; }
+@media (min-width: 600px) { .pperks ul { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .pperks ul { grid-template-columns: repeat(4, 1fr); } }
+.lprice .pnote { display: block; margin: 40px 0 0; text-wrap: balance; }
+.lprice .pnote::before { content: none; }
 
 /* ---------- FAQs ---------- */
 .lfaq { margin: 0 auto 96px; display: grid; gap: 24px; scroll-margin-top: 72px; }
