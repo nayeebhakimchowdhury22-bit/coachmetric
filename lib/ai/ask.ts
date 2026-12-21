@@ -61,7 +61,7 @@ export function parseQuestion(question: string, scope: { client: string | null; 
     return resolveClient(question, scope.roster)
   }
   let m
-  if ((m = q.match(/(?:fewer|less) than (\d{1,3}) ?(?:%|per ?cent).*?(?:workouts?|sessions?|training).*?(?:last|past) (\d+|\w+) days/))) {
+  if ((m = q.match(/(?:(?:fewer|less) than|below|under) (\d{1,3}) ?(?:%|per ?cent).*?(?:(?:workouts?|sessions?|training).*?)?(?:last|past) (\d+|\w+) days/))) {
     const d = numIn(m[2]); if (d) return { ok: true, q: { query: 'training_below', percent: Math.min(100, Number(m[1])), days: Math.min(56, Math.max(7, d)) } }
   }
   if (/(need|needs|waiting|awaiting|still).*(feedback|reply|response)|submitted a check-?in/.test(q)) return { ok: true, q: { query: 'awaiting_feedback' } }

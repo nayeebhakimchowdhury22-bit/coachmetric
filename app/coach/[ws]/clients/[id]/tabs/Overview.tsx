@@ -91,7 +91,7 @@ export async function OverviewTab({ supabase, ws, id, client, row, today, units,
         {ai ? (
           <section className="card panel" id="ai-summary">
             <div className="panelbar"><h2>Weekly summary</h2><span className="small muted">Coach only</span></div>
-            <ClientAiSection supabase={supabase} ws={ws} clientId={id} clientName={client.display_name} today={today} />
+            <ClientAiSection supabase={supabase} ws={ws} clientId={id} clientName={client.display_name} today={today} titled={false} />
           </section>
         ) : null}
         <section className="card panel">

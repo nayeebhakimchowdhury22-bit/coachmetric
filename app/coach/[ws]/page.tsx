@@ -227,7 +227,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
                           <ul className="aireasons">
                             {c.items.map((g) => (
                               <li key={g.id}>
-                                <span><strong>{g.title}</strong> <span className={`sbadge ${g.kind === 'concern' ? 'overdue' : g.owner_side === 'coach' ? 'pending' : 'skip'}`}>{g.kind === 'concern' ? 'For your review' : sideLabel(g)}</span> <span className="small muted">{label(g.observed_on)}</span></span>
+                                <span><strong>{g.title}</strong> <span className={`sbadge ${g.kind === 'concern' ? 'overdue' : g.kind === 'plateau' ? 'pending' : g.owner_side === 'coach' ? 'pending' : 'skip'}`}>{g.kind === 'concern' || g.kind === 'plateau' ? 'For your review' : sideLabel(g)}</span> <span className="small muted">{label(g.observed_on)}</span></span>
                                 <span className="aiwhy">{g.detail}</span>
                                 <span className="airow">
                                   <Link className="btn small secondary" id={`pv-${c.id}`} href={`/coach/${ws}?${keep}preview=${c.id}`} scroll={false} aria-label={`Preview ${c.name}`}>Preview</Link>

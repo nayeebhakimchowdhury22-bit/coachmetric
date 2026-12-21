@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useRef, useState, useTransition } from 'react'
 import { getSummary, type SummaryResult } from '@/app/actions/ai'
+import { fallbackText } from '@/lib/ai/fallback'
 
 type Stored = { period_start: string; period_end: string; body: string; source: string; model: string | null; generated_at: string; coverage: string | null; facts: { id: string; text: string; href: string; metric: string }[] }
 const fmt = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -10,7 +11,7 @@ const short = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-G
 // A: the client's weekly summary. Coach-only. Shows the latest stored week, lets the coach pick an earlier week or
 // the week so far, and refresh after late data. A reply that arrives for an older request or another client is
 // ignored, so a fast switch can never show one client's summary under another.
-export function AiSummary({ ws, clientId, stored, weeks, compact = false }: { ws: string; clientId: string; stored: Stored | null; weeks: string[]; compact?: boolean }) {
+export function AiSummary({ ws, clientId, stored, weeks, compact = false, titled = true }: { ws: string; clientId: string; stored: Stored | null; weeks: string[]; compact?: boolean; titled?: boolean }) {
   const [period, setPeriod] = useState<string>(stored ? stored.period_start : 'last')
   const [res, setRes] = useState<SummaryResult | null>(null)
   const [pending, start] = useTransition()
@@ -33,7 +34,7 @@ export function AiSummary({ ws, clientId, stored, weeks, compact = false }: { ws
   return (
     <section className="aibox" aria-labelledby={`ai-sum-${clientId}`} data-ai="summary">
       <div className="aihead">
-        <H id={`ai-sum-${clientId}`}>Weekly summary</H>
+        <H id={`ai-sum-${clientId}`} className={titled ? undefined : 'sr'}>Weekly summary</H>
         <div className="aiacts">
           <label className="sr" htmlFor={`ai-per-${clientId}`}>Week</label>
           <select id={`ai-per-${clientId}`} value={period} onChange={(e) => { setPeriod(e.target.value); setRes(null); if (e.target.value !== stored?.period_start) load(e.target.value, false) }} disabled={pending}>
@@ -54,6 +55,7 @@ export function AiSummary({ ws, clientId, stored, weeks, compact = false }: { ws
           <p className="aimeta">
             <span>{shown.coverage}</span>
             <span>{shown.source === 'model' ? `Worded by AI (${shown.model}) from the facts below` : 'Written from your records by fixed rules'}</span>
+            {res?.ok && fallbackText(res.summary.fallback) ? <span>{fallbackText(res.summary.fallback)}</span> : null}
             {shown.at ? <span>Last updated {fmt(shown.at)}</span> : <span>Not saved (week so far)</span>}
           </p>
           {shown.facts.length ? (

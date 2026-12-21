@@ -1,4 +1,5 @@
 'use client'
+import { fallbackText } from '@/lib/ai/fallback'
 import Link from 'next/link'
 import { useRef, useState, useTransition } from 'react'
 import { draftCheckinReply, noteDraftUse, type DraftResult } from '@/app/actions/ai'
@@ -56,6 +57,7 @@ export function DraftPanel({ ws, checkinId, clientId, clientName, noteEmpty, onI
           </div>
           <p className="aimeta">
             <span>{d.source === 'model' ? `Worded by AI (${d.model}), checked against your records` : 'Written from your records by fixed rules'}</span>
+            {fallbackText(d.fallback) ? <span>{fallbackText(d.fallback)}</span> : null}
             {at ? <span>Drafted {new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span> : null}
           </p>
           {d.facts.length ? (

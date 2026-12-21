@@ -180,3 +180,16 @@ test('client answers: weekly averages disclose sparse weeks; exercise progress c
   const p = runExerciseProgress(emptyBundle(today, { workouts: ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'].map((d, i) => workout(d, 's1', [{ ex: SQ, kg: 80 + (i === 3 ? 2.5 : 0), reps: 8 }])) }), 'squat', 6, H)
   assert.ok(p.ok && /Yes: best working set went from 80 kg × 8 to 82.5 kg × 8/.test(p.answer))
 })
+
+test('a week with no records and no check-in asks about the check-in, not about scores', () => {
+  const s = summarise(emptyBundle(today, {}), week, S, H)
+  assert.match(s.body, /Change: No check-in for this week\./)
+  assert.match(s.body, /Ask: Is anything making the weekly check-in hard to send\?/)
+  assert.doesNotMatch(s.body, /lower scores/)
+})
+
+test('roster completion questions are recognised in common wordings', () => {
+  const roster = [{ id: 'a', name: 'Avery Example' }]
+  for (const q of ['Which clients completed fewer than 70 per cent of planned workouts in the last 14 days?', 'Which clients trained below 70% of planned sessions in the last 14 days?', 'Who is under 70% of sessions over the past two weeks... last 14 days'])
+    assert.deepEqual(parseQuestion(q, { client: null, roster }), { ok: true, q: { query: 'training_below', percent: 70, days: 14 } }, q)
+})

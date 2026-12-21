@@ -141,23 +141,26 @@ export function summarise(b: Bundle, p: Period, s: RuleSettings, h: Hrefs): Summ
   const concern = facts.find((f) => f.tone === 'concern') ?? null
   const change = concern ?? pick(['training', 'weight', 'steps', 'sleep_hours', 'checkin', 'habits'], 'change') ?? pick(['training', 'checkin', 'weight', 'steps', 'sleep_hours', 'habits'], 'gap')
   const tr = facts.find((f) => f.id === 'training')
+  const noCheckin = change?.id === 'checkin' && change.tone === 'gap'
   const question = concern ? 'How is the issue raised in the check-in affecting training day to day?'
     : change?.id === 'training' || tr?.tone === 'gap' ? 'What got in the way of the sessions that were not logged?'
     : change?.id === 'weight' ? 'Has anything changed with food, routine or stress that could explain the weight trend?'
     : change?.id === 'steps' ? 'What made daily steps easier or harder this week?'
     : change?.id === 'sleep_hours' ? 'What is affecting sleep at the moment?'
+    : noCheckin ? 'Is anything making the weekly check-in hard to send?'
     : change?.id === 'checkin' ? 'What is behind the lower scores in the check-in?'
     : 'What felt hardest about the week?'
   const followUp = concern ? 'Talk it through before changing training; nothing has been changed automatically.'
     : change?.id === 'training' || tr?.tone === 'gap' ? 'Check the planned days still suit them before moving any sessions.'
     : change?.id === 'steps' ? 'Agree one specific time of day for a walk.'
     : change?.id === 'weight' ? 'Look at the trend again after next week before adjusting targets.'
+    : noCheckin ? 'A short message before the next check-in is due.'
     : 'Keep the plan as it is and look again after next week.'
   const label = p.soFar ? 'Week so far' : 'Week'
   const cov: string[] = []
   if (tr) cov.push(tr.values.length >= 2 ? `${tr.values[1]} planned session${tr.values[1] === 1 ? '' : 's'}` : 'workouts logged')
   for (const f of facts) if (f.coverage && f.id !== 'training') cov.push(`${f.metric.toLowerCase()} on ${f.coverage}`)
-  if (facts.some((f) => f.id === 'checkin' && f.values.length >= 0 && !f.text.startsWith('No check-in'))) cov.push('1 check-in')
+  if (facts.some((f) => f.id === 'checkin' && !f.text.startsWith('No check-in'))) cov.push('1 check-in')
   const coverage = cov.length ? `Based on ${cov.join(', ')}.` : 'No records in this period.'
   const lines = [
     `${label}: ${range(p.start, p.end)}.`,
