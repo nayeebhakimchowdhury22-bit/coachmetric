@@ -7,7 +7,7 @@ type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknow
 export type Deps = {
   rpc: Rpc
   token: string
-  allowedPrice: string | undefined
+  planForPrice: (price: string | null) => string | null
   retrieveSubscription: (id: string) => Promise<Stripe.Subscription>
 }
 
@@ -75,10 +75,11 @@ export async function handleStripeEvent(event: Stripe.Event, deps: Deps): Promis
 
   const item = sub.items?.data?.[0]
   const periodEnd = item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null
-  const r = await deps.rpc('billing_sync', {
+  const price = item?.price?.id ?? null
+  const r = await deps.rpc('billing_sync_plan', {
     token: deps.token, ws, customer, subscription: sub.id, status: sub.status,
-    price: item?.price?.id ?? null, period_end: periodEnd, cancel_at_end: sub.cancel_at_period_end ?? false,
-    allowed_price: deps.allowedPrice ?? null,
+    price, period_end: periodEnd, cancel_at_end: sub.cancel_at_period_end ?? false,
+    plan_code: deps.planForPrice(price),
   })
   if (r.error) return { status: 500, outcome: 'sync_failed' }
   return finish(String(r.data), ws)

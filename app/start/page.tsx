@@ -39,7 +39,7 @@ export default function Start() {
   return (
     <AuthFrame mood="setup" eyebrow="Join CoachMetric" title="Create your coach account"
       intro={<p>Free for up to 5 clients, with every feature. No card and no password: we email you a code.</p>}>
-      {plan ? <p className="notice small">You’ll start free on Starter. Move up to {plan} when you need more than 5 client places.</p> : null}
+      {plan ? <p className="notice small">You’ll start free on Starter. Move up to {plan} in Settings, Billing when you need more than 5 client places.</p> : null}
       {step === 'details' ? (
         <form onSubmit={send} className="card" noValidate>
           <label htmlFor="business">Business name</label>

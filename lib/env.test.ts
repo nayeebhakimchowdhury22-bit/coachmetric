@@ -42,7 +42,10 @@ test('live Stripe keys are refused', () => {
   assert.throws(() => parseEnv({ ...staging, STRIPE_SECRET_KEY: 'rk_live_x' }), /test keys/)
   assert.equal(parseEnv({ ...staging, STRIPE_SECRET_KEY: 'rk_test_x' }).STRIPE_SECRET_KEY, 'rk_test_x')
   assert.throws(() => parseEnv({ ...staging, STRIPE_WEBHOOK_SECRET: 'not-a-secret' }))
-  assert.throws(() => parseEnv({ ...staging, STRIPE_PRICE_PROFESSIONAL: 'prod_123456' }))
+  for (const k of ['STRIPE_PRICE_PRO', 'STRIPE_PRICE_ELITE', 'STRIPE_PRICE_PROFESSIONAL'])
+    assert.throws(() => parseEnv({ ...staging, [k]: 'prod_123456' }), new RegExp(k))
+  assert.throws(() => parseEnv({ ...staging, STRIPE_API_BASE: 'http://127.0.0.1:54350' }), /local tests/)
+  assert.equal(parseEnv({ ...local, STRIPE_API_BASE: 'http://127.0.0.1:54350' }).STRIPE_API_BASE, 'http://127.0.0.1:54350')
 })
 
 test('error messages never contain the secret values', () => {
