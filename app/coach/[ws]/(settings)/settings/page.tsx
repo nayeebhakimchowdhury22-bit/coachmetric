@@ -9,6 +9,9 @@ import { EmailReminders } from '@/components/EmailReminders'
 import { MessageSettingsForm } from './MessageSettingsForm'
 import Link from 'next/link'
 import { isMotionAdmin } from '@/lib/app/motion-data'
+import { AiSettingsForm } from './AiSettingsForm'
+import { providerStatus, DEFAULT_RULES } from '@/lib/ai/server'
+import '@/app/ai.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,17 +20,21 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const { ws } = await params
   const { supabase, workspace } = await loadCoach(ws)
   const uid = await currentUserId()
-  const [me, row, user, reminders, founder] = await Promise.all([
+  const [me, row, user, reminders, founder, ai] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     supabase.from('workspaces').select('invite_theme, invite_reply_to, brand_revision, message_hours, reply_hours').eq('id', ws).single(),
     supabase.auth.getUser(),
     supabase.rpc('my_email_reminders'),
     isMotionAdmin(supabase),
+    supabase.from('ai_settings').select('enabled, reply_style, summary_words, adherence_drop_pts, adherence_min_opps, plateau_min_exposures, plateau_min_days, quiet_days, rule_version').eq('workspace_id', ws).maybeSingle(),
   ])
   if (row.error) throw new Error('load_failed')
   const zones = Intl.supportedValuesOf('timeZone')
   if (!zones.includes(workspace.time_zone)) zones.unshift(workspace.time_zone)
   const coach = me.data?.display_name ?? 'Coach'
+  // The AI section shows once its tables exist (the migration has been applied); a fresh workspace starts switched off.
+  const aiInstalled = !ai.error
+  const aiRow = ai.data ?? { enabled: false, reply_style: 'balanced' as const, ...DEFAULT_RULES }
   return (
     <>
       {founder ? (
@@ -59,6 +66,15 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
           <MessageSettingsForm ws={ws} hours={row.data.message_hours ?? ''} reply={row.data.reply_hours ?? null} />
         </section>
       </div>
+
+      {aiInstalled ? (
+        <section className="card span2" aria-labelledby="s-ai" id="ai">
+          <h2 id="s-ai" className="sechead">AI assistance</h2>
+          <AiSettingsForm ws={ws} version={aiRow.rule_version} provider={providerStatus()}
+            initial={{ enabled: aiRow.enabled, reply_style: aiRow.reply_style, summary_words: aiRow.summary_words, adherence_drop_pts: aiRow.adherence_drop_pts,
+              adherence_min_opps: aiRow.adherence_min_opps, plateau_min_exposures: aiRow.plateau_min_exposures, plateau_min_days: aiRow.plateau_min_days, quiet_days: aiRow.quiet_days }} />
+        </section>
+      ) : null}
 
       <section className="card span2" aria-labelledby="s-logo">
         <h2 id="s-logo" className="sechead">Logo and app icon</h2>

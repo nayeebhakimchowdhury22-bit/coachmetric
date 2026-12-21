@@ -1,0 +1,53 @@
+/* AI-assisted coaching. Only new, ai-prefixed classes: nothing here changes an existing selector or token. */
+.aibox { display: grid; gap: var(--sp2, 8px); }
+.aibox .aihead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.aibox .aihead h3, .aibox .aihead h2 { margin: 0; font-size: 14px; }
+.aibox .aihead .aiacts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.aibody { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; }
+.aibody li > b { font-weight: 600; }
+.aimeta { font-size: 12px; color: var(--mut); display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.aisrc { font-size: 13px; }
+.aisrc summary { cursor: pointer; color: var(--mut); font-size: 12px; min-height: 28px; display: inline-flex; align-items: center; }
+.aisrc ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.aistale { font-size: 13px; color: var(--warn); margin: 0; }
+.aiask { display: flex; gap: 6px; flex-wrap: wrap; }
+.aiask input { flex: 1 1 220px; min-width: 0; }
+.aiscope { font-size: 12px; color: var(--mut); margin: 0; }
+.ailist { margin: 0; padding: 0; list-style: none; display: grid; }
+.ailist > li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--div, var(--line)); font-size: 13px; }
+.ailist > li > a { font-weight: 500; }
+.ailist > li > span { color: var(--ink2); }
+.aicav { margin: 0; padding-left: 18px; font-size: 12px; color: var(--mut); }
+.aidraft { border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: grid; gap: 8px; background: var(--raise); }
+.aidraft textarea, .ainote textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; }
+.aidraft .aivariants { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--r-sm); background: var(--card); }
+.aidraft .aivariants button { border: 0; background: none; padding: 4px 8px; border-radius: var(--r-xs); font: inherit; font-size: 12px; color: var(--mut); cursor: pointer; min-height: 28px; }
+.aidraft .aivariants button[aria-pressed='true'] { background: var(--raise); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
+.aiflag { font-size: 13px; color: var(--warn); margin: 0; }
+.aisig { margin: 0; padding: 0; list-style: none; }
+.aisig > li { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.aisig > li:first-child { border-top: 0; }
+.aisig .aiwho { display: grid; gap: 4px; min-width: 0; }
+.aisig .aiwho > a { font-weight: 600; }
+.aisig .aireasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.aisig .aireasons > li { display: grid; gap: 2px; font-size: 13px; }
+.aisig .aireasons .aiwhy { color: var(--ink2); }
+.aisig .aireasons .airow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.aisig .airow .btn.small { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+.aisugg { margin: 0; padding: 0; list-style: none; display: grid; }
+.aisugg > li { padding: 12px 16px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; }
+.aisugg > li:first-child { border-top: 0; }
+.aisugg dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; }
+.aisugg dt { color: var(--mut); }
+.aisugg dd { margin: 0; }
+.aiplateau { margin: 0; padding: 0; list-style: none; }
+.aiplateau > li { padding: 10px 16px; border-top: 1px solid var(--line); display: grid; gap: 2px; font-size: 13px; }
+.aiplateau > li:first-child { border-top: 0; }
+.aiset { display: grid; gap: 12px; }
+.aiset .aigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
+@media (max-width: 640px) { .aisig > li { grid-template-columns: 1fr; } .aisig > li > .avatar { display: none; } }
+.aibox .linkbtn { background: none; border: 0; padding: 0; color: var(--em); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* inside a card panel: the same inner padding as other panel bodies */
+.panel > .aibox { padding: 12px 16px 16px; }
+.aibox .aihead .aiacts select { width: auto; max-width: 100%; min-height: 32px; }
+.aibox .aihead .aiacts .btn { flex: none; }

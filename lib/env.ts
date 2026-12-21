@@ -35,6 +35,15 @@ const schema = z
     GOOGLE_HEALTH_CLIENT_SECRET: z.string().min(8).max(400).optional(),
     // Automated tests only: a local stand-in for provider servers.
     WEARABLE_PROVIDER_BASE: z.url().optional(),
+    // AI-assisted coaching (docs/ai-assist.md). Without a provider every feature still works from the
+    // deterministic rules; nothing is sent anywhere. The key stays on the server.
+    AI_PROVIDER: z.enum(['none', 'anthropic']).optional(),
+    ANTHROPIC_API_KEY: z.string().min(20).max(400).optional(),
+    AI_MODEL: z.string().regex(/^[a-z0-9][a-z0-9.\-]{2,80}$/).optional(),
+    AI_TIMEOUT_MS: z.coerce.number().int().min(2000).max(60000).optional(),
+    AI_DAILY_CALL_CAP: z.coerce.number().int().min(1).max(2000).optional(),
+    // Automated tests only: a loopback stand-in for the provider's API.
+    AI_PROVIDER_BASE: z.url().optional(),
   })
   .superRefine((v, ctx) => {
     const isLoopback = (u: string) => /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(u)
@@ -60,6 +69,9 @@ const schema = z
     }
     if (v.WEARABLE_PROVIDER_BASE && (v.APP_ENV !== 'local' || !isLoopback(v.WEARABLE_PROVIDER_BASE)))
       fail('WEARABLE_PROVIDER_BASE', 'only for local tests, on a loopback address')
+    if (v.AI_PROVIDER_BASE && (v.APP_ENV !== 'local' || !isLoopback(v.AI_PROVIDER_BASE)))
+      fail('AI_PROVIDER_BASE', 'only for local tests, on a loopback address')
+    if (v.AI_PROVIDER === 'anthropic' && !v.ANTHROPIC_API_KEY) fail('ANTHROPIC_API_KEY', 'needed when AI_PROVIDER is anthropic')
     // P09: live payment keys are refused everywhere until a separate human approval.
     // Secret or restricted keys, test mode only.
     if (v.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(v.STRIPE_SECRET_KEY))

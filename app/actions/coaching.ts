@@ -30,15 +30,27 @@ export async function saveReviewDraft(ws: string, checkinId: string, revision: n
   return { ok: true, revision: data as number }
 }
 
-// Sends the saved draft. The same send key twice sends once.
-export async function sendReview(ws: string, checkinId: string, sendKey: string, revision: number): Promise<R> {
+// Sends the saved draft. The same send key twice sends once. withNote (AI assistance on) also sends the coach's
+// personal note, through send_review_with_note; otherwise the original send_review runs unchanged.
+export async function sendReview(ws: string, checkinId: string, sendKey: string, revision: number, withNote = false): Promise<R> {
   const p = z.object({ ws: uuid, c: uuid, k: uuid, rev: z.number().int().positive() }).safeParse({ ws, c: checkinId, k: sendKey, rev: revision })
   if (!p.success) return { ok: false, error: friendlyError('draft_conflict') }
   const supabase = await userClient()
-  const { error } = await supabase.rpc('send_review', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev })
+  const { error } = await supabase.rpc(withNote ? 'send_review_with_note' : 'send_review', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev })
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/coach/${p.data.ws}`, 'layout')
   return { ok: true }
+}
+
+// Saves the coach's personal note on the reply draft (AI assistance on). Same revision rule as the draft.
+export async function saveReviewNote(ws: string, checkinId: string, revision: number | null, note: string): Promise<DraftR> {
+  const p = z.object({ ws: uuid, c: uuid, rev: z.number().int().positive().nullable(), n: z.string().max(1200, 'Keep the note to 1,200 characters.') })
+    .safeParse({ ws, c: checkinId, rev: revision, n: note })
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? friendlyError(undefined) }
+  const supabase = await userClient()
+  const { data, error } = await supabase.rpc('save_review_note', { checkin: p.data.c, expected_revision: p.data.rev, p_note: p.data.n })
+  if (error) return { ok: false, error: friendlyError(error.message), conflict: error.message.includes('draft_conflict') }
+  return { ok: true, revision: data as number }
 }
 
 export async function setTarget(ws: string, clientId: string, metric: string, target: number | null, starts: string): Promise<R> {

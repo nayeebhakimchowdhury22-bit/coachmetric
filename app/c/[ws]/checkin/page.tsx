@@ -33,6 +33,10 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     supabase.rpc('coach_names', { ws }),
     loadDailyCheckin(supabase, client.id, workspace.units, today, today),
   ])
+  // A personal note the coach wrote on a reply (when the coach uses notes). Read on its own so nothing else on
+  // this page depends on it.
+  const { data: noteRows } = await supabase.from('checkin_reviews').select('checkin_id, note').not('note', 'is', null).limit(50).then((r) => r, () => ({ data: null }))
+  const noteFor = (id: string) => (noteRows as { checkin_id: string; note: string }[] | null)?.find((n) => n.checkin_id === id)?.note ?? null
   const coachName = (mid: string) => (coaches.data as { membership_id: string; display_name: string }[] | null)?.find((c) => c.membership_id === mid)?.display_name ?? 'Your coach'
   if (questions.error || history.error) throw new Error('load_failed')
 
@@ -84,6 +88,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
             {review ? (
               <>
                 <p className="small muted feedfrom" style={{ margin: '4px 0 0' }}>From {coachName(review.reviewer_id)}, {new Date(review.reviewed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: workspace.time_zone })}</p>
+                {noteFor(h.id) ? <p className="fnote" style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{noteFor(h.id)}</p> : null}
                 <ul className="fbody">{[...(review.checkin_review_items ?? [])].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
                 {h.client_actions?.length ? (
                   <>
