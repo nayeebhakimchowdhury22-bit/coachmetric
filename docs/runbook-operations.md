@@ -130,8 +130,23 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
 
 ## 6. Billing (Stripe test mode)
 
-- One plan: Professional, £39 a month, 30 client places. Only the price in `STRIPE_PRICE_PROFESSIONAL`
-  is accepted; anything else is logged as `price_not_allowed` and changes nothing.
+- Plans (table `public.plans`; every plan has every feature):
+
+  | Plan | Code in the database | Price | Active clients | Stripe price setting |
+  | --- | --- | --- | --- | --- |
+  | Starter | `starter` | Free | 5 | none |
+  | Pro | `professional` | £25 a month | 40 | `STRIPE_PRICE_PRO` |
+  | Elite | `business` | £50 a month | 150 | `STRIPE_PRICE_ELITE` |
+  | Enterprise | none | Agreed by email | More than 150 | none; needs its own limit adding first |
+
+- Only those two prices are accepted (plus `STRIPE_PRICE_PROFESSIONAL`, the first £39 price, which still counts
+  as Pro but isn't sold). Anything else is logged as `price_not_allowed` and changes nothing. In Stripe, Pro and
+  Elite must be two separate products, each with one monthly GBP price; the amounts there must match the table.
+- Switching between Pro and Elite happens on a Stripe page that shows the amount first. It takes effect straight
+  away: going up charges the difference, going down leaves a credit towards the next bills. A coach with more
+  clients than Pro holds can't switch down until they archive some. The app makes the portal set-up this needs by
+  itself. Leave "Switch plan" off in the default portal settings (Stripe > Settings > Billing > Customer portal),
+  because a switch made there skips the client check.
 - Coaches subscribe and manage cards on Stripe's own pages (Billing tab). CoachMetric never sees card
   details and sends Stripe only the business id, the coach's email and the price.
 - Access follows Stripe, never the "payment complete" page: Stripe calls `/api/stripe/webhook`, the
@@ -139,12 +154,12 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
 
 | State | What the coach can do |
 | --- | --- |
-| Pilot access (`trialing`) | Everything, up to 30 clients |
-| Active | Everything, up to 30 clients |
-| Checkout started, not paid | Unchanged (pilot access kept) |
+| Pilot access (`trialing`) | Everything, up to 40 clients |
+| Active | Everything, up to the plan's clients |
+| Checkout started, not paid | Unchanged (Starter or pilot access kept) |
 | Payment failed (`past_due`) | Existing clients keep working; adding clients pauses; 7 days to fix the card |
 | Cancelled at period end | Everything until the period ends |
-| Ended (`canceled`) | Records stay; adding clients pauses. Suspend the workspace by hand if needed |
+| Ended | Moves to free Starter. Clients over 5 stay and keep working; adding more waits for room |
 
 Check recent webhook outcomes (no personal data):
 
@@ -171,5 +186,5 @@ Going live needs a separate decision: live keys are refused by the app until the
 - Environment variables (names only): `APP_ENV`, `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive,
   also proves the Stripe webhook's database calls), `STRIPE_SECRET_KEY` (sensitive, test only),
-  `STRIPE_WEBHOOK_SECRET` (sensitive), `STRIPE_PRICE_PROFESSIONAL`.
+  `STRIPE_WEBHOOK_SECRET` (sensitive), `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`, `STRIPE_PRICE_PROFESSIONAL`.
   The Supabase secret key and database password are never put in Vercel.

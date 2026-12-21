@@ -12,9 +12,15 @@ const schema = z
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
     SUPABASE_SECRET_KEY: z.string().min(20).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
-    // P09: Stripe test mode. The webhook secret and the one allowed price for Professional (£39/month).
+    // Stripe test mode. The webhook secret and the monthly price for each paid plan. The two prices must
+    // belong to two different Stripe products (the customer portal needs that to offer a switch).
     STRIPE_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+    STRIPE_PRICE_PRO: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
+    STRIPE_PRICE_ELITE: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
+    // The first £39 price. No longer sold; kept so a subscription still on it is recognised as Pro.
     STRIPE_PRICE_PROFESSIONAL: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
+    // Automated tests only: a loopback stand-in for Stripe's API.
+    STRIPE_API_BASE: z.url().optional(),
     // Invitation email through Resend (P10). Both optional: without them the coach copies the link.
     RESEND_API_KEY: z.string().startsWith('re_').optional(),
     EMAIL_FROM: z.string().min(3).max(120).optional(),
@@ -71,6 +77,8 @@ const schema = z
       fail('WEARABLE_PROVIDER_BASE', 'only for local tests, on a loopback address')
     if (v.AI_PROVIDER_BASE && (v.APP_ENV !== 'local' || !isLoopback(v.AI_PROVIDER_BASE)))
       fail('AI_PROVIDER_BASE', 'only for local tests, on a loopback address')
+    if (v.STRIPE_API_BASE && (v.APP_ENV !== 'local' || !isLoopback(v.STRIPE_API_BASE)))
+      fail('STRIPE_API_BASE', 'only for local tests, on a loopback address')
     if (v.AI_PROVIDER === 'anthropic' && !v.ANTHROPIC_API_KEY) fail('ANTHROPIC_API_KEY', 'needed when AI_PROVIDER is anthropic')
     // P09: live payment keys are refused everywhere until a separate human approval.
     // Secret or restricted keys, test mode only.

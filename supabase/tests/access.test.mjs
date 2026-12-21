@@ -364,7 +364,7 @@ test('invitations stop at the plan capacity', async () => {
   try {
     await assert.rejects(as(U.ownerA, 'select * from public.create_invitation($1,$2)', [W.A, 'over@example.com']), /plan_capacity/)
   } finally {
-    await su("update public.plans set client_places = 30 where code = 'professional'")
+    await su("update public.plans set client_places = 40 where code = 'professional'")
   }
 })
 

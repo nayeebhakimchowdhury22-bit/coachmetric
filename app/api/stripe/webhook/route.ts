@@ -1,18 +1,20 @@
-import Stripe from 'stripe'
+import type Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { env } from '@/lib/env'
 import { handleStripeEvent } from '@/lib/billing/sync'
+import { planForPrice } from '@/lib/billing/plans'
+import { stripe } from '@/lib/billing/stripe'
 
 // Stripe calls this. Nothing is trusted until the signature over the raw body checks out.
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   const e = env()
-  if (!e.STRIPE_SECRET_KEY || !e.STRIPE_WEBHOOK_SECRET || !e.CRON_SECRET)
+  const client = stripe()
+  if (!client || !e.STRIPE_WEBHOOK_SECRET || !e.CRON_SECRET)
     return Response.json({ error: 'not_configured' }, { status: 503 })
   const raw = await request.text()
   const signature = request.headers.get('stripe-signature')
-  const client = new Stripe(e.STRIPE_SECRET_KEY, { maxNetworkRetries: 2, timeout: 10000 })
   let event: Stripe.Event
   try {
     event = client.webhooks.constructEvent(raw, signature ?? '', e.STRIPE_WEBHOOK_SECRET)
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
   const result = await handleStripeEvent(event, {
     rpc: async (fn, args) => await db.rpc(fn, args),
     token: e.CRON_SECRET,
-    allowedPrice: e.STRIPE_PRICE_PROFESSIONAL,
+    planForPrice: (price) => planForPrice(e, price),
     retrieveSubscription: (id) => client.subscriptions.retrieve(id),
   })
   // Event type and outcome only: no customer, amount or address.
