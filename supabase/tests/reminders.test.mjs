@@ -87,7 +87,8 @@ test('daily: queued in the evening for clients with it on who logged nothing tod
 test('daily: logging something before the send cancels it', async () => {
   const d = await today()
   await su("insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value) values ($1, $2, 'steps', $3, 5000)", [WS, C.d1, d])
-  const got = (await anon('select * from public.job_claim_emails($1, 200)', [TOKEN])).filter((r) => r.email.startsWith('rm-'))
+  // Only daily reminders: on a Monday the 09:00 run above also queues the weekly check-in reminder.
+  const got = (await anon('select * from public.job_claim_emails($1, 200)', [TOKEN])).filter((r) => r.email.startsWith('rm-') && r.kind === 'daily_reminder')
   assert.equal(got.length, 0)
   assert.equal((await queued('d1', 'daily_reminder'))[0].status, 'cancelled')
 })
@@ -95,7 +96,7 @@ test('daily: logging something before the send cancels it', async () => {
 test('daily: a reminder left over from an earlier day is not sent', async () => {
   await su("insert into public.email_outbox (user_id, workspace_id, kind, occurrence) values ($1, $2, 'daily_reminder', (now() at time zone 'Europe/London')::date - 1)", [U.d3, WS])
   await setRem(U.coach, C.d3, true, true)
-  const got = (await anon('select * from public.job_claim_emails($1, 200)', [TOKEN])).filter((r) => r.email === 'rm-d3@example.com')
+  const got = (await anon('select * from public.job_claim_emails($1, 200)', [TOKEN])).filter((r) => r.email === 'rm-d3@example.com' && r.kind === 'daily_reminder')
   assert.equal(got.length, 0)
 })
 
