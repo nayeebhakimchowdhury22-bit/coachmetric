@@ -314,6 +314,9 @@ main.auth { max-width: none; margin: 0; padding: 0; min-height: 100vh; min-heigh
 .authbody .btn { width: 100%; }
 .authbody img { border-radius: var(--r-md); background: #fff; padding: 8px; border: 1px solid var(--line); }
 .authfoot { display: flex; align-items: center; gap: 6px; color: var(--mut); margin: 0; font-size: 13px; }
+.authfoot { flex-wrap: wrap; }
+.authfoot .authlegal { margin-left: auto; display: inline-flex; gap: 10px; }
+.authfoot .authlegal a { color: var(--mut); }
 @media (min-width: 768px) {
   main.auth { background: var(--bg); }
   .authform { padding-top: 40px; padding-bottom: 32px; }
@@ -455,6 +458,8 @@ h2.display { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.1; letter-spaci
 
 .lcta p { color: rgb(255 255 255 / .85); margin: 0 0 22px; font-size: 18px; }
 .lfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 36px 20px 48px; }
+.lfoot .flegal { display: inline-flex; gap: 14px; font-size: 14px; }
+.lfoot .flegal a { color: var(--mut); }
 
 .lband { scroll-margin-top: 64px; }
 .loopctl .link, .looprail .loopctl button { width: auto; background: none; border: 0; padding: 6px 4px; display: inline; }

@@ -1,0 +1,18 @@
+/* Public Privacy notice and Terms (components/LegalPage.tsx). One readable column on every screen. */
+main.legal { max-width: 720px; padding: 20px 20px calc(40px + env(safe-area-inset-bottom)); }
+.legaltop { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
+.legaltop .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.legaltop nav { display: flex; gap: 16px; font-size: 14px; }
+.legaltop nav a { color: var(--mut); text-decoration: none; }
+.legaltop nav a[aria-current=page] { color: var(--ink); font-weight: 600; }
+.legaldoc { line-height: 1.6; color: var(--ink2); }
+.legaldoc h1 { font-size: 30px; color: var(--ink); margin: 0 0 4px; letter-spacing: -.01em; }
+.legaldoc h2 { font-size: 18px; color: var(--ink); margin: 32px 0 8px; }
+.legaldoc p { margin: 0 0 12px; }
+.legaldoc table { width: 100%; border-collapse: collapse; margin: 4px 0 16px; font-size: 14px; }
+.legaldoc th, .legaldoc td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.legaldoc thead th, .legaldoc tbody th { color: var(--ink); font-weight: 600; }
+.legaldoc tbody th { width: 34%; }
+.legaldraft { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warn) 9%, var(--card)); color: var(--amber-ink); font-size: 14px; margin-bottom: 24px !important; }
+.legalfoot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }

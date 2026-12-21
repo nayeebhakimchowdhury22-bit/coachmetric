@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { loadMyClient } from '@/lib/app/context'
 import { SignOut } from '@/components/SignOut'
 import { Toggles } from './Toggles'
@@ -45,6 +46,7 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
       <section className="setgroup">
         <h2>Your data</h2>
         <ClientRequests ws={ws} requests={(requests.data ?? []) as Req[]} archived={!!client.archived_at} />
+        <p className="small muted">How your information is used: <Link href="/privacy">privacy notice</Link>.</p>
       </section>
       <section className="setgroup">
         <h2>Account</h2>

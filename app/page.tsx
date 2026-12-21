@@ -6,7 +6,8 @@ import { Story } from '@/components/marketing/Story'
 import { Effects, BackToTop } from '@/components/Effects'
 import { NavMenu } from '@/components/NavMenu'
 import { AppTour } from '@/components/AppTour'
-import { Pricing, CONTACT } from '@/components/Pricing'
+import { Pricing } from '@/components/Pricing'
+import { CONTACT } from '@/lib/legal'
 import './tour.css'
 import './cinema.css'
 
@@ -171,6 +172,7 @@ export default function Landing() {
       <footer className="lfoot lwrap">
         <span className="brand"><Logo size={24} id="cm-logo-foot" /> CoachMetric</span>
         <span className="small muted">Free for up to 5 clients.</span>
+        <nav className="flegal" aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href={`mailto:${CONTACT}`}>Contact</a></nav>
       </footer>
       <BackToTop />
       <Effects scope="landing" />
