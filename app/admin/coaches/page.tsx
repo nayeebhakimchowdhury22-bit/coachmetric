@@ -63,7 +63,7 @@ export default async function FounderCoaches({ searchParams }: { searchParams: P
         <button className="btn small secondary" type="submit">Search</button>
       </form>
       {!rows.length ? <p className="card">{all.length ? 'No coaches match.' : 'No coaches yet.'}</p> : (
-        <section className="card fctable">
+        <section className="card fctable" tabIndex={0} aria-label="Coaches table">
           <table>
             <thead><tr><th scope="col">Coach</th><th scope="col">Plan</th><th scope="col">Places used</th><th scope="col">Clients</th><th scope="col">Open invites</th><th scope="col">New this week</th><th scope="col">Joined</th></tr></thead>
             <tbody>

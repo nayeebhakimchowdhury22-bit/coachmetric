@@ -33,7 +33,9 @@
 
 /* ---------- Home: daily summary ---------- */
 .dsum-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 768px) { .dsum-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+/* an odd tile out on a phone takes the full row; wider, the tiles share one row and a short last row stretches */
+.dsum-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 768px) { .dsum-grid { display: flex; flex-wrap: wrap; } .dsum-grid > li { flex: 1 1 120px; min-width: 0; } }
 .dtile { display: grid; gap: 4px; align-content: start; min-height: 96px; padding: 14px 14px 12px; border-radius: 16px; background: var(--c-surface); border: 1px solid var(--line); color: inherit; text-decoration: none; transition: border-color var(--d1), transform var(--d1) var(--ease); }
 .dtile:hover { border-color: var(--line2); }
 .dtile:active { transform: scale(.985); }
@@ -45,7 +47,9 @@
 .dtile-s { font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
 
 /* ---------- Progress: overview cards ---------- */
-.pgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+/* flex, so a short last row stretches instead of leaving one lonely card */
+.pgrid { display: flex; flex-wrap: wrap; gap: 10px; }
+.pgrid > li { flex: 1 1 300px; min-width: 0; }
 .pcard { display: grid; gap: 6px; padding: 16px; border-radius: var(--c-radius); background: var(--c-surface); border: 1px solid var(--line); color: inherit; text-decoration: none; transition: border-color var(--d1); }
 .pcard:hover { border-color: var(--line2); }
 .pcard-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -168,5 +172,6 @@
 .lxbtns { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .lxbtns .btn { min-height: 48px; border-radius: 12px; }
 .lxbar.is-resting { border-color: color-mix(in oklab, var(--brand) 40%, var(--line)); }
-@media (min-width: 768px) { .lxbar { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; } .lxbar .lxsteps { min-width: 340px; } .lxlog { width: auto; padding-inline: 22px; } .lxbar.is-resting, .lxbar:has(.lxalldone) { grid-template-columns: 1fr auto; } .lxbar .lxrest { justify-items: start; text-align: left; } }
+/* the exercise name keeps at least 140px; the steppers take a fixed band rather than everything left */
+@media (min-width: 768px) { .lxbar { grid-template-columns: minmax(140px, 1fr) minmax(300px, 400px) auto; align-items: center; } .lxlog { width: auto; padding-inline: 22px; } .lxbar.is-resting, .lxbar:has(.lxalldone) { grid-template-columns: 1fr auto; } .lxbar .lxrest { justify-items: start; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .lxprog span, .lxtick { transition: none; } }

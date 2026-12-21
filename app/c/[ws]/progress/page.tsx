@@ -42,7 +42,7 @@ export default async function ClientProgress({ params, searchParams }: { params:
     <div className="mdetail">
       <PageHeader title="Progress" sub={`${workouts.count ?? 0} workout${workouts.count === 1 ? '' : 's'} in the ${per.long}.`} />
       <nav className="mperiod" aria-label="Period">
-        {PERIODS.map((x) => <Link key={x.k} href={`/c/${ws}/progress${x.k === '30' ? '' : `?p=${x.k}`}`} aria-current={x.k === per.k ? 'page' : undefined} aria-label={x.long}>{x.label}</Link>)}
+        {PERIODS.map((x) => <Link key={x.k} href={`/c/${ws}/progress${x.k === '30' ? '' : `?p=${x.k}`}`} aria-current={x.k === per.k ? 'page' : undefined}>{x.label}<span className="sr">, {x.long}</span></Link>)}
       </nav>
       <ul className="pgrid" role="list" style={{ listStyle: 'none', padding: 0 }}>
         {shown.map(({ def, cur, s }) => {

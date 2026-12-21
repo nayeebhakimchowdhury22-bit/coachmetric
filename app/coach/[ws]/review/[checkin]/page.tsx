@@ -284,7 +284,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
 
           <section className="card panel" aria-labelledby="days-h">
             <header className="panelbar"><h2 id="days-h">Day by day</h2><span className="small muted">{loggedDays} of 7 days logged</span></header>
-            <div className="scroll">
+            {/* focusable so keyboard users can scroll the week sideways on a phone */}
+            <div className="scroll" tabIndex={0} role="region" aria-labelledby="days-h">
               <table className="weekgrid">
                 <thead><tr>
                   <th scope="col"><span className="sr">Measure</span></th>

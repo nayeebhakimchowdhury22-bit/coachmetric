@@ -54,7 +54,7 @@ export default async function MetricDetail({ params, searchParams }: { params: P
         {avail.map((d) => <Link key={d.key} href={`/c/${ws}/progress/${d.key}${q}`} aria-current={d.key === def.key ? 'page' : undefined}>{d.label}</Link>)}
       </nav>
       <nav className="mperiod" aria-label="Period">
-        {periods.map((x) => <Link key={x.k} href={`/c/${ws}/progress/${def.key}${x.k === '30' ? '' : `?p=${x.k}`}`} aria-current={x.k === per.k ? 'page' : undefined} aria-label={x.long}>{x.label}</Link>)}
+        {periods.map((x) => <Link key={x.k} href={`/c/${ws}/progress/${def.key}${x.k === '30' ? '' : `?p=${x.k}`}`} aria-current={x.k === per.k ? 'page' : undefined}>{x.label}<span className="sr">, {x.long}</span></Link>)}
       </nav>
 
       {isSleep ? (

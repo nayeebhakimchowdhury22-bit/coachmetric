@@ -31,13 +31,15 @@
 .stnote { color: var(--mut); text-align: center; margin: 12px 0 0; }
 @media (min-width: 960px) {
   .story { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 64px; }
-  .ststeps article { min-height: 72vh; display: flex; flex-direction: column; justify-content: center; opacity: .38; transition: opacity .4s; }
-  .ststeps article.on { opacity: 1; }
+  .ststeps article { min-height: 72vh; display: flex; flex-direction: column; justify-content: center; transition: color .4s; }
+  /* the steps not in view recede by colour, not opacity, so their text keeps 4.5:1 */
+  .ststeps article:not(.on), .ststeps article:not(.on) .stn { color: var(--mut); }
+  .ststeps article:not(.on) h3 { color: var(--mut); font-weight: 500; }
   .stinline { display: none; }
   .ststage { display: block; }
   .ststick { position: sticky; top: 9vh; min-height: 82vh; display: grid; align-content: center; gap: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .ststeps article { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ststeps article, .ststeps article * { transition: none; } }
 
 .stctl { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .stswitch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--raise); border: 1px solid var(--line); }

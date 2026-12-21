@@ -106,7 +106,7 @@
 .adh { display: inline-grid; grid-template-columns: 54px auto; gap: 8px; align-items: center; }
 .adh i { display: block; height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
 .adh i::after { content: ''; display: block; height: 100%; width: var(--w); background: var(--em); }
-.trendup { color: var(--em-ink); } .trenddown { color: var(--rose-ink, #be123c); }
+.trendup { color: var(--em-ink); } .trenddown { color: var(--red-ink); }
 .walerts { display: grid; gap: 10px; }
 .walert { margin: 0; padding: 14px 16px; border-radius: var(--r-lg); border: 1px solid var(--line); }
 .walert.info { border-left-color: var(--s1); }

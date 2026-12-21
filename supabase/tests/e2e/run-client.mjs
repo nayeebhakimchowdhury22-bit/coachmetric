@@ -58,7 +58,7 @@ ok('Today opens with a quiet date control and one main action', await p.locator(
 ok('the daily log is on Today', await p.getByRole('heading', { name: 'Log today' }).isVisible())
 const strip = p.locator('nav.daypick a')
 ok('seven days in the strip, today chosen', (await strip.count()) === 7 && (await strip.last().getAttribute('aria-current')) === 'date')
-ok('a fully logged day says so', /everything logged/.test(await strip.nth(5).getAttribute('aria-label')))
+ok('a fully logged day says so', /everything logged/.test(await strip.nth(5).textContent()))
 const sizes = await p.locator('.scalebtns span, .numfield input, .taskrow, nav.daypick a').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
 ok('tap targets are at least 44 px tall', sizes.every((h) => h >= 44), `smallest ${Math.min(...sizes).toFixed(0)}`)
 const before = await p.locator('.dcicount b').innerText()

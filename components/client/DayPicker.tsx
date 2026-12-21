@@ -13,10 +13,11 @@ export function DayPicker({ base, days, selected, today }: { base: string; days:
         const what = x.state === 'all' ? 'everything logged' : x.state === 'some' ? `${x.logged} of ${x.of} logged` : 'nothing logged'
         return (
           <Link key={x.d} href={x.d === today ? `${base}#daily` : `${base}?date=${x.d}#daily`} className={`dp ${x.state}`}
-            aria-current={x.d === selected ? 'date' : undefined} aria-label={`${x.d === today ? 'Today' : long(x.d)}, ${what}`}>
+            aria-current={x.d === selected ? 'date' : undefined}>
             <span className="dpw">{x.d === today ? 'Today' : wd(x.d)}</span>
             <span className="dpn">{dn(x.d)}</span>
             <span className="dpdot" aria-hidden="true" />
+            <span className="sr">, {long(x.d)}, {what}</span>
           </Link>
         )
       })}

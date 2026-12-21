@@ -16,3 +16,10 @@ Supabase, staging or any real account. Every person and value is invented.
 
 What this does not prove: real Supabase sign-in emails, MFA enrolment and the sign-up hook. Those
 are checked by hand on staging with `docs/staging-script-p05.md`.
+
+## Whole-platform sweep
+
+`run-sweep.mjs` opens every public, coach, client and founder page at 360, 390, 768, 1024 and 1440px in light
+and dark (about 610 views). It fails on sideways scrolling, page or console errors, a missing h1, and any axe
+WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,500-movement catalogue first;
+`SHOTS=<dir>` saves a screenshot of every view; `ONLY=<regex>` limits it to matching paths. Takes about 8 minutes.

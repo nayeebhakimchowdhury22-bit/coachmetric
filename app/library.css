@@ -43,7 +43,7 @@
 }
 .mlib-map { display: grid; gap: 12px; }
 .mlib-maphead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.mlib-maphead .mlib-collapse { margin-left: auto; }
+.mlib-maphead .mlib-collapse { margin-left: auto; white-space: nowrap; }
 .mseg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-md); background: var(--raise); }
 .mseg button { min-height: 36px; min-width: 72px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--mut); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background var(--d1), color var(--d1); }
 .mseg button[aria-pressed=true] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(24 24 27 / .12), 0 0 0 1px var(--line); }
@@ -79,7 +79,7 @@
 .mlib-count { margin: 2px 0 0; font-size: 13px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .mlib-chips, .mlib-active { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .mchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
-.mchip.on { background: var(--fig-on); border-color: var(--fig-on); color: var(--onem); }
+.mchip.on { background: var(--em); border-color: var(--em); color: var(--onem); }
 .mchip svg { opacity: .85; }
 .mchip:hover { border-color: var(--ink2); }
 .mlib-peek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--sel); font-size: 14px; }
