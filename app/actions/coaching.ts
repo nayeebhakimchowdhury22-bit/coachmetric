@@ -31,12 +31,15 @@ export async function saveReviewDraft(ws: string, checkinId: string, revision: n
 }
 
 // Sends the saved draft. The same send key twice sends once. withNote (AI assistance on) also sends the coach's
-// personal note, through send_review_with_note; otherwise the original send_review runs unchanged.
-export async function sendReview(ws: string, checkinId: string, sendKey: string, revision: number, withNote = false): Promise<R> {
+// personal note, through send_review_with_note; otherwise the original send_review runs unchanged. withVideo (a
+// finished video is attached) sends through send_review_with_video, where the video alone is enough.
+export async function sendReview(ws: string, checkinId: string, sendKey: string, revision: number, withNote = false, withVideo = false): Promise<R> {
   const p = z.object({ ws: uuid, c: uuid, k: uuid, rev: z.number().int().positive() }).safeParse({ ws, c: checkinId, k: sendKey, rev: revision })
   if (!p.success) return { ok: false, error: friendlyError('draft_conflict') }
   const supabase = await userClient()
-  const { error } = await supabase.rpc(withNote ? 'send_review_with_note' : 'send_review', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev })
+  const { error } = withVideo
+    ? await supabase.rpc('send_review_with_video', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev, with_note: withNote })
+    : await supabase.rpc(withNote ? 'send_review_with_note' : 'send_review', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev })
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/coach/${p.data.ws}`, 'layout')
   return { ok: true }

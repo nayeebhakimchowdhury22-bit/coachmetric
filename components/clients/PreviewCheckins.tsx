@@ -33,6 +33,7 @@ export async function PreviewCheckins({ supabase, ws, clientId, clientName, toda
       supabase.from('review_drafts').select('revision, template_ids, actions, steps_target, updated_at').eq('checkin_id', waitingId).maybeSingle(),
       supabase.from('client_targets').select('target').eq('client_id', clientId).eq('metric_key', 'steps').is('ends_on', null).maybeSingle(),
       ai ? supabase.from('review_drafts').select('note').eq('checkin_id', waitingId).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from('checkin_videos').select('id, duration_s, size_bytes, status').eq('checkin_id', waitingId).maybeSingle(),
     ]) : Promise.resolve(null),
   ])
   type Q = { questionnaire_id: string; key: string; prompt: string; position: number; kind: string; required: boolean; min_value: number | null; max_value: number | null; unit: string | null }
@@ -79,7 +80,10 @@ export async function PreviewCheckins({ supabase, ws, clientId, clientName, toda
           <ReviewWorkspace ws={ws} checkinId={waitingId} clientName={clientName} templates={composer[0].data ?? []} actionTemplates={composer[1].data ?? []}
             draft={(composer[2].data ? { ...composer[2].data, note: (composer[4].data as { note: string | null } | null)?.note ?? null } : null) as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
             currentSteps={composer[3].data ? Number(composer[3].data.target) : null} next={next} key={waitingId} doneHref={doneHref} nextLabel="client"
-            ai={ai ? { clientId } : undefined} />
+            ai={ai ? { clientId } : undefined} video={(() => {
+              const v = composer[5].data as { id: string; duration_s: number; size_bytes: number; status: string } | null
+              return v?.status === 'ready' ? { id: v.id, duration_s: v.duration_s, size_bytes: Number(v.size_bytes) } : null
+            })()} />
         </section>
       ) : null}
     </>

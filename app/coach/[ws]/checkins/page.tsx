@@ -1,4 +1,7 @@
 import Link from 'next/link'
+import { after } from 'next/server'
+import { drainVideoPurge } from '@/lib/app/video-server'
+import { userClient } from '@/lib/supabase/server'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { loadClientRow, type ProfileClient } from '@/lib/app/client-profile'
 import { ClientPreview } from '@/components/clients/ClientPreview'
@@ -37,6 +40,10 @@ export default async function Checkins({ params, searchParams }: { params: Promi
   const view: View = VIEWS.some((v) => v.key === sp.view) ? (sp.view as View) : 'waiting'
   const q = (sp.q ?? '').slice(0, 80)
   const range = pickRange(sp.range)
+  // After the page is sent: remove any reply-video files left queued (erased clients, replaced videos).
+  // (The client is made now: a page can't read the request's cookies from inside after().)
+  const purger = await userClient()
+  after(() => drainVideoPurge(purger, ws))
   const order = sp.order === 'oldest' || sp.order === 'newest' ? sp.order : null
   const { supabase, today, workspace } = await loadCoach(ws)
   const tz = workspace.time_zone

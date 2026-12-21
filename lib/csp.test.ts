@@ -27,3 +27,12 @@ test('development adds eval for hot reload only', () => {
 test('frames only from this site and YouTube\'s privacy-enhanced player', () => {
   assert.equal(rule('frame-src'), "frame-src 'self' https://www.youtube-nocookie.com")
 })
+
+test('media plays from this site, recordings in progress and the Supabase origin only', () => {
+  assert.equal(rule('media-src'), "media-src 'self' blob: https://ref.supabase.example.com")
+})
+
+test('https everywhere in production; a local http Supabase is left as it is', () => {
+  assert.match(csp, /upgrade-insecure-requests/)
+  assert.doesNotMatch(contentSecurityPolicy('n', 'http://127.0.0.1:54321'), /upgrade-insecure-requests/)
+})
