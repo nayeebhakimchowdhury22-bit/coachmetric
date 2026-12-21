@@ -1,5 +1,7 @@
 // One way out to the email provider (Resend's HTTPS API). Callers pass finished content.
 // Logs carry a label and a status code only: never addresses, links, content or the response body.
+// Replies go to the CoachMetric inbox unless the caller names another address (a coach who chose to take replies).
+import { CONTACT } from '../legal.ts'
 
 export type ProviderResult =
   | { sent: true; providerId: string | null }
@@ -20,7 +22,7 @@ export async function sendViaResend(opts: {
         'Idempotency-Key': opts.idempotencyKey,
       },
       body: JSON.stringify({ from: opts.from, to: [opts.to], subject: opts.subject, text: opts.text, html: opts.html,
-        ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) }),
+        reply_to: opts.replyTo || CONTACT }),
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) {

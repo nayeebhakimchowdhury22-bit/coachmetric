@@ -32,6 +32,8 @@ test('reminder emails are generic: no names, no measurements, link to sign-in on
     const words = m.html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ')
     assert.doesNotMatch(m.text + words, /\b(weight|kg|sleep|steps|energy|hunger)\b/i)
     assert.doesNotMatch(m.html, /<img|<script/i)
+    assert.match(m.text, /info@coachmetric\.com/)
+    assert.match(m.html, /info@coachmetric\.com/)
   }
 })
 

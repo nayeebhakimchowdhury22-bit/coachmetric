@@ -58,14 +58,14 @@ test('a pale brand colour still gives a readable button', () => {
   assert.match(m.html, /background-color:#facc15;color:#0e1b16/)
 })
 
-test('reply-to is used only when the coach opts in', async () => {
+test('replies reach the coach only when they opt in; otherwise the CoachMetric inbox', async () => {
   const seen: RequestInit[] = []
   const ok = (async (_u: unknown, init: RequestInit) => { seen.push(init); return new Response('{}', { status: 200 }) }) as typeof fetch
   const base = { apiKey: 're_test', from: 'x@send.example.com', to: 'a@example.com', business: 'B', link, fetchImpl: ok }
   await sendInviteEmail({ ...base, idempotencyKey: 'r1' })
   await sendInviteEmail({ ...base, idempotencyKey: 'r2', replyTo: 'coach@example.com' })
   const [a, b] = seen.map((s) => JSON.parse(String(s.body)))
-  assert.equal(a.reply_to, undefined)
+  assert.equal(a.reply_to, 'info@coachmetric.com')
   assert.doesNotMatch(a.text, /reply to this email/)
   assert.equal(b.reply_to, 'coach@example.com')
   assert.match(b.text, /You can reply to this email to reach B\./)
