@@ -156,7 +156,7 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress, lo
         <input type="checkbox" checked={v.invite_reply_to} onChange={(e) => change({ invite_reply_to: e.target.checked })} />
         <span>Let clients reply to invitation emails<br /><span className="small muted">
           {replyAddress ? <>Replies go to your sign-in address, {replyAddress}, which clients will then see. </> : null}
-          Off by default, so your address stays private.</span></span>
+          Off by default, so your address stays private and replies go to CoachMetric support instead.</span></span>
       </label>
       <InvitePreview model={model} html={mailHtml} replyAddress={v.invite_reply_to ? replyAddress : null} />
     </div>
