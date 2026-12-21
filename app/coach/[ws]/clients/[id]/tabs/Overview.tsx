@@ -6,6 +6,8 @@ import { loadDaily, dailyPoints } from '@/lib/app/client-series'
 import { DayGrid } from '@/components/charts/DayGrid'
 import { Series } from '@/components/charts/Series'
 import { Icon, type IconName } from '@/components/Icon'
+import { aiOn } from '@/lib/ai/server'
+import { ClientAiSection } from '@/components/ai/ClientAiSection'
 import { dayLabel, type Ctx } from './ctx'
 
 const ago = (iso: string, now: Date, tz: string) => {
@@ -17,7 +19,8 @@ const ago = (iso: string, now: Date, tz: string) => {
 
 export async function OverviewTab({ supabase, ws, id, client, row, today, units, tz }: Ctx) {
   const gridFrom = addDays(weekStart(today), -7 * 25) // 26 weeks, Monday first
-  const [daily, workouts, sessions, checkins, done] = await Promise.all([
+  const [ai, daily, workouts, sessions, checkins, done] = await Promise.all([
+    aiOn(supabase, ws),
     loadDaily(supabase, id, gridFrom, today),
     supabase.from('workout_logs').select('id, local_date, completed_at, programme_sessions(name)').eq('client_id', id).gte('local_date', gridFrom).order('local_date', { ascending: false }).limit(200),
     client.archived_at ? Promise.resolve({ data: [] }) : supabase.rpc('calendar_sessions', { ws, client: id, from_d: today, to_d: addDays(today, 6) }),
@@ -85,6 +88,12 @@ export async function OverviewTab({ supabase, ws, id, client, row, today, units,
         ) : null}
       </div>
       <div className="stack">
+        {ai ? (
+          <section className="card panel" id="ai-summary">
+            <div className="panelbar"><h2>Weekly summary</h2><span className="small muted">Coach only</span></div>
+            <ClientAiSection supabase={supabase} ws={ws} clientId={id} clientName={client.display_name} today={today} />
+          </section>
+        ) : null}
         <section className="card panel">
           <div className="panelbar"><h2>Last 7 days</h2></div>
           <dl className="kvlist">

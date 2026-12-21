@@ -16,6 +16,8 @@ import { Icon } from '@/components/Icon'
 import { statusOf } from '@/lib/app/queue'
 import { DeviceWeek } from '@/components/wearables/DeviceWeek'
 import '@/app/wearables.css'
+import '@/app/ai.css'
+import { aiOn } from '@/lib/ai/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +34,13 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name, created_at), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
+  // AI assistance (off unless switched on for the workspace): the personal note, read separately so the page is
+  // unchanged when the feature is off.
+  const ai = await aiOn(supabase, ws)
+  const [noteDraft, noteSent] = ai ? await Promise.all([
+    supabase.from('review_drafts').select('note').eq('checkin_id', c.id).maybeSingle(),
+    supabase.from('checkin_reviews').select('note').eq('checkin_id', c.id).maybeSingle(),
+  ]) : [null, null]
   const weekEnd = addDays(c.week_start, 6)
   const joined = String((c.client_profiles as unknown as { created_at: string }).created_at).slice(0, 10)
   // The weight chart: up to 12 weeks ending with this check-in's week, carried on to today when the
@@ -383,6 +392,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               <header className="panelbar"><h2 id="sent-h">Feedback sent</h2><span className="small muted">{stamp(review.reviewed_at, tz)}</span></header>
               <div className="panelbody">
                 <p className="small">{review.acknowledged_at ? <><span className="sbadge reviewed">Read</span> {stamp(review.acknowledged_at, tz)}</> : <span className="sbadge muted">Not read yet</span>}</p>
+                {noteSent?.data?.note ? <p className="sentnote" style={{ whiteSpace: 'pre-wrap' }}>{noteSent.data.note}</p> : null}
                 <ol className="sentlist">{[...review.checkin_review_items].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ol>
                 {actions.data?.length ? <><h3>Actions</h3><ActionList items={actions.data} /></> : null}
               </div>
@@ -393,9 +403,10 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
             </section>
           ) : (
             <ReviewWorkspace ws={ws} checkinId={c.id} clientName={name} templates={templates.data ?? []} actionTemplates={actionTemplates.data ?? []}
-              draft={draft.data as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
+              draft={(draft.data ? { ...draft.data, note: noteDraft?.data?.note ?? null } : null) as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
               currentSteps={steps.data ? Number(steps.data.target) : null}
-              next={nextUp ? { href: reviewHref(nextUp.checkin_id), name: nextUp.display_name } : null} />
+              next={nextUp ? { href: reviewHref(nextUp.checkin_id), name: nextUp.display_name } : null}
+              ai={ai ? { clientId: c.client_id } : undefined} />
           )}
         </div>
       </div>

@@ -4,13 +4,16 @@ import { DAYS } from '@/lib/app/calendar'
 import { Series } from '@/components/charts/Series'
 import { AssignForm } from '../ClientControls'
 import { ScheduleForm } from '../ScheduleForm'
+import { aiOn } from '@/lib/ai/server'
+import { TrainingInsights } from '@/components/ai/TrainingInsights'
 import { label, dayLabel, type Ctx } from './ctx'
 
 const WEEKS = 12
 
 export async function TrainingTab({ supabase, ws, id, client, row, today }: Ctx) {
   const to = weekStart(today), from = addDays(to, -7 * (WEEKS - 1))
-  const [weekly, assignments, versions, rules, recent] = await Promise.all([
+  const [ai, weekly, assignments, versions, rules, recent] = await Promise.all([
+    aiOn(supabase, ws),
     supabase.rpc('training_weekly', { client: id, from_week: from, to_week: to }),
     supabase.from('programme_assignments').select('id, version_id, starts_on, ends_on, programme_versions(version, programmes(name))').eq('client_id', id).order('starts_on', { ascending: false }).limit(5),
     supabase.from('programme_versions').select('id, version, programmes!inner(name, archived_at)').eq('workspace_id', ws).not('published_at', 'is', null).is('programmes.archived_at', null).order('created_at', { ascending: false }).limit(50),
@@ -66,6 +69,7 @@ export async function TrainingTab({ supabase, ws, id, client, row, today }: Ctx)
           ) : <p className="panelempty">No programme yet.</p>}
           {live ? <div className="panelbody"><AssignForm ws={ws} clientId={id} today={today} versions={(versions.data ?? []).map((v) => ({ id: v.id, label: vName(v) }))} /></div> : null}
         </section>
+        {ai ? <TrainingInsights supabase={supabase} ws={ws} clientId={id} today={today} settings={ai} /> : null}
         <section className="card panel">
           <div className="panelbar"><h2>Recent workouts</h2></div>
           {!recent.data?.length ? <p className="panelempty">No workouts logged yet.</p> : (

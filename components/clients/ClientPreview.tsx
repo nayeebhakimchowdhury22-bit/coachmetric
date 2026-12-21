@@ -10,6 +10,7 @@ import { DayStrip } from '../charts/DayGrid'
 import { Drawer } from './Drawer'
 import { NextCheckin, initials, short, signedWeight } from './bits'
 import { InlineTarget } from './InlineTarget'
+import { ClientAiSection } from '../ai/ClientAiSection'
 
 export type PreviewNav = { prevHref: string | null; nextHref: string | null; prevName: string | null; nextName: string | null; at: number; total: number; view: string }
 
@@ -17,8 +18,9 @@ export type PreviewNav = { prevHref: string | null; nextHref: string | null; pre
 // averages against targets (editable in place), open actions and the next planned sessions. From the
 // Clients list it also steps to the previous or next client in the same filtered list, and carries
 // the latest check-ins and the reply composer (children).
-export async function ClientPreview({ supabase, ws, row, today, units, closeHref, nav, children }: {
+export async function ClientPreview({ supabase, ws, row, today, units, closeHref, nav, children, ai = false }: {
   supabase: SupabaseClient; ws: string; row: DirRow; today: string; units: Units; closeHref: string; nav?: PreviewNav; children?: React.ReactNode
+  ai?: boolean // AI assistance on: weekly summary and "Ask about this client"
 }) {
   const id = row.id
   const from = addDays(today, -27)
@@ -76,6 +78,8 @@ export async function ClientPreview({ supabase, ws, row, today, units, closeHref
         {row.checkinId ? <Link className="btn secondary" href={`/coach/${ws}/review/${row.checkinId}`}><Icon name="check" size={15} /> Full review</Link> : null}
         <Link className="btn secondary" href={`/coach/${ws}/messages/${id}`}><Icon name="message" size={15} /> Message</Link>
       </div>
+
+      {ai ? <section className="pvsec" aria-label="Summary and questions"><ClientAiSection supabase={supabase} ws={ws} clientId={id} clientName={row.name} today={today} compact /></section> : null}
 
       <section className="pvsec" aria-labelledby="pv-log">
         <h3 id="pv-log">Last 14 days</h3>

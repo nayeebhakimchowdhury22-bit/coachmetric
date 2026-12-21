@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { Icon } from '@/components/Icon'
 import { useRouter } from 'next/navigation'
-import { saveReviewDraft, sendReview, type DraftInput } from '@/app/actions/coaching'
+import { saveReviewDraft, saveReviewNote, sendReview, type DraftInput } from '@/app/actions/coaching'
+import { DraftPanel } from '@/components/ai/DraftPanel'
 
 const GROUPS: Record<string, string> = { encourage: 'Encourage', adjust: 'Adjust', support: 'Support' }
 type Template = { id: string; grp: string; body: string }
 type ActionT = { id: string; body: string }
-type Draft = { revision: number; template_ids: string[]; actions: { template_id: string; due_on: string }[]; steps_target: number | null; updated_at: string } | null
+type Draft = { revision: number; template_ids: string[]; actions: { template_id: string; due_on: string }[]; steps_target: number | null; updated_at: string; note?: string | null } | null
 
 const addDays = (iso: string, n: number) => {
   const [y, m, d] = iso.split('-').map(Number)
@@ -15,12 +16,14 @@ const addDays = (iso: string, n: number) => {
 }
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in' }: {
+export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in', ai }: {
   ws: string; checkinId: string; clientName: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
   // The next check-in still waiting for a reply, if any, so the coach can carry on straight away.
   next: { href: string; name: string } | null
   doneHref?: string // where to go after sending when there is no next one (default: the check-ins list)
   nextLabel?: 'check-in' | 'client'
+  // AI assistance on: a personal note on the reply and a suggested draft beside it. Absent, nothing changes.
+  ai?: { clientId: string }
 }) {
   const router = useRouter()
   const [picked, setPicked] = useState<string[]>(draft?.template_ids ?? [])
@@ -34,6 +37,10 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   const [pending, start] = useTransition()
   const [goNext, setGoNext] = useState(true)
   const [find, setFind] = useState('')
+  const [note, setNote] = useState<string>(draft?.note ?? '')
+  const [noteDirty, setNoteDirty] = useState(false)
+  const [fromAi, setFromAi] = useState(false)
+  const [checked, setChecked] = useState(false)
   const sendKey = useRef<string>('')
   const revRef = useRef(revision)
   revRef.current = revision
@@ -44,6 +51,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
     setPicked(draft?.template_ids ?? []); setActions(draft?.actions ?? [])
     setSteps(draft?.steps_target ? String(draft.steps_target) : ''); setRevision(draft?.revision ?? null)
     setSavedAt(draft?.updated_at ?? null); setDirty(false)
+    setNote(draft?.note ?? ''); setNoteDirty(false)
   }, [draft?.revision]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const stepsNum = steps.trim() === '' ? null : Number(steps)
@@ -60,9 +68,16 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         if (r.conflict) router.refresh()
         return null
       }
-      setRevision(r.revision); revRef.current = r.revision
+      let rev = r.revision
+      if (ai && noteDirty) {
+        const n = await saveReviewNote(ws, checkinId, rev, note)
+        if (!n.ok) { setRevision(rev); revRef.current = rev; setMsg(n.error); if (n.conflict) router.refresh(); return null }
+        rev = n.revision
+        setNoteDirty(false)
+      }
+      setRevision(rev); revRef.current = rev
       setSavedAt(new Date().toISOString()); setDirty(false)
-      return r.revision
+      return rev
     } catch {
       setMsg("We couldn't save. Check your connection and try again.")
       return null
@@ -74,7 +89,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
     if (!dirty || stepsBad || saving) return
     const t = setTimeout(() => { void save() }, 1500)
     return () => clearTimeout(t)
-  }, [dirty, picked, actions, steps]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dirty, picked, actions, steps, note]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ctrl or Cmd + S saves the draft straight away instead of the browser saving the page.
   const saveRef = useRef(save)
@@ -115,13 +130,14 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   return (
     <form className="card panel composer" aria-labelledby="reply-h" onSubmit={(e) => {
       e.preventDefault(); setMsg(null)
-      if (!picked.length) return setMsg('Choose at least one message.')
+      if (!picked.length && !(ai && note.trim())) return setMsg(ai ? 'Choose at least one message or write a personal note.' : 'Choose at least one message.')
+      if (ai && fromAi && note.trim() && !checked) return setMsg(`Tick the box to confirm you have read the note and it is right for ${clientName}.`)
       if (stepsBad) return setMsg('Enter a steps target between 1,000 and 40,000, or leave it empty.')
       start(async () => {
         const rev = dirty || revRef.current === null ? await save() : revRef.current
         if (rev === null) return
         try {
-          const r = await sendReview(ws, checkinId, sendKey.current, rev)
+          const r = await sendReview(ws, checkinId, sendKey.current, rev, !!ai)
           if (!r.ok) { setMsg(r.error); router.refresh(); return }
           router.push(next && goNext ? next.href : doneHref ?? `/coach/${ws}/checkins`, { scroll: nextLabel !== 'client' })
         } catch { setMsg("We couldn't confirm it was sent. Press Send again: it will only go once.") }
@@ -164,6 +180,21 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
           })}
           {!shown ? <p className="small muted">No messages match “{find}”.</p> : null}
         </section>
+
+        {ai ? (
+          <section className="cmpsec ainote" aria-labelledby="note-h">
+            <div className="cmphead"><h3 id="note-h">Personal note</h3><span className="small muted">optional, shown above your messages</span></div>
+            <DraftPanel ws={ws} checkinId={checkinId} clientId={ai.clientId} clientName={first} noteEmpty={!note.trim()}
+              onInsert={(t, mode) => { touch(); setNoteDirty(true); setFromAi(true); setChecked(false); setNote((n) => (mode === 'append' && n.trim() ? `${n.trimEnd()}\n\n${t}` : t).slice(0, 1200)) }} />
+            <label className="field">
+              <span>Your note to {first}</span>
+              <textarea value={note} maxLength={1200} onChange={(e) => { touch(); setNoteDirty(true); setChecked(false); setNote(e.target.value) }} placeholder="Write in your own words, or insert the suggested reply and edit it." />
+            </label>
+            {fromAi && note.trim() ? (
+              <label className="check small"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>I have read this note and it is right for {clientName}</span></label>
+            ) : null}
+          </section>
+        ) : null}
 
         <section className="cmpsec" aria-labelledby="act-h">
           <div className="cmphead"><h3 id="act-h">Actions for this week</h3><span className="small muted">{actions.length} of 5, optional</span></div>
@@ -209,7 +240,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         ) : null}
         <div className="row">
           <button className="btn secondary" type="button" disabled={saving || pending || stepsBad} onClick={() => { void save() }} title="Ctrl or Cmd + S">Save draft</button>
-          <button className="btn" type="submit" disabled={pending}>{pending ? 'Sending…' : 'Send to client'}</button>
+          <button className="btn" type="submit" disabled={pending}>{pending ? 'Sending…' : ai ? `Send to ${first}` : 'Send to client'}</button>
         </div>
       </footer>
     </form>

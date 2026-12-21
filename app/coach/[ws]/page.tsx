@@ -13,6 +13,9 @@ import { Icon, type IconName } from '@/components/Icon'
 import { Kpi } from '@/components/Kpi'
 import { EmptyState } from '@/components/PageHeader'
 import { AdherenceChart } from '@/components/AdherenceChart'
+import { aiOn } from '@/lib/ai/server'
+import { SignalActions, CheckNow } from '@/components/ai/SignalActions'
+import '@/app/ai.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,7 +49,7 @@ async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[
 
 // Coach command centre: what needs doing now (attention queue), the few numbers that describe the
 // coaching business this week, and what is coming up. Every figure states its period.
-export default async function CoachToday({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ range?: string; preview?: string }> }) {
+export default async function CoachToday({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ range?: string; preview?: string; attn?: string }> }) {
   const { ws } = await params
   const sp = await searchParams
   const range = RANGES.includes(sp.range ?? '') ? sp.range! : '8'
@@ -87,6 +90,11 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     latestAlerts(supabase, ws, true, 8).catch(() => []),
   ])
   if (queue.error) throw new Error('load_failed')
+  // AI assistance: the "Needs review" filter reads stored signals; nothing is computed or sent on page load.
+  const ai = await aiOn(supabase, ws)
+  type Sig = { id: string; client_id: string; kind: string; title: string; detail: string; owner_side: string; evidence: { label: string; href: string }[]; observed_on: string; status: string; snoozed_until: string | null; last_seen: string }
+  const sigRows = ai ? ((await supabase.from('ai_signals').select('id, client_id, kind, title, detail, owner_side, evidence, observed_on, status, snoozed_until, last_seen')
+    .eq('workspace_id', ws).in('status', ['open', 'snoozed']).order('observed_on', { ascending: false }).limit(500)).data ?? []) as Sig[] : []
 
   const reviews = (queue.data ?? []) as { checkin_id: string; client_id: string; display_name: string; week_start: string; submitted_at: string }[]
   const draftIds = new Set((drafts.data ?? []).map((d) => d.checkin_id as string))
@@ -134,14 +142,21 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     { icon: 'clipboard', title: 'Planned clients to invite', count: planned.count ?? 0, href: `/coach/${ws}/invite` },
   ].filter((t) => t.count > 0) as { icon: IconName; title: string; count: number; href: string }[]
 
+  const signals = sigRows.filter((g) => names.has(g.client_id) && (g.status === 'open' || (g.snoozed_until !== null && g.snoozed_until <= today)))
+  const byClient = [...new Set(signals.map((g) => g.client_id))].map((id) => ({ id, name: names.get(id)!, items: signals.filter((g) => g.client_id === id) }))
+    .sort((a, b) => (b.items.some((g) => g.kind === 'concern') ? 1 : 0) - (a.items.some((g) => g.kind === 'concern') ? 1 : 0) || b.items.length - a.items.length || a.name.localeCompare(b.name))
+  const lastChecked = sigRows.reduce<string | null>((m, g) => (!m || g.last_seen > m ? g.last_seen : m), null)
+  const reviewMode = !!ai && sp.attn === 'review'
+  const keep = `${range !== '8' ? `range=${range}&` : ''}${reviewMode ? 'attn=review&' : ''}`
   // Quick look at one client from the attention queue, without leaving Today.
   const pvId = sp.preview && uuid.safeParse(sp.preview).success && names.has(sp.preview) ? sp.preview : null
+  const sideLabel = (g: Sig) => (g.owner_side === 'coach' ? 'Awaiting coach' : 'Awaiting client')
   let previewEl: React.ReactNode = null
   if (pvId) {
     const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
     if (pc) {
       const row = await loadClientRow(supabase, ws, pc as ProfileClient, today, tz)
-      previewEl = <ClientPreview supabase={supabase} ws={ws} row={row} today={today} units={workspace.units} closeHref={`/coach/${ws}${range !== '8' ? `?range=${range}` : ''}`} />
+      previewEl = <ClientPreview supabase={supabase} ws={ws} row={row} today={today} units={workspace.units} closeHref={`/coach/${ws}${keep ? `?${keep.slice(0, -1)}` : ''}`} ai={!!ai} />
     }
   }
 
@@ -187,10 +202,49 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
           <section className="card panel" aria-labelledby="attn-h">
             <header className="panelbar">
               <h2 id="attn-h">Needs your attention</h2>
-              {attention.length ? <span className="tcount">{attention.length}</span> : null}
-              <Link className="small" href={view('needsyou')}>Open as a list</Link>
+              {ai ? (
+                <nav className="segl" aria-label="Show">
+                  <Link href={`/coach/${ws}${range !== '8' ? `?range=${range}` : ''}`} scroll={false} aria-current={!reviewMode ? 'page' : undefined}>All {attention.length}</Link>
+                  <Link href={`/coach/${ws}?${range !== '8' ? `range=${range}&` : ''}attn=review`} scroll={false} aria-current={reviewMode ? 'page' : undefined}>Needs review {byClient.length}</Link>
+                </nav>
+              ) : attention.length ? <span className="tcount">{attention.length}</span> : null}
+              {!reviewMode ? <Link className="small" href={view('needsyou')}>Open as a list</Link> : null}
             </header>
-            {!list.length ? (
+            {reviewMode ? (
+              <>
+                <p className="small muted panelnote">Signals from fixed rules over your records: adherence drops, possible plateaus, quiet spells, overdue check-ins and check-ins that mention pain. {byClient.length} client{byClient.length === 1 ? '' : 's'}, {signals.length} signal{signals.length === 1 ? '' : 's'}. Marking one reviewed does not reply to a check-in.</p>
+                {!byClient.length ? (
+                  <EmptyState icon="checkCircle" title="Nothing to review">
+                    <p>{lastChecked ? 'No open signals. Snoozed and dismissed ones come back only if something new happens.' : 'Not checked yet. Signals are checked each morning, or check now.'}</p>
+                  </EmptyState>
+                ) : (
+                  <ul className="aisig">
+                    {byClient.map((c) => (
+                      <li key={c.id}>
+                        <span className="avatar" aria-hidden="true">{initials(c.name)}</span>
+                        <div className="aiwho">
+                          <Link href={`/coach/${ws}/clients/${c.id}`}>{c.name}</Link>
+                          <ul className="aireasons">
+                            {c.items.map((g) => (
+                              <li key={g.id}>
+                                <span><strong>{g.title}</strong> <span className={`sbadge ${g.kind === 'concern' ? 'overdue' : g.owner_side === 'coach' ? 'pending' : 'skip'}`}>{g.kind === 'concern' ? 'For your review' : sideLabel(g)}</span> <span className="small muted">{label(g.observed_on)}</span></span>
+                                <span className="aiwhy">{g.detail}</span>
+                                <span className="airow">
+                                  <Link className="btn small secondary" id={`pv-${c.id}`} href={`/coach/${ws}?${keep}preview=${c.id}`} scroll={false} aria-label={`Preview ${c.name}`}>Preview</Link>
+                                  {g.evidence.map((e) => <Link key={e.href} className="small" href={e.href}>{e.label}</Link>)}
+                                  <SignalActions ws={ws} id={g.id} today={today} label={`${g.title}, ${c.name}`} />
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="panelfoot"><span className="small muted">{lastChecked ? `Last checked ${ago(lastChecked, now)}` : 'Not checked yet'}</span> <CheckNow ws={ws} /></p>
+              </>
+            ) : !list.length ? (
               <EmptyState photo="together" icon="userPlus" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}>Invite your first client</Link>}>
                 <p>Clients you invite show up here when a check-in is waiting or they go quiet.</p>
               </EmptyState>
@@ -210,7 +264,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
                     {r.checkinId
                       ? <Link className="btn small secondary" href={`/coach/${ws}/review/${r.checkinId}`}>Review</Link>
                       : <Link className="btn small secondary" href={`/coach/${ws}/clients/${r.client.id}`} aria-label={`Open ${r.client.name}`}>Open</Link>}
-                    <Link className="iconbtn" id={`pv-${r.client.id}`} href={`/coach/${ws}?${range !== '8' ? `range=${range}&` : ''}preview=${r.client.id}`} scroll={false}
+                    <Link className="iconbtn" id={`pv-${r.client.id}`} href={`/coach/${ws}?${keep}preview=${r.client.id}`} scroll={false}
                       aria-label={`Preview ${r.client.name}`} title="Preview"><Icon name="panel" size={16} /></Link>
                   </li>
                 ))}

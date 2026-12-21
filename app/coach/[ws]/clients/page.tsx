@@ -11,6 +11,9 @@ import { PreviewCheckins } from '@/components/clients/PreviewCheckins'
 import { ClientsTable } from '@/components/clients/ClientsTable'
 import { RowKeys } from '@/components/clients/RowKeys'
 import { Logged, NextCheckin, Rate, initials, short, since } from '@/components/clients/bits'
+import { aiOn } from '@/lib/ai/server'
+import { AskBox } from '@/components/ai/AskBox'
+import '@/app/ai.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +30,7 @@ export default async function Clients({ params, searchParams }: { params: Promis
   const { ws } = await params
   const sp = await searchParams
   const { supabase, workspace, today } = await loadCoach(ws)
-  const [{ rows, programmes }, userId] = await Promise.all([loadDirectory(supabase, ws, today, workspace.time_zone), currentUserId()])
+  const [{ rows, programmes }, userId, ai] = await Promise.all([loadDirectory(supabase, ws, today, workspace.time_zone), currentUserId(), aiOn(supabase, ws)])
 
   const f: Filters = {
     q: (sp.q ?? '').trim().slice(0, 80), view: pickView(sp.view, sp.status, sp.archived),
@@ -155,6 +158,16 @@ export default async function Clients({ params, searchParams }: { params: Promis
         </span>
       </form>
 
+      {ai ? (
+        <details className="aisrc aiaskall" key={`${ws}:${userId}`}>
+          <summary>Ask about my clients</summary>
+          <AskBox ws={ws} clientId={null} contextKey={`${ws}:${userId}`} label="Ask about my clients"
+            scopeText={`Answers cover the ${activeCount} active client${activeCount === 1 ? '' : 's'} you coach. The ${v.label} view${filtered ? ' and the filters above are' : ' is'} not applied to answers; a result that matches a saved view links to it.`}
+            placeholder="For example: which clients still need my feedback?"
+            examples={['Which clients still need my feedback?', 'Who completed fewer than 70% of their planned workouts in the last 14 days?', 'Which programmes finish in the next 10 days?']} />
+        </details>
+      ) : null}
+
       {filtered ? (
         <p className="filtersum small muted">{found.length} of {viewCounts(rows)[f.view]} {found.length === 1 ? 'client matches' : 'clients match'}. <Link href={href({ q: '', goal: '', programme: '', page: '' })}>Clear filters</Link></p>
       ) : null}
@@ -210,10 +223,10 @@ export default async function Clients({ params, searchParams }: { params: Promis
       <RowKeys within="#dir" />
 
       {previewRow ? (
-        <ClientPreview supabase={supabase} ws={ws} row={previewRow} today={today} units={workspace.units} closeHref={href({ preview: '' })}
+        <ClientPreview supabase={supabase} ws={ws} row={previewRow} today={today} units={workspace.units} closeHref={href({ preview: '' })} ai={!!ai}
           nav={nb && nb.at >= 0 ? { prevHref: nb.prev ? pvHref(nb.prev) : null, nextHref: nb.next ? pvHref(nb.next) : null, prevName: nameOf(nb.prev), nextName: nameOf(nb.next), at: nb.at, total: found.length, view: v.label } : undefined}>
           <PreviewCheckins supabase={supabase} ws={ws} clientId={previewRow.id} clientName={previewRow.name} today={today} waitingId={previewRow.checkinId}
-            next={nextUp} doneHref={href({ preview: '' })} />
+            next={nextUp} doneHref={href({ preview: '' })} ai={!!ai} />
         </ClientPreview>
       ) : null}
     </div>
