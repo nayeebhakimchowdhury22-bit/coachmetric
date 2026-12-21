@@ -73,6 +73,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const first = client.display_name.split(/\s+/)[0]
   const isToday = date === today
   const dayName = isToday ? 'Today' : new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  // Unread feedback that carries a video from the coach says so.
+  const unreadIds = (unread.data ?? []).map((r) => r.checkin_id)
+  const hasVideo = unreadIds.length ? !!(await supabase.from('checkin_videos').select('id').in('checkin_id', unreadIds).limit(1)).data?.length : false
   // The one thing to do now. Order: today's planned session, unread feedback, the weekly check-in, then the plan.
   const exCount = (x: { session_exercises: { count: number }[] }) => x.session_exercises[0]?.count ?? 0
   const laterThisWeek = weekPlan.filter((p) => p.local_date && p.local_date > today).sort((a, b) => a.local_date!.localeCompare(b.local_date!))[0]
@@ -80,7 +83,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const usesCalendar = weekPlan.length > 0
   const hero: Hero = archived ? { kind: 'none', eyebrow: 'Account paused', title: 'Your coach has paused your account', sub: 'You can still look back at everything you logged.', href: null, cta: null, icon: 'pause' }
     : plannedToday?.s ? { kind: 'start', eyebrow: `Planned for today · ${plannedToday.time}`, title: plannedToday.s.name, sub: `${exCount(plannedToday.s)} exercises. Log each set as you go.`, href: `/c/${ws}/train?session=${plannedToday.s.id}`, cta: 'Start workout', icon: 'dumbbell' }
-    : unread.data?.length ? { kind: 'feedback', eyebrow: 'From your coach', title: 'Your feedback is ready', sub: 'Your coach replied to your check-in.', href: `/c/${ws}/checkin`, cta: 'Read feedback', icon: 'mail' }
+    : unread.data?.length ? (hasVideo
+      ? { kind: 'feedback', eyebrow: 'From your coach', title: 'Your coach sent you a video', sub: 'A video reply to your check-in, with what to focus on next.', href: `/c/${ws}/checkin`, cta: 'Watch video', icon: 'video' }
+      : { kind: 'feedback', eyebrow: 'From your coach', title: 'Your feedback is ready', sub: 'Your coach replied to your check-in.', href: `/c/${ws}/checkin`, cta: 'Read feedback', icon: 'mail' })
     : !lastCheckin.data ? { kind: 'checkin', eyebrow: 'Weekly check-in', title: "Last week's check-in is ready", sub: 'It takes about a minute. Your coach replies here.', href: `/c/${ws}/checkin`, cta: 'Complete check-in', icon: 'clipboard' }
     : doneToday ? { kind: 'done', eyebrow: 'Done today', title: doneToday.name, sub: next ? `Next up: ${next.name}.` : 'Nice work.', href: `/c/${ws}/train`, cta: 'See your workout', icon: 'checkCircle' }
     : usesCalendar && !plannedToday ? { kind: 'rest', eyebrow: 'Rest day', title: 'Nothing planned today', sub: laterThisWeek && laterName ? `Next: ${laterName} on ${new Date(laterThisWeek.local_date! + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}.` : 'Recover well. Your next session will show here.', href: null, cta: null, icon: 'moon' }
@@ -176,7 +181,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
             <div className="tasklist" aria-label="To do">
               {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
               {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
-              {unread.data?.length && hero.kind !== 'feedback' ? <TaskRow href={`/c/${ws}/checkin`} icon="mail" tone="em" title="Your coach sent feedback." sub="Tap to read it." /> : null}
+              {unread.data?.length && hero.kind !== 'feedback' ? <TaskRow href={`/c/${ws}/checkin`} icon={hasVideo ? 'video' : 'mail'} tone="em" title={hasVideo ? 'Your coach sent you a video.' : 'Your coach sent feedback.'} sub={hasVideo ? 'Tap to watch it.' : 'Tap to read it.'} /> : null}
               {!lastCheckin.data && !archived && hero.kind !== 'checkin' ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
             </div>
           ) : null}

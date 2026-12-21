@@ -17,8 +17,12 @@ const config: NextConfig = {
   async headers() {
     // The exercise animation frame may be framed by this site only; it sends its own frame headers.
     const framed = security.filter((h) => h.key !== 'X-Frame-Options')
+    // Coaches record reply videos with their camera, microphone or screen, wherever they reply to a check-in
+    // (the review page and the quick-reply panels on Today, Clients and Check-ins). Clients' pages stay locked.
+    const recording = { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=()' }
     return [
       { source: '/:path((?!motion-frame/).*)', headers: security },
+      { source: '/coach/:path*', headers: [recording] },
       { source: '/motion-frame/:path*', headers: framed },
     ]
   },

@@ -8,6 +8,9 @@ export function contentSecurityPolicy(nonce: string, supabaseUrl: string, dev = 
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
+    // Reply videos: the camera preview and a just-recorded take (blob:), and the private video files, which play
+    // from Supabase Storage through two-minute links.
+    `media-src 'self' blob: ${supabase}`,
     `font-src 'self'`,
     `frame-src 'self' https://www.youtube-nocookie.com`,
     `connect-src 'self' ${supabase}`,
@@ -15,6 +18,8 @@ export function contentSecurityPolicy(nonce: string, supabaseUrl: string, dev = 
     `base-uri 'self'`,
     `form-action 'self'`,
     `object-src 'none'`,
-    ...(dev ? [] : ['upgrade-insecure-requests']),
+    // Not when Supabase itself is plain http: only a local test stack can be (staging and production must use https,
+    // see lib/env.ts), and upgrading would send its video links to an https address that isn't there.
+    ...(dev || supabase.startsWith('http:') ? [] : ['upgrade-insecure-requests']),
   ].join('; ')
 }

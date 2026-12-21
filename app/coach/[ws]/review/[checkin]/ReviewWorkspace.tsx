@@ -4,6 +4,7 @@ import { Icon } from '@/components/Icon'
 import { useRouter } from 'next/navigation'
 import { saveReviewDraft, saveReviewNote, sendReview, type DraftInput } from '@/app/actions/coaching'
 import { DraftPanel } from '@/components/ai/DraftPanel'
+import { VideoRecorder, type ReplyVideo } from '@/components/video/VideoRecorder'
 
 const GROUPS: Record<string, string> = { encourage: 'Encourage', adjust: 'Adjust', support: 'Support' }
 type Template = { id: string; grp: string; body: string }
@@ -16,7 +17,7 @@ const addDays = (iso: string, n: number) => {
 }
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in', ai }: {
+export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in', ai, video: initialVideo = null }: {
   ws: string; checkinId: string; clientName: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
   // The next check-in still waiting for a reply, if any, so the coach can carry on straight away.
   next: { href: string; name: string } | null
@@ -24,6 +25,8 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   nextLabel?: 'check-in' | 'client'
   // AI assistance on: a personal note on the reply and a suggested draft beside it. Absent, nothing changes.
   ai?: { clientId: string }
+  // A video already recorded for this reply (not sent yet).
+  video?: ReplyVideo | null
 }) {
   const router = useRouter()
   const [picked, setPicked] = useState<string[]>(draft?.template_ids ?? [])
@@ -41,6 +44,8 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   const [noteDirty, setNoteDirty] = useState(false)
   const [fromAi, setFromAi] = useState(false)
   const [checked, setChecked] = useState(false)
+  const [video, setVideo] = useState<ReplyVideo | null>(initialVideo)
+  const [videoBusy, setVideoBusy] = useState<string | null>(null)
   const sendKey = useRef<string>('')
   const revRef = useRef(revision)
   revRef.current = revision
@@ -130,14 +135,15 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   return (
     <form className="card panel composer" aria-labelledby="reply-h" onSubmit={(e) => {
       e.preventDefault(); setMsg(null)
-      if (!picked.length && !(ai && note.trim())) return setMsg(ai ? 'Choose at least one message or write a personal note.' : 'Choose at least one message.')
+      if (videoBusy) return setMsg(videoBusy)
+      if (!picked.length && !(ai && note.trim()) && !video) return setMsg(ai ? 'Choose at least one message, write a personal note or record a video.' : 'Choose at least one message or record a video.')
       if (ai && fromAi && note.trim() && !checked) return setMsg(`Tick the box to confirm you have read the note and it is right for ${clientName}.`)
       if (stepsBad) return setMsg('Enter a steps target between 1,000 and 40,000, or leave it empty.')
       start(async () => {
         const rev = dirty || revRef.current === null ? await save() : revRef.current
         if (rev === null) return
         try {
-          const r = await sendReview(ws, checkinId, sendKey.current, rev, !!ai)
+          const r = await sendReview(ws, checkinId, sendKey.current, rev, !!ai, !!video)
           if (!r.ok) { setMsg(r.error); router.refresh(); return }
           router.push(next && goNext ? next.href : doneHref ?? `/coach/${ws}/checkins`, { scroll: nextLabel !== 'client' })
         } catch { setMsg("We couldn't confirm it was sent. Press Send again: it will only go once.") }
@@ -150,7 +156,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
 
       <div className="composerbody">
         <section className="cmpsec" aria-labelledby="msg-h">
-          <div className="cmphead"><h3 id="msg-h">Messages</h3><span className="small muted">{picked.length} of 3</span></div>
+          <div className="cmphead"><h3 id="msg-h">Messages</h3><span className="small muted">{picked.length} of 3{video ? ', optional with a video' : ''}</span></div>
           {picked.length ? (
             <div className="replyprev">
               <span className="small muted">{first} will read</span>
@@ -180,6 +186,9 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
           })}
           {!shown ? <p className="small muted">No messages match “{find}”.</p> : null}
         </section>
+
+        <VideoRecorder ws={ws} checkinId={checkinId} clientFirst={first} initial={initialVideo}
+          onChange={(v) => { setVideo(v); setMsg(null) }} onBusy={setVideoBusy} />
 
         {ai ? (
           <section className="cmpsec ainote" aria-labelledby="note-h">

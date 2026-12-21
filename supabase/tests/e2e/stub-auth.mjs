@@ -4,6 +4,8 @@
 import http from 'node:http'
 import crypto from 'node:crypto'
 import pg from 'pg'
+import fs from 'node:fs'
+import path from 'node:path'
 import { sign } from './sign.mjs'
 
 const SECRET = process.env.E2E_JWT_SECRET
@@ -23,6 +25,119 @@ function verify(token) {
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: process.env.E2E_DB || 'cm_e2e', max: 2 })
 // reset.sh ends every connection to the test database; drop the idle one quietly and reconnect next time.
 db.on('error', () => {})
+// ---------- Storage (TEST ONLY) ----------
+// A small stand-in for Supabase Storage: file details go in the test database's storage.objects under the
+// caller's row-level rules (as the real service does), the bytes in a temporary folder. Signed links are HMACs
+// over the bucket, path, signer and expiry. Covers what the app uses: signed upload links, uploads to them,
+// signed download links (with byte ranges) and removal.
+const FILES = process.env.E2E_STORAGE_DIR || '/tmp/e2e-storage'
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const mac = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url')
+const linkToken = (o) => { const p = b64(o); return `${p}.${mac(p)}` }
+function readToken(t) {
+  const [p, m] = (t || '').split('.')
+  if (!m || mac(p) !== m) return null
+  const o = JSON.parse(Buffer.from(p, 'base64url').toString())
+  return o.exp > Date.now() / 1000 ? o : null
+}
+async function asCaller(claims, fn) {
+  const c = await db.connect()
+  try {
+    await c.query('begin')
+    await c.query(`set local role ${claims ? 'authenticated' : 'anon'}`)
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims ?? {})])
+    const r = await fn(c)
+    await c.query('commit')
+    return r
+  } catch (e) { await c.query('rollback').catch(() => {}); throw e } finally { c.release() }
+}
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS', 'access-control-expose-headers': '*' }
+const sjson = (res, status, body) => { if (status >= 400 && process.env.E2E_STUB_DEBUG) console.error('storage', status, JSON.stringify(body)); res.writeHead(status, { 'content-type': 'application/json', ...cors }); res.end(JSON.stringify(body)) }
+const denied = (res, message = 'new row violates row-level security policy') => sjson(res, 400, { statusCode: '403', error: 'Unauthorized', message })
+const fileOf = (bucket, name) => path.join(FILES, bucket, ...name.split('/').filter((x) => x && x !== '..'))
+
+async function storage(req, res, url) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end() }
+  const bearer = (req.headers.authorization || '').replace(/^Bearer /, '')
+  const claims = bearer && bearer !== req.headers.apikey ? verify(bearer) : null
+  const parts = url.pathname.slice('/storage/v1/object/'.length).split('/').map(decodeURIComponent)
+  const take = (n) => ({ bucket: parts[n], name: parts.slice(n + 1).join('/') })
+
+  // Signed upload link: the caller must be allowed to insert at that address right now.
+  if (req.method === 'POST' && parts[0] === 'upload' && parts[1] === 'sign') {
+    const { bucket, name } = take(2)
+    if (!claims) return denied(res)
+    try {
+      await asCaller(claims, async (c) => {
+        await c.query('savepoint probe')
+        await c.query('insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, $4)', [bucket, name, claims.sub, {}])
+        await c.query('rollback to savepoint probe')
+      })
+    } catch { return denied(res) }
+    const token = linkToken({ bucket, name, sub: claims.sub, up: true, exp: Math.floor(Date.now() / 1000) + 7200 })
+    return sjson(res, 200, { url: `/object/upload/sign/${bucket}/${name}?token=${token}` })
+  }
+  // Upload to a signed link: checks the bucket's size and type limits, then stores the row as the signer.
+  if (req.method === 'PUT' && parts[0] === 'upload' && parts[1] === 'sign') {
+    const { bucket, name } = take(2)
+    const t = readToken(url.searchParams.get('token'))
+    if (!t || !t.up || t.bucket !== bucket || t.name !== name) return sjson(res, 400, { statusCode: '400', error: 'InvalidJWT', message: 'invalid signature' })
+    const body = await readBody(req)
+    const mimetype = String(req.headers['content-type'] || 'application/octet-stream')
+    const b = (await db.query('select file_size_limit, allowed_mime_types from storage.buckets where id = $1', [bucket])).rows[0]
+    if (!b) return sjson(res, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' })
+    if (b.file_size_limit && body.length > Number(b.file_size_limit)) return sjson(res, 413, { statusCode: '413', error: 'Payload too large', message: 'The object exceeded the maximum allowed size' })
+    if (b.allowed_mime_types?.length && !b.allowed_mime_types.includes(mimetype.split(';')[0])) return sjson(res, 400, { statusCode: '415', error: 'invalid_mime_type', message: `mime type ${mimetype} is not supported` })
+    try {
+      await asCaller({ sub: t.sub, role: 'authenticated', aal: 'aal2' }, (c) => c.query('insert into storage.objects (bucket_id, name, owner, owner_id, metadata) values ($1, $2, $3::uuid, $3::text, $4)',
+        [bucket, name, t.sub, { size: body.length, mimetype, contentLength: body.length }]))
+    } catch (e) { if (process.env.E2E_STUB_DEBUG) console.error('upload insert', e.message); return /duplicate/.test(e.message) ? sjson(res, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }) : denied(res) }
+    fs.mkdirSync(path.dirname(fileOf(bucket, name)), { recursive: true })
+    fs.writeFileSync(fileOf(bucket, name), body)
+    return sjson(res, 200, { Key: `${bucket}/${name}` })
+  }
+  // Signed download link: only for a file the caller can see.
+  if (req.method === 'POST' && parts[0] === 'sign') {
+    const { bucket, name } = take(1)
+    const b = JSON.parse((await readBody(req)).toString() || '{}')
+    const seen = claims ? await asCaller(claims, (c) => c.query('select 1 from storage.objects where bucket_id = $1 and name = $2', [bucket, name])).then((r) => r.rowCount).catch(() => 0) : 0
+    if (!seen) return sjson(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+    const token = linkToken({ bucket, name, exp: Math.floor(Date.now() / 1000) + Math.min(+b.expiresIn || 60, 604800) })
+    return sjson(res, 200, { signedURL: `/object/sign/${bucket}/${name}?token=${token}` })
+  }
+  if (req.method === 'GET' && parts[0] === 'sign') {
+    const { bucket, name } = take(1)
+    const t = readToken(url.searchParams.get('token'))
+    if (!t || t.up || t.bucket !== bucket || t.name !== name) return sjson(res, 400, { statusCode: '400', error: 'InvalidJWT', message: 'jwt expired or invalid' })
+    const row = (await db.query('select metadata from storage.objects where bucket_id = $1 and name = $2', [bucket, name])).rows[0]
+    const f = fileOf(bucket, name)
+    if (!row || !fs.existsSync(f)) return sjson(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+    const all = fs.readFileSync(f)
+    const type = (row.metadata?.mimetype || 'application/octet-stream').split(';')[0]
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
+    if (m) {
+      const start = m[1] ? +m[1] : Math.max(0, all.length - +m[2])
+      const end = m[1] && m[2] ? Math.min(+m[2], all.length - 1) : all.length - 1
+      if (start >= all.length) { res.writeHead(416, { 'content-range': `bytes */${all.length}`, ...cors }); return res.end() }
+      res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${all.length}`, 'accept-ranges': 'bytes', ...cors })
+      return res.end(all.subarray(start, end + 1))
+    }
+    res.writeHead(200, { 'content-type': type, 'content-length': all.length, 'accept-ranges': 'bytes', ...cors })
+    return res.end(all)
+  }
+  // Remove: whatever of the listed files the caller may delete.
+  if (req.method === 'DELETE' && parts.length === 1) {
+    const bucket = parts[0]
+    const b = JSON.parse((await readBody(req)).toString() || '{}')
+    const names = Array.isArray(b.prefixes) ? b.prefixes.map(String) : []
+    if (!claims) return sjson(res, 200, [])
+    const gone = await asCaller(claims, (c) => c.query('delete from storage.objects where bucket_id = $1 and name = any($2) returning name', [bucket, names])).then((r) => r.rows).catch(() => [])
+    for (const g of gone) fs.rmSync(fileOf(bucket, g.name), { force: true })
+    return sjson(res, 200, gone.map((g) => ({ name: g.name, bucket_id: bucket })))
+  }
+  return sjson(res, 404, { message: 'not in test stub' })
+}
+
 const readBody = (req) => new Promise((r) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => r(Buffer.concat(b))) })
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
 // Email codes: the stub accepts the fixed test code 123456 for any invented address and makes the user
@@ -48,6 +163,7 @@ http.createServer(async (req, res) => {
     res.writeHead(c ? 200 : 401, { 'content-type': 'application/json' })
     return res.end(JSON.stringify(c ? { id: c.sub, aud: 'authenticated', role: 'authenticated', email: c.email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } : { message: 'invalid' }))
   }
+  if (url.pathname.startsWith('/storage/v1/object/')) return storage(req, res, url).catch((e) => sjson(res, 500, { message: String(e.message) }))
   if (url.pathname.startsWith('/rest/v1/')) {
     const body = await new Promise((r) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => r(Buffer.concat(b))) })
     const headers = { ...req.headers }

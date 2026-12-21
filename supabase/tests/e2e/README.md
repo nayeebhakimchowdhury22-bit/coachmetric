@@ -23,3 +23,4 @@ are checked by hand on staging with `docs/staging-script-p05.md`.
 and dark (about 610 views). It fails on sideways scrolling, page or console errors, a missing h1, and any axe
 WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,500-movement catalogue first;
 `SHOTS=<dir>` saves a screenshot of every view; `ONLY=<regex>` limits it to matching paths. Takes about 8 minutes.
+- `run-videos.mjs`: video check-in replies (fake camera). `stub-auth.mjs` also stands in for Storage, keeping files in `/tmp/e2e-storage`.

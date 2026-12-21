@@ -9,6 +9,8 @@ import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { TaskRow } from '@/components/client/TaskRow'
 import { Icon } from '@/components/Icon'
 import { loadDailyCheckin } from '@/lib/app/daily-checkin'
+import { VideoPlayer } from '@/components/video/VideoPlayer'
+import { clock } from '@/lib/app/video'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +38,9 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   // A personal note the coach wrote on a reply (when the coach uses notes). Read on its own so nothing else on
   // this page depends on it.
   const { data: noteRows } = await supabase.from('checkin_reviews').select('checkin_id, note').not('note', 'is', null).limit(50).then((r) => r, () => ({ data: null }))
+  // Videos from the coach on sent replies (the database shows a client nothing else).
+  const { data: videoRows } = await supabase.from('checkin_videos').select('id, checkin_id, duration_s').eq('client_id', client.id).limit(50).then((r) => r, () => ({ data: null }))
+  const videoFor = (id: string) => (videoRows as { id: string; checkin_id: string; duration_s: number }[] | null)?.find((v) => v.checkin_id === id) ?? null
   const noteFor = (id: string) => (noteRows as { checkin_id: string; note: string }[] | null)?.find((n) => n.checkin_id === id)?.note ?? null
   const coachName = (mid: string) => (coaches.data as { membership_id: string; display_name: string }[] | null)?.find((c) => c.membership_id === mid)?.display_name ?? 'Your coach'
   if (questions.error || history.error) throw new Error('load_failed')
@@ -88,6 +93,12 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
             {review ? (
               <>
                 <p className="small muted feedfrom" style={{ margin: '4px 0 0' }}>From {coachName(review.reviewer_id)}, {new Date(review.reviewed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: workspace.time_zone })}</p>
+                {videoFor(h.id) ? (
+                  <div className="vidreply">
+                    <VideoPlayer ws={ws} videoId={videoFor(h.id)!.id} label={`Video from ${coachName(review.reviewer_id)}, week of ${label(h.week_start)}`} />
+                    <p className="small muted vidmeta"><Icon name="video" size={14} /> Video from your coach · {clock(videoFor(h.id)!.duration_s)}</p>
+                  </div>
+                ) : null}
                 {noteFor(h.id) ? <p className="fnote" style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{noteFor(h.id)}</p> : null}
                 <ul className="fbody">{[...(review.checkin_review_items ?? [])].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ul>
                 {h.client_actions?.length ? (

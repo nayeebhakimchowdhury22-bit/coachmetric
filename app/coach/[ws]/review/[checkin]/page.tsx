@@ -18,6 +18,8 @@ import { DeviceWeek } from '@/components/wearables/DeviceWeek'
 import '@/app/wearables.css'
 import '@/app/ai.css'
 import { aiOn } from '@/lib/ai/server'
+import { VideoPlayer } from '@/components/video/VideoPlayer'
+import { clock } from '@/lib/app/video'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +43,9 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     supabase.from('review_drafts').select('note').eq('checkin_id', c.id).maybeSingle(),
     supabase.from('checkin_reviews').select('note').eq('checkin_id', c.id).maybeSingle(),
   ]) : [null, null]
+  // The reply's video, if the coach recorded one (a draft until the reply is sent).
+  const { data: vid } = await supabase.from('checkin_videos').select('id, duration_s, size_bytes, status, viewed_at').eq('checkin_id', c.id).maybeSingle()
+  const video = vid?.status === 'ready' ? vid : null
   const weekEnd = addDays(c.week_start, 6)
   const joined = String((c.client_profiles as unknown as { created_at: string }).created_at).slice(0, 10)
   // The weight chart: up to 12 weeks ending with this check-in's week, carried on to today when the
@@ -393,6 +398,12 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               <header className="panelbar"><h2 id="sent-h">Feedback sent</h2><span className="small muted">{stamp(review.reviewed_at, tz)}</span></header>
               <div className="panelbody">
                 <p className="small">{review.acknowledged_at ? <><span className="sbadge reviewed">Read</span> {stamp(review.acknowledged_at, tz)}</> : <span className="sbadge muted">Not read yet</span>}</p>
+                {video ? (
+                  <div className="vidreply">
+                    <VideoPlayer ws={ws} videoId={video.id} label={`Your video for ${name}`} />
+                    <p className="small muted vidmeta"><Icon name="video" size={14} /> {clock(video.duration_s)} · {video.viewed_at ? `Watched ${stamp(video.viewed_at, tz)}` : 'Not watched yet'}</p>
+                  </div>
+                ) : null}
                 {noteSent?.data?.note ? <p className="sentnote" style={{ whiteSpace: 'pre-wrap' }}>{noteSent.data.note}</p> : null}
                 <ol className="sentlist">{[...review.checkin_review_items].sort((a, b) => a.position - b.position).map((i) => <li key={i.position}>{i.body_snapshot}</li>)}</ol>
                 {actions.data?.length ? <><h3>Actions</h3><ActionList items={actions.data} /></> : null}
@@ -407,7 +418,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               draft={(draft.data ? { ...draft.data, note: noteDraft?.data?.note ?? null } : null) as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
               currentSteps={steps.data ? Number(steps.data.target) : null}
               next={nextUp ? { href: reviewHref(nextUp.checkin_id), name: nextUp.display_name } : null}
-              ai={ai ? { clientId: c.client_id } : undefined} />
+              ai={ai ? { clientId: c.client_id } : undefined} video={video ? { id: video.id, duration_s: video.duration_s, size_bytes: Number(video.size_bytes) } : null} />
           )}
         </div>
       </div>

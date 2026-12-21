@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
+import { drainVideoPurge } from '@/lib/app/video-server'
 import { friendlyError } from '@/lib/validation'
 
 // Privacy actions. The database checks who may do each one; these only validate input.
@@ -47,6 +48,8 @@ export async function eraseClient(ws: string, clientId: string, confirmName: str
   const supabase = await userClient()
   const { error } = await supabase.rpc('erase_client', { client: p.data.c, confirm_name: p.data.n })
   if (error) return { ok: false, error: friendlyError(error.message) }
+  // Their reply videos' files go from Storage now, not just their details from the database.
+  await drainVideoPurge(supabase, p.data.ws)
   revalidatePath(`/coach/${p.data.ws}`, 'layout')
   return { ok: true }
 }
