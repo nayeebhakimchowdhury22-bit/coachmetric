@@ -67,10 +67,10 @@ flowchart LR
   strain) and HRV are never mixed across brands or methods in one series. Missing means no row; a genuine zero
   stays zero; "not scored yet" is stored as pending with no value.
 - **Serverless-safe sync**: no long-running process. Webhooks are verified, queued (deduplicated by trace id)
-  and processed after the response with `after()`; a daily cron sweeps due connections and retries queued
+  and processed after the response with `after()`; an hourly cron sweeps due connections and retries queued
   events with exponential backoff (5 min doubling, capped at 12 h); clients can "Sync now" (throttled to once
-  per 2 minutes). A DB lease stops two refreshes of the same token. On Vercel Pro, change the cron in
-  `vercel.json` to hourly (`15 * * * *`).
+  per 2 minutes). A DB lease stops two refreshes of the same token. The cron runs hourly
+  (`15 * * * *`, Vercel Pro since 22 Dec 2026).
 - **Consent**: importing and sharing with the coach are separate choices per measurement, both recorded in
   `wearable_consents` with the notice version. The coach's read rule checks the client's current choice on
   every query, so withdrawing access applies on the coach's next page load. Clients can export or delete their
@@ -228,7 +228,7 @@ the suite after `reset.sh`.
 ## Deploying
 
 1. Run paste file `25-wearables.sql` in the Supabase SQL editor (migration 0032).
-2. Merge the pull request. The daily cron `/api/jobs/wearables` (05:15 UTC) is added by `vercel.json`.
+2. Merge the pull request. The hourly cron `/api/jobs/wearables` (quarter past each hour) is added by `vercel.json`.
 3. Optional now, needed before WHOOP testing: add `WEARABLE_TOKEN_KEY`, `WHOOP_CLIENT_ID`,
    `WHOOP_CLIENT_SECRET` in Vercel and redeploy.
 4. Optional for demos: run `wearables-demo-seed.sql` in the SQL editor.
@@ -238,6 +238,5 @@ the suite after `reset.sh`.
 - WHOOP developer app and one successful test with a real WHOOP account (founder).
 - Oura application; Garmin program approval; Google verification for the Health API (founder).
 - iOS and Android apps for Apple Health and Health Connect (separate project).
-- Vercel Pro for hourly syncs (Hobby allows daily crons only; webhooks and "Sync now" still work).
 - Privacy notice update for wearable data (special category health data: explicit consent is the basis
   recorded here) and DPIA, then sign-off by the privacy specialist.

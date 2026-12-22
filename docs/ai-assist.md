@@ -51,9 +51,10 @@ by implementing `AiProvider` in `lib/ai/provider.ts`.
 
 ## Scheduler
 
-`/api/jobs/ai` (Vercel Cron, daily 05:45 UTC, `CRON_SECRET` bearer like the other jobs). For each client in a
+`/api/jobs/ai` (Vercel Cron, hourly at 45 minutes past, `CRON_SECRET` bearer like the other jobs). For each client in a
 workspace with assistance on, it writes last week's summary once (never redoing a stored one) and refreshes the
-flags. Batches of five, stops at 45 s and leaves the rest for the next run. Logs counts only. Coaches can also
+flags. Once a client's week is written, later runs that week find nothing to do, so hourly runs cost nothing extra
+and pick up each time zone's new week soon after it starts. Batches of five, stops at 45 s and leaves the rest for the next run. Logs counts only. Coaches can also
 press **Check now** on Today.
 
 ## Database
