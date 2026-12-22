@@ -54,7 +54,7 @@ const pages = [
     ...['overview', 'progress', 'checkins', 'training', 'nutrition', 'habits', 'goals', 'account'].map((t) => `/clients/${client.id}?tab=${t}`),
     `/clients/${client.id}/report`, '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/exercises', `/exercises/${exId}`, '/exercises/new',
     '/habits', '/forms', '/calendar', '/calendar?view=month', '/alerts', '/settings', '/billing', '/requests', '/import', '/invite', '/help',
-    '/messages', `/messages/${client.id}`, '/board', '/board/new?kind=event', '/wearables',
+    '/messages', '/messages/new', `/messages/${client.id}`, '/board', '/board/new?kind=event', '/wearables',
   ].filter((p) => !p.includes('undefined') && p !== '?view=feedback').map((p) => ['coach', `/coach/${ws}${p}`]),
   ...['', '/train', '/train/library', '/train/library?m=chest', `/train/library/${exId}`, '/progress', '/progress/weight', '/nutrition', '/checkin',
     '/photos', '/messages', '/board', '/alerts', '/devices', '/settings', '/help', '/intake'].map((p) => ['client', `/c/${ws}${p}`]),

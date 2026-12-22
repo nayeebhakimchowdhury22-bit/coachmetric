@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byDay, linkify, mergeMsgs, preview, replyText, unreadFor } from './messages.ts'
+import { byDay, findPeople, linkify, mergeMsgs, preview, replyText, unreadFor } from './messages.ts'
 
 test('linkify links only http(s) addresses and keeps the text as typed', () => {
   assert.deepEqual(linkify('see https://example.com/a?b=1.'), [{ text: 'see ' }, { text: 'https://example.com/a?b=1', href: 'https://example.com/a?b=1' }, { text: '.' }])
@@ -40,4 +40,13 @@ test('unread and merge', () => {
   assert.deepEqual(mergeMsgs([m[1]], [m[0]]).map((x) => x.id), ['a', 'b'])
   assert.equal(preview('a  b\nc'), 'a b c')
   assert.equal(preview('x'.repeat(100), 10).length, 10)
+})
+
+test('findPeople matches every typed word, ignoring case, accents and order', () => {
+  const people = [{ name: 'Zoë Example' }, { name: 'Avery Example' }, { name: 'Blake Sample' }]
+  const names = (q: string) => findPeople(people, q).map((p) => p.name)
+  assert.deepEqual(names('  '), ['Zoë Example', 'Avery Example', 'Blake Sample'])
+  assert.deepEqual(names('zoe'), ['Zoë Example'])
+  assert.deepEqual(names('EXAMPLE av'), ['Avery Example'])
+  assert.deepEqual(names('nobody'), [])
 })
