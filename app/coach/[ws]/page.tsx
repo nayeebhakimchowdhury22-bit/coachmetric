@@ -8,6 +8,7 @@ import { attentionQueue, type Reason } from '@/lib/app/attention'
 import { allClients, inBatches, scanById } from '@/lib/app/client-data'
 import { latestAlerts } from '@/lib/app/alert-data'
 import { alertText, KINDS } from '@/lib/app/alerts'
+import { DEFAULT_DAY, checkinState } from '@/lib/app/checkin-day'
 import { OVERDUE_DAYS, hoursSince } from '@/lib/app/queue'
 import { Icon, type IconName } from '@/components/Icon'
 import { Kpi } from '@/components/Kpi'
@@ -65,8 +66,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     supabase.rpc('review_queue', { ws, max_rows: 99 }),
     allClients(supabase, ws),
     supabase.from('rights_requests').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).in('status', ['open', 'in_progress']),
-    all<{ id: string; created_at: string; archived_at: string | null }>((a, b) =>
-      supabase.from('client_profiles').select('id, created_at, archived_at').eq('workspace_id', ws).order('id').range(a, b)),
+    all<{ id: string; created_at: string; archived_at: string | null; checkin_day: number }>((a, b) =>
+      supabase.from('client_profiles').select('id, created_at, archived_at, checkin_day').eq('workspace_id', ws).order('id').range(a, b)),
     all<{ client_id: string; week_start: string }>((a, b) =>
       supabase.from('weekly_checkins').select('client_id, week_start').eq('workspace_id', ws).gte('week_start', from).order('id').range(a, b)),
     supabase.from('invitations').select('id', { count: 'exact', head: true }).eq('workspace_id', ws)
@@ -83,7 +84,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
       supabase.from('workout_logs').select('local_date').eq('workspace_id', ws).gte('local_date', from).order('id').range(a, b)),
     supabase.from('review_drafts').select('checkin_id').eq('workspace_id', ws).limit(1000),
     supabase.from('checkin_skip_requests').select('client_id').eq('workspace_id', ws).eq('status', 'pending').limit(1000),
-    supabase.from('checkin_skip_requests').select('client_id').eq('workspace_id', ws).eq('status', 'approved').eq('week_start', last).limit(1000),
+    supabase.from('checkin_skip_requests').select('client_id, week_start').eq('workspace_id', ws).eq('status', 'approved').gte('week_start', last).limit(1000),
     supabase.from('intake_submissions').select('client_id').eq('workspace_id', ws).limit(3000),
     supabase.from('client_actions').select('client_id').eq('workspace_id', ws).is('completed_at', null).lt('due_on', today).limit(3000),
     supabase.rpc('calendar_sessions', { ws, client: null, from_d: today, to_d: addDays(today, 6) }),
@@ -114,17 +115,19 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   const intakeDone = new Set((intakes.data ?? []).map((r) => r.client_id as string))
   const lateBy = new Map<string, number>()
   for (const a of lateActions.data ?? []) lateBy.set(a.client_id as string, (lateBy.get(a.client_id as string) ?? 0) + 1)
-  const covered = new Set([...checkins.filter((k) => k.week_start === last).map((k) => k.client_id), ...(approvedSkips.data ?? []).map((s) => s.client_id as string)])
+  const covered = new Set([...checkins.filter((k) => k.week_start === last).map((k) => k.client_id), ...(approvedSkips.data ?? []).filter((s) => s.week_start === last).map((s) => s.client_id as string)])
+  const days = new Map(profiles.map((p) => [p.id, p.checkin_day]))
   // Missing starting answers is counted once under "Also waiting", not repeated on every row, so the list
   // holds only clients who need the coach now and matches the Clients page's Needs review and Needs attention.
   const attention = attentionQueue({
     now, today, lastWeek: last,
-    clients: list.map((c) => ({ id: c.client_id, name: c.display_name, joined: joined.get(c.client_id) ?? today, daysLogged7: c.days_logged_7, lastEntry: c.last_entry })),
+    clients: list.map((c) => ({ id: c.client_id, name: c.display_name, joined: joined.get(c.client_id) ?? today, daysLogged7: c.days_logged_7, lastEntry: c.last_entry, checkinDay: days.get(c.client_id) })),
     waiting: reviews, drafts: draftIds, skips: new Set((skips.data ?? []).map((s) => s.client_id as string)), overdueActions: lateBy, coveredLastWeek: covered, intakeDone,
   }).map((r) => ({ ...r, reasons: r.reasons.filter((x) => x.kind !== 'intake') })).filter((r) => r.reasons.length)
   const noIntake = list.filter((c) => !intakeDone.has(c.client_id)).length
-  // Same rule as the Clients "Check-ins due" view: with the coach all last week, and no check-in or approved skip for it.
-  const dueCount = list.filter((c) => (joined.get(c.client_id) ?? today) <= last && !covered.has(c.client_id)).length
+  // Same rule as the Clients "Check-ins due" view: their check-in day has come, and no check-in or approved skip for that week.
+  const settled = new Set([...checkins, ...(approvedSkips.data ?? [])].map((k) => `${k.client_id}|${k.week_start}`))
+  const dueCount = list.filter((c) => checkinState(today, days.get(c.client_id) ?? DEFAULT_DAY, joined.get(c.client_id) ?? today, (w) => settled.has(`${c.client_id}|${w}`)).due).length
   const view = (k: string) => `/coach/${ws}/clients?view=${k}&from=today`
   const names = new Map(list.map((c) => [c.client_id, c.display_name]))
   const awaiting = new Set(reviews.filter((r) => names.has(r.client_id)).map((r) => r.client_id)).size
@@ -153,7 +156,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   const sideLabel = (g: Sig) => (g.owner_side === 'coach' ? 'Awaiting coach' : 'Awaiting client')
   let previewEl: React.ReactNode = null
   if (pvId) {
-    const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
+    const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at, checkin_day').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
     if (pc) {
       const row = await loadClientRow(supabase, ws, pc as ProfileClient, today, tz)
       previewEl = <ClientPreview supabase={supabase} ws={ws} row={row} today={today} units={workspace.units} closeHref={`/coach/${ws}${keep ? `?${keep.slice(0, -1)}` : ''}`} ai={!!ai} />

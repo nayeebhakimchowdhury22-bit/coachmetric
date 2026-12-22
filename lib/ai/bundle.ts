@@ -3,7 +3,7 @@
 // Plain types and a parser, so the rules stay pure and testable with synthetic fixtures.
 
 export type Bundle = {
-  client: { id: string; goal: string; joined: string; archived: boolean; time_zone: string; units: 'metric' | 'imperial' }
+  client: { id: string; goal: string; joined: string; archived: boolean; time_zone: string; units: 'metric' | 'imperial'; checkin_day?: number /* 1 = Monday */ }
   today: string
   metrics: { key: string; enabled: boolean }[]
   observations: { key: string; date: string; value: number; id?: string }[]
@@ -36,7 +36,7 @@ export function parseBundle(raw: unknown): Bundle {
   const r = (raw ?? {}) as Record<string, unknown>
   const c = (r.client ?? {}) as Record<string, unknown>
   return {
-    client: { id: String(c.id), goal: String(c.goal ?? 'general_fitness'), joined: String(c.joined), archived: !!c.archived, time_zone: String(c.time_zone ?? 'Europe/London'), units: c.units === 'imperial' ? 'imperial' : 'metric' },
+    client: { id: String(c.id), goal: String(c.goal ?? 'general_fitness'), joined: String(c.joined), archived: !!c.archived, time_zone: String(c.time_zone ?? 'Europe/London'), units: c.units === 'imperial' ? 'imperial' : 'metric', checkin_day: Number(c.checkin_day ?? 1) },
     today: String(r.today),
     metrics: arr<{ key: string; enabled: boolean }>(r.metrics),
     observations: arr<Record<string, unknown>>(r.observations).map((o) => ({ key: String(o.key), date: String(o.date), value: Number(o.value), id: o.id ? String(o.id) : undefined })),

@@ -50,8 +50,9 @@ set its workspace to `suspended` (`update public.workspaces set status = 'suspen
 - Runs at 08:00, 18:00 and 01:00 UTC (Vercel Cron, `/api/jobs/email`). These stay fixed on Vercel Pro on purpose:
   the database picks who is due by each business's local day and hour, so an hourly run would send Monday
   reminders just after midnight and evening reminders from 4 pm.
-- Clients: one email on Monday or Tuesday (business time zone) if last week's check-in is not done.
-- Coaches: one email on Wednesday or Thursday if any active client has not done last week's check-in.
+- Clients: one email on their check-in day or the day after (business time zone) if that check-in is not done.
+  The coach picks the day per client (`client_profiles.checkin_day`, 1 = Monday, the default).
+- Coaches: at most one email per check-in week, two or three days after a check-in day that a client missed.
 - Wording is generic ("You have an update in CoachMetric"); it names no client and no measurement.
 - Each person can switch these off: clients in Settings, coaches on Today.
 - Every email is re-checked just before sending. If the client checked in, left, switched emails off,

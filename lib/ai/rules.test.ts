@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { adherence, plateaus, signalsFor, engagement, windows, trainingOutcomes, measureText, hrefsFor, DEFAULT_RULES as S } from './rules.ts'
+import { adherence, plateaus, signalsFor, engagement, checkinDeadline, windows, trainingOutcomes, measureText, hrefsFor, DEFAULT_RULES as S } from './rules.ts'
 import { emptyBundle, workout, occ, SQ, BP } from './fixtures.ts'
 
 const H = hrefsFor('ws', 'c1')
@@ -171,4 +171,8 @@ test('a check-in that mentions pain is highlighted for human review only', () =>
     checkins: [{ id: 'k5', week: '2026-12-14', submitted_at: '2026-12-20T09:00:00Z', reviewed_at: null, draft: false, answers: [{ q: 'pain', option: 'yes', options: null, num: null }] }] })
   const s = signalsFor(b, S, H).find((x) => x.kind === 'concern')!
   assert.match(s.detail, /no training or nutrition change is suggested automatically/)
+})
+
+test('a check-in counts as on time up to the day after the client’s own check-in day', () => {
+  assert.deepEqual([undefined, 1, 4, 6, 7].map((d) => checkinDeadline(d)('2026-12-14')), ['2026-12-22', '2026-12-22', '2026-12-25', '2026-12-27', '2026-12-22'])
 })

@@ -35,7 +35,7 @@ export const loadMyClient = cache(async (ws: string) => {
     loadWorkspace(ws),
     supabase.rpc('my_memberships'),
     // The client can read only their own profile, so this is theirs.
-    supabase.from('client_profiles').select('id, display_name, archived_at, goal').eq('workspace_id', ws).maybeSingle(),
+    supabase.from('client_profiles').select('id, display_name, archived_at, goal, checkin_day').eq('workspace_id', ws).maybeSingle(),
   ])
   const me = (mine.data as { workspace_id: string; role: string }[] | null)?.find((m) => m.workspace_id === ws && m.role === 'client')
   if (!me) redirect('/home')

@@ -2,10 +2,11 @@
 // Every reason comes from a record the coach can already see; nothing is predicted or scored by a model.
 import { addDays } from '../domain/dates.ts'
 import { OVERDUE_DAYS, hoursSince } from './queue.ts'
+import { DEFAULT_DAY, dueDate } from './checkin-day.ts'
 
 export type ReasonKind = 'overdue' | 'waiting' | 'draft' | 'skip' | 'actions' | 'missed' | 'quiet' | 'intake'
 export type Reason = { kind: ReasonKind; text: string; tone: 'rose' | 'blue' | 'violet' | 'amber' | 'mut' }
-export type AttentionClient = { id: string; name: string; joined: string; daysLogged7: number; lastEntry: string | null }
+export type AttentionClient = { id: string; name: string; joined: string; daysLogged7: number; lastEntry: string | null; checkinDay?: number }
 export type AttentionRow = { client: AttentionClient; reasons: Reason[]; score: number; checkinId: string | null }
 
 const WEIGHT: Record<ReasonKind, number> = { overdue: 100, waiting: 60, draft: 55, skip: 50, actions: 30, missed: 25, quiet: 20, intake: 10 }
@@ -39,8 +40,9 @@ export function attentionQueue(i: {
     if (i.skips.has(c.id)) reasons.push({ kind: 'skip', text: 'Asked to skip a week', tone: 'amber' })
     const late = i.overdueActions.get(c.id) ?? 0
     if (late) reasons.push({ kind: 'actions', text: `${late} overdue action${late === 1 ? '' : 's'}`, tone: 'amber' })
-    // Only clients who were with the coach for all of last week can have missed its check-in.
-    if (c.joined <= i.lastWeek && !i.coveredLastWeek.has(c.id) && !mine.length && !i.skips.has(c.id)) reasons.push({ kind: 'missed', text: 'No check-in last week', tone: 'amber' })
+    // Only clients who were with the coach for all of last week can have missed its check-in,
+    // and only once their check-in day has come.
+    if (c.joined <= i.lastWeek && dueDate(i.lastWeek, c.checkinDay ?? DEFAULT_DAY) <= i.today && !i.coveredLastWeek.has(c.id) && !mine.length && !i.skips.has(c.id)) reasons.push({ kind: 'missed', text: 'No check-in last week', tone: 'amber' })
     // A week of silence matters only once the client has had a week to log.
     if (c.daysLogged7 === 0 && c.joined <= addDays(i.today, -7)) reasons.push({ kind: 'quiet', text: c.lastEntry ? `Nothing logged since ${day(c.lastEntry)}` : 'Hasn\u2019t logged anything yet', tone: 'mut' })
     if (!i.intakeDone.has(c.id)) reasons.push({ kind: 'intake', text: 'No starting answers', tone: 'mut' })

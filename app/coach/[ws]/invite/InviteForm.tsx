@@ -2,6 +2,7 @@
 import { useState, useTransition } from 'react'
 import { createInvitation } from '@/app/actions/invitations'
 import { ReminderBoxes } from '@/components/ReminderChoices'
+import { CheckinDaySelect } from '@/components/CheckinDay'
 
 export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: string; defaultEmail?: string }) {
   const [email, setEmail] = useState(defaultEmail)
@@ -9,12 +10,13 @@ export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: st
   const [emailed, setEmailed] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [rem, setRem] = useState({ daily: false, weekly: true })
+  const [day, setDay] = useState(1)
   const [pending, start] = useTransition()
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault(); setMsg(null); setLink(null)
       start(async () => {
-        const r = await createInvitation(workspaceId, email, rem)
+        const r = await createInvitation(workspaceId, email, rem, day)
         if (!r.ok) return setMsg(r.error)
         setLink(r.link); setEmailed(r.emailed); setEmail('')
       })
@@ -22,6 +24,7 @@ export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: st
       <label htmlFor="invite-email">Invite a client by email</label>
       <input id="invite-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
       <p className="small">Adults only. The link works once and expires in 7 days.</p>
+      <CheckinDaySelect id="invite-day" value={day} disabled={pending} onChange={setDay} />
       <ReminderBoxes idp="invite" daily={rem.daily} weekly={rem.weekly} disabled={pending} onChange={setRem} />
       <p role="alert">{msg}</p>
       <button className="btn" disabled={pending} type="submit">{pending ? 'Creating…' : 'Create invitation'}</button>

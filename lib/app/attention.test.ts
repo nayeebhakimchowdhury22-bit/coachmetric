@@ -35,3 +35,9 @@ test('missed check-in, skip request, overdue actions and intake each give a reas
   assert.deepEqual(rows.find((r) => r.client.id === 's')!.reasons.map((r) => r.kind), ['skip'])
   assert.equal(rows.find((r) => r.client.id === 'ok'), undefined)
 })
+
+test('last week’s check-in is only missed once the client’s own check-in day has come', () => {
+  // Wednesday 16 December: a Thursday client still has a day to send it, a Tuesday client is late.
+  const rows = attentionQueue({ ...base, today: '2026-12-16', intakeDone: new Set(['tue', 'thu']), clients: [c('tue', { checkinDay: 2 }), c('thu', { checkinDay: 4 })], waiting: [] })
+  assert.deepEqual(rows.map((r) => [r.client.id, r.reasons.map((x) => x.kind)]), [['tue', ['missed']]])
+})

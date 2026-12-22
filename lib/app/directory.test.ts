@@ -7,7 +7,7 @@ const c = (id: string, o: Partial<DirInput['clients'][number]> = {}): DirInput['
   id, name: id.toUpperCase(), archived: false, joined: '2026-11-01', goal: 'lose', lastEntry: '2026-12-18', lastWorkout: null, daysLogged7: 4, lastCheckinWeek: '2026-12-07', ...o,
 })
 const base = (clients: DirInput['clients'], o: Partial<DirInput> = {}): DirInput => ({
-  now, today: '2026-12-19', thisWeek: '2026-12-14', lastWeek: '2026-12-07', clients,
+  now, today: '2026-12-19', lastWeek: '2026-12-07', clients,
   programmes: new Map(), waiting: [], drafts: new Set(), skips: new Set(), overdueActions: new Map(),
   sent: clients.map((x) => ({ client_id: x.id, week_start: '2026-12-07' })), approvedSkips: [], intakeDone: new Set(clients.map((x) => x.id)), ...o,
 })
@@ -77,4 +77,13 @@ test('previous and next stay inside the filtered list', () => {
   assert.deepEqual(neighbours(list, 'a'), { prev: null, next: 'b', at: 0 })
   assert.deepEqual(neighbours(list, 'c'), { prev: 'b', next: null, at: 2 })
   assert.deepEqual(neighbours(list, 'zz'), { prev: null, next: null, at: -1 })
+})
+
+test('next check-in follows the client’s own check-in day', () => {
+  // Saturday 19 December: Sunday clients are due tomorrow, Friday clients were due yesterday.
+  const rows = directoryRows(base([c('fri', { checkinDay: 5 }), c('sun', { checkinDay: 7 }), c('sat', { checkinDay: 6 })], { sent: [{ client_id: 'sun', week_start: '2026-12-07' }] }))
+  assert.deepEqual(rows.map((r) => r.next), [{ kind: 'due', week: '2026-12-07' }, { kind: 'upcoming', week: '2026-12-14', due: '2026-12-20' }, { kind: 'due', week: '2026-12-07' }])
+  // The same Friday client two days earlier: not due, not flagged, and not marked down yet.
+  const [thu] = directoryRows(base([c('fri', { checkinDay: 5 })], { today: '2026-12-17', sent: [] }))
+  assert.deepEqual([thu!.next, thu!.status, thu!.rate.of], [{ kind: 'upcoming', week: '2026-12-07', due: '2026-12-18' }, 'ontrack', 3])
 })

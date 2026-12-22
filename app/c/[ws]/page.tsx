@@ -5,6 +5,7 @@ import { TIERS, ruleText } from '@/lib/app/habits'
 import Link from 'next/link'
 import { loadMyClient, isoDate } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
+import { dayName as weekdayName, dueDate, openWeek } from '@/lib/app/checkin-day'
 import { MetricDay } from './MetricDay'
 import { loadDailyCheckin } from '@/lib/app/daily-checkin'
 import { DayPicker } from '@/components/client/DayPicker'
@@ -30,13 +31,14 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const { supabase, workspace, today, client } = await loadMyClient(ws)
   const earliest = addDays(today, -30)
   const date = asked && isoDate.safeParse(asked).success && asked <= today && asked >= earliest ? asked : today
-  const lastWeek = addDays(weekStart(today), -7)
+  const ckDay = client.checkin_day as number
+  const ckWeek = openWeek(today, ckDay), ckDue = dueDate(ckWeek, ckDay)
 
   const thisWeek = weekStart(today)
   const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan, thread] = await Promise.all([
     loadDailyCheckin(supabase, client.id, workspace.units, today, date),
     supabase.from('progress_photos').select('id, pose').eq('client_id', client.id).eq('local_date', date),
-    supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', lastWeek).maybeSingle(),
+    supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', ckWeek).maybeSingle(),
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
     supabase.from('metric_observations').select('local_date').eq('client_id', client.id).gte('local_date', addDays(today, -6)).lte('local_date', today).limit(500),
     supabase.from('workout_logs').select('id', { count: 'exact', head: true }).eq('client_id', client.id).gte('local_date', thisWeek),
@@ -86,7 +88,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     : unread.data?.length ? (hasVideo
       ? { kind: 'feedback', eyebrow: 'From your coach', title: 'Your coach sent you a video', sub: 'A video reply to your check-in, with what to focus on next.', href: `/c/${ws}/checkin`, cta: 'Watch video', icon: 'video' }
       : { kind: 'feedback', eyebrow: 'From your coach', title: 'Your feedback is ready', sub: 'Your coach replied to your check-in.', href: `/c/${ws}/checkin`, cta: 'Read feedback', icon: 'mail' })
-    : !lastCheckin.data ? { kind: 'checkin', eyebrow: 'Weekly check-in', title: "Last week's check-in is ready", sub: 'It takes about a minute. Your coach replies here.', href: `/c/${ws}/checkin`, cta: 'Complete check-in', icon: 'clipboard' }
+    : !lastCheckin.data ? { kind: 'checkin', eyebrow: 'Weekly check-in', title: 'Your weekly check-in is ready', sub: `${ckDue === today ? 'Due today' : ckDue > today ? `Due on ${weekdayName(ckDay)}` : `Was due on ${weekdayName(ckDay)}`}. It takes about a minute.`, href: `/c/${ws}/checkin`, cta: 'Complete check-in', icon: 'clipboard' }
     : doneToday ? { kind: 'done', eyebrow: 'Done today', title: doneToday.name, sub: next ? `Next up: ${next.name}.` : 'Nice work.', href: `/c/${ws}/train`, cta: 'See your workout', icon: 'checkCircle' }
     : usesCalendar && !plannedToday ? { kind: 'rest', eyebrow: 'Rest day', title: 'Nothing planned today', sub: laterThisWeek && laterName ? `Next: ${laterName} on ${new Date(laterThisWeek.local_date! + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}.` : 'Recover well. Your next session will show here.', href: null, cta: null, icon: 'moon' }
     : next ? { kind: 'next', eyebrow: 'Next session', title: next.name, sub: `${exCount(next)} exercises. Open it when you're ready.`, href: `/c/${ws}/train?session=${next.id}`, cta: 'Start workout', icon: 'dumbbell' }
