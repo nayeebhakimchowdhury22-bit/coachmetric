@@ -326,6 +326,10 @@ main.auth { max-width: none; margin: 0; padding: 0; min-height: 100vh; min-heigh
 .toast { display: flex; align-items: center; gap: 10px; }
 .toast > span:last-child { display: grid; line-height: 1.25; }
 
+label:has(+ .pwfield) { margin-top: 12px; }
+.pwfield { position: relative; }
+.pwfield input { padding-right: 68px; }
+.pwfield button { position: absolute; right: 2px; top: 0; min-width: 60px; height: 44px; border: 0; background: none; color: var(--em); font: inherit; font-size: 14px; cursor: pointer; }
 .progress2 { display: flex; gap: 6px; margin: 4px 0 16px; }
 .progress2 i { flex: 1; height: 4px; border-radius: 2px; background: var(--raise); }
 .progress2 i.on { background: var(--brand); }
@@ -600,19 +604,24 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .bulkbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 0 4px; border-bottom: 1px solid var(--line); }
 .bulkbar label.inline { display: inline-flex; gap: 8px; align-items: center; margin: 0; font-weight: 500; white-space: nowrap; }
 .bulkbar label.inline input { width: 20px; height: 20px; min-height: 0; margin: 0; }
-.azhead { font-size: 13px; color: var(--mut); margin: 14px 0 4px; }
-/* Each exercise is its own card on a recessed tray, one tray a letter, with a tinted title bar. */
-.azgroup { margin: 14px 0 0; padding: 12px; border-radius: var(--r-md); background: var(--raise); }
-.exlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
-.exlist li { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
-.exlist li:hover, .exlist li:focus-within { border-color: var(--em); }
-.exlist li:has(input:checked) { border-color: var(--em); box-shadow: 0 0 0 1px var(--em); }
-.exhead { display: flex; align-items: center; gap: 10px; padding: 0 2px 0 12px; border-bottom: 1px solid var(--line2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; background: color-mix(in srgb, var(--em) 8%, var(--card)); }
-.exhead input[type=checkbox] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
-.exhead a { flex: 1; min-width: 0; padding: 10px 0; font-weight: 600; overflow-wrap: anywhere; }
-.exinfo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 10px 12px; }
-.exmeta { min-width: 0; overflow-wrap: anywhere; }
-.exbadges { display: flex; gap: 4px; flex-wrap: wrap; }
+/* One plain list. Each letter is its own block, with a solid heading bar and a wide gap before the next. */
+.azgroup { margin: 28px 0 0; border: 1px solid var(--line2); border-radius: var(--r-md); }
+.bulkbar + .azgroup { margin-top: 16px; }
+.azhead { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; background: color-mix(in srgb, var(--em) 8%, var(--card)); font-size: 18px; font-weight: 700; line-height: 1.4; color: var(--em); }
+.exlist { list-style: none; margin: 0; padding: 0; }
+.exlist li { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; gap: 0 14px; padding: 2px 6px 2px 14px; border-bottom: 1px solid var(--line); }
+.exlist li:last-child { border-bottom: 0; }
+.exlist li:hover { background: var(--hover); }
+.exlist li input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; }
+.exname { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.exname a { padding: 6px 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.exsub { min-width: 0; font-size: 13px; color: var(--mut); overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .exlist li { grid-template-columns: 20px minmax(0, 1fr) 44px; padding-top: 6px; padding-bottom: 8px; }
+  .exname a { padding: 2px 0; }
+  .exsub { grid-column: 2; grid-row: 2; }
+  .exlist .star { grid-column: 3; grid-row: 1 / span 2; }
+}
 .star { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 22px; color: var(--t-amber, #b35c00); cursor: pointer; border-radius: 10px; }
 .star:focus-visible { outline: 2px solid var(--em); }
 
@@ -838,8 +847,8 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 @media (min-width: 900px) { .app.wide .calday { min-height: 240px; } }
 .app.wide .twopane .list li { margin-bottom: 8px; }
 :where(.app.wide .content) a { color: var(--em); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.app.wide .exhead a, .app.wide .list li a:not(.btn):not(.link) { text-decoration: none; }
-.app.wide .exhead a:hover, .app.wide .list li a:not(.btn):not(.link):hover { text-decoration: underline; }
+.app.wide .exname a, .app.wide .list li a:not(.btn):not(.link) { text-decoration: none; }
+.app.wide .exname a:hover, .app.wide .list li a:not(.btn):not(.link):hover { text-decoration: underline; }
 @media (min-width: 768px) { .segtabs { flex-wrap: wrap; overflow: visible; } }
 .app.wide .list li { padding: 12px 16px; }
 

@@ -856,9 +856,9 @@ dialog.dlg::backdrop { background: rgb(9 9 11 / .45); }
 .app.wide .segtabs .count.zero { background: var(--raise); color: var(--mut); }
 
 /* exercises */
-.app.wide .exlist li { font-size: 13.5px; }
+.app.wide .exlist li { font-size: 14px; }
 .app.wide .exlist .star { color: var(--mut); }
-.app.wide .azhead { font-size: 14px; font-weight: 600; letter-spacing: 0; margin: 0 0 8px 2px; color: var(--ink2); }
+.app.wide .azhead { margin: 0; font-size: 18px; font-weight: 700; color: var(--em); }
 
 /* forms: the three facts as one strip */
 .app.wide .formstatus { gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
