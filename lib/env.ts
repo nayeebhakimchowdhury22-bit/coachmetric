@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // Configuration is validated once at startup. A missing value, a value from the
-// wrong environment, or a live payment key all stop the server from starting.
+// wrong environment, or a payment key that doesn't match STRIPE_MODE all stop the server from starting.
 
 const appEnv = z.enum(['local', 'staging', 'production'])
 
@@ -12,7 +12,9 @@ const schema = z
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
     SUPABASE_SECRET_KEY: z.string().min(20).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
-    // Stripe test mode. The webhook secret and the monthly price for each paid plan. The two prices must
+    // 'live' takes real money: the founder's decision, set by hand next to a live key. Otherwise test mode.
+    STRIPE_MODE: z.enum(['test', 'live']).default('test'),
+    // The webhook secret and the monthly price for each paid plan. The two prices must
     // belong to two different Stripe products (the customer portal needs that to offer a switch).
     STRIPE_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
     STRIPE_PRICE_PRO: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
@@ -80,10 +82,13 @@ const schema = z
     if (v.STRIPE_API_BASE && (v.APP_ENV !== 'local' || !isLoopback(v.STRIPE_API_BASE)))
       fail('STRIPE_API_BASE', 'only for local tests, on a loopback address')
     if (v.AI_PROVIDER === 'anthropic' && !v.ANTHROPIC_API_KEY) fail('ANTHROPIC_API_KEY', 'needed when AI_PROVIDER is anthropic')
-    // P09: live payment keys are refused everywhere until a separate human approval.
-    // Secret or restricted keys, test mode only.
-    if (v.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(v.STRIPE_SECRET_KEY))
-      fail('STRIPE_SECRET_KEY', 'only Stripe test keys are allowed')
+    // Secret or restricted keys. The mode and the key must agree, so a live key pasted in by mistake
+    // stops the server instead of charging someone, and live mode can't quietly run on a test key.
+    if (v.STRIPE_MODE === 'live') {
+      if (v.APP_ENV === 'local') fail('STRIPE_MODE', 'live is never on a local machine')
+      if (!/^(sk|rk)_live_/.test(v.STRIPE_SECRET_KEY ?? '')) fail('STRIPE_SECRET_KEY', 'STRIPE_MODE=live needs a live key')
+    } else if (v.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(v.STRIPE_SECRET_KEY))
+      fail('STRIPE_SECRET_KEY', 'only Stripe test keys are allowed unless STRIPE_MODE=live')
   })
 
 export type Env = z.infer<typeof schema>

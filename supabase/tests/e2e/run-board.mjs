@@ -156,8 +156,8 @@ await a.screenshot({ path: `${shots}/85-board-client-poll-phone.png` })
 ax = await axe(a)
 ok('client poll results pass the accessibility scan', !ax.length, ax.join('; '))
 
-// Client pages stream behind a loading screen, so a missing item answers 200 with the Not found page: check the heading.
-const notFound = async (pg, resp) => resp?.status() === 404 || ((await pg.getByRole('heading', { name: 'Not found' }).count()) === 1)
+// Client pages stream behind a loading screen, so a missing item answers 200 with the Not found page: wait for the heading.
+const notFound = async (pg, resp) => resp?.status() === 404 || await pg.getByRole('heading', { name: 'Not found' }).waitFor({ timeout: 8000 }).then(() => true, () => false)
 // 7. Blake: no event, and the old event link is not found. Blake votes; no names reach clients.
 const b = await page('blake', { width: 1280, height: 900 })
 await b.goto(`${B}/c/${ws}/board`, { waitUntil: 'networkidle' })

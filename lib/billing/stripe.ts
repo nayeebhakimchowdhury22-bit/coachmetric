@@ -2,7 +2,7 @@ import 'server-only'
 import Stripe from 'stripe'
 import { env } from '@/lib/env'
 
-// Server-only Stripe client. The environment check already refuses anything but a test key.
+// Server-only Stripe client. The environment check already refuses a key that doesn't match STRIPE_MODE.
 export function stripe(): Stripe | null {
   const e = env()
   if (!e.STRIPE_SECRET_KEY) return null

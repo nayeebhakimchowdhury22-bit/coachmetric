@@ -7,6 +7,7 @@ type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknow
 export type Deps = {
   rpc: Rpc
   token: string
+  live?: boolean // STRIPE_MODE=live
   planForPrice: (price: string | null) => string | null
   retrieveSubscription: (id: string) => Promise<Stripe.Subscription>
 }
@@ -40,8 +41,8 @@ export function subscriptionIdOf(event: Stripe.Event): string | null {
 }
 
 export async function handleStripeEvent(event: Stripe.Event, deps: Deps): Promise<{ status: number; outcome: string }> {
-  // Test mode only until a separate, audited go-live decision.
-  if (event.livemode) return { status: 400, outcome: 'live_event_refused' }
+  // Test and live never mix: an event from the other mode is refused before it touches the database.
+  if (event.livemode !== (deps.live ?? false)) return { status: 400, outcome: event.livemode ? 'live_event_refused' : 'test_event_refused' }
 
   const begin = await deps.rpc('billing_begin_event', { token: deps.token, event_id: event.id, event_type: event.type })
   if (begin.error) return { status: 500, outcome: 'begin_failed' }

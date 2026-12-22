@@ -48,6 +48,16 @@ test('live Stripe keys are refused', () => {
   assert.equal(parseEnv({ ...local, STRIPE_API_BASE: 'http://127.0.0.1:54350' }).STRIPE_API_BASE, 'http://127.0.0.1:54350')
 })
 
+test('a live Stripe key needs STRIPE_MODE=live, and the two must agree', () => {
+  assert.equal(parseEnv(staging).STRIPE_MODE, 'test')
+  const live = { ...staging, STRIPE_MODE: 'live' }
+  for (const k of ['sk_live_x', 'rk_live_x']) assert.equal(parseEnv({ ...live, STRIPE_SECRET_KEY: k }).STRIPE_MODE, 'live')
+  assert.throws(() => parseEnv({ ...live, STRIPE_SECRET_KEY: 'sk_test_x' }), /live key/)
+  assert.throws(() => parseEnv(live), /live key/)
+  assert.throws(() => parseEnv({ ...staging, STRIPE_MODE: 'yes' }), /STRIPE_MODE/)
+  assert.throws(() => parseEnv({ ...local, STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'sk_live_x' }), /never on a local/)
+})
+
 test('error messages never contain the secret values', () => {
   try {
     parseEnv({ ...staging, STRIPE_SECRET_KEY: 'sk_live_SECRET123' })

@@ -31,17 +31,20 @@ const sess = async (pos, name, exId, lo, hi, kg) => {
 const lower = await sess(1, 'Lower A', squat, 4, 6, 100), upper = await sess(2, 'Upper A', bench, 8, 10, 60)
 await q('update public.programme_versions set published_at = now() - interval \'75 days\' where id = $1', [ver])
 const asg = (await q('insert into public.programme_assignments (workspace_id, client_id, version_id, starts_on) values ($1, $2, $3, $4) returning id', [ws, avery.id, ver, start]))[0].id
-for (const [s, wd] of [[lower, 1], [upper, 4]])
+// The two training days are counted from today, not fixed to Monday and Thursday: yesterday's session is still in its
+// grace period and isn't judged yet, so a fixed weekday made the adherence drop vanish on some days of the week.
+const LOWER = isoDow(today), UPPER = isoDow(addDays(today, 3))
+for (const [s, wd] of [[lower, LOWER], [upper, UPPER]])
   await q("insert into public.session_rules (workspace_id, client_id, assignment_id, session_id, weekday, local_time, time_zone, valid_from, created_by) values ($1, $2, $3, $4, $5, '18:00', 'Europe/London', $6, $7)", [ws, avery.id, asg, s, wd, start, owner])
 
 let benchKg = 60, n = 0, recent = 0
 for (let d = start; d < today; d = addDays(d, 1)) {
   const wd = isoDow(d)
-  if (wd !== 1 && wd !== 4) continue
+  if (wd !== LOWER && wd !== UPPER) continue
   if (d >= addDays(today, -14)) { if (recent++ > 0) continue } // only the first planned session of the last 14 days
-  const s = wd === 1 ? lower : upper
+  const s = wd === LOWER ? lower : upper
   const w = (await q("insert into public.workout_logs (workspace_id, client_id, version_id, session_id, local_date, started_at, completed_at, client_request_id) values ($1, $2, $3, $4, $5, ($5::date + time '18:00') at time zone 'Europe/London', ($5::date + time '18:55') at time zone 'Europe/London', gen_random_uuid()) returning id", [ws, avery.id, ver, s, d]))[0].id
-  const [exId, kg, reps] = wd === 1 ? [squat, 100, 5] : [bench, (benchKg += 1.25), 8]
+  const [exId, kg, reps] = wd === LOWER ? [squat, 100, 5] : [bench, (benchKg += 1.25), 8]
   for (let i = 1; i <= 3; i++) await q('insert into public.set_logs (workspace_id, workout_id, exercise_id, set_number, kg, reps, warmup) values ($1, $2, $3, $4, $5, $6, false)', [ws, w, exId, i, kg, reps])
   await q('insert into public.set_logs (workspace_id, workout_id, exercise_id, set_number, kg, reps, warmup) values ($1, $2, $3, 4, 40, 10, true)', [ws, w, exId]) // a warm-up, ignored
   n++
