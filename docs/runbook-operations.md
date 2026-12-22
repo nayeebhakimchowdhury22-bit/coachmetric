@@ -47,9 +47,9 @@ set its workspace to `suspended` (`update public.workspaces set status = 'suspen
 
 ## 2. Reminder and activity emails
 
-Activity emails (migration 0044) go out within about half a minute of a new message (either way) or a sent check-in
-review. The app sends them itself straight after the action; `/api/jobs/email?run=waiting`, every 15 minutes, catches
-anything missed and retries failures. A message read within 25 seconds sends nothing, and messages in a row make one
+Activity emails (migration 0044) go out within about a minute and a half of a new message (either way), or a minute of
+a sent check-in review. `/api/jobs/email?run=waiting` runs every minute, sends what is waiting and retries failures.
+(Sending from the action itself, after its response, was tried first: on Vercel the wait did not reliably finish.) A message read within 25 seconds sends nothing, and messages in a row make one
 email until they are read or 15 minutes pass. They never include the message, the reply or a client's name.
 
 Reminders:
@@ -65,7 +65,7 @@ Reminders:
 - Every email is re-checked just before sending. If the client checked in, left, switched emails off,
   or the `email` switch is off, it is cancelled instead.
 - Failures retry after 15, 30, 60 and 120 minutes of job runs; the fifth failure is final (`dead`).
-  The 15-minute `run=waiting` job does the retries.
+  The every-minute `run=waiting` job does the retries.
 
 Check the job (counts only):
 

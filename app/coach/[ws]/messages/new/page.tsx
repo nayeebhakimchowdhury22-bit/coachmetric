@@ -5,8 +5,6 @@ import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { NewMessage } from '@/components/messages/NewMessage'
 
 export const dynamic = 'force-dynamic'
-// Sending a message also sends its email, about half a minute later (lib/email/send-soon.ts).
-export const maxDuration = 60
 
 // The coach starts a conversation: choose any active client, write, send.
 export default async function NewMessagePage({ params }: { params: Promise<{ ws: string }> }) {
