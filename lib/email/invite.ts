@@ -6,7 +6,8 @@ import { sendViaResend } from './resend.ts'
 import { renderEmail } from './layout.ts'
 import { inviteModel, type InviteLook } from './invite-model.ts'
 
-export function inviteEmail(look: InviteLook | string, link: string) {
+// preview: the Settings page draws it with this site's own images; a sent email needs full addresses.
+export function inviteEmail(look: InviteLook | string, link: string, preview = false) {
   const m = inviteModel(typeof look === 'string' ? { business: look } : look)
   const text = [
     m.title,
@@ -21,7 +22,7 @@ export function inviteEmail(look: InviteLook | string, link: string) {
     ...(m.replyNote ? ['', m.replyNote] : []),
   ].join('\n')
   const html = renderEmail({
-    sender: m.name, brand: m.brand, logo: m.logo, preheader: m.preheader, kicker: m.kicker, title: m.title, intro: m.intro,
+    origin: /^https?:/.test(link) && !preview ? new URL(link).origin : undefined, from: m.name, brand: m.brand, logo: m.logo, preheader: m.preheader, kicker: m.kicker, title: m.title, intro: m.intro,
     steps: m.steps, button: { label: m.button.label, href: link }, note: m.notes[0],
     footer: [...m.notes.slice(1), ...(m.replyNote ? [m.replyNote] : []), 'Sent by CoachMetric for ' + m.name + '.'],
   })

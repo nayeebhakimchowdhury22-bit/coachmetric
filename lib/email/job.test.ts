@@ -31,7 +31,9 @@ test('reminder emails are generic: no names, no measurements, link to sign-in on
     // Content only: the markup's own CSS (font-weight and so on) is not content.
     const words = m.html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ')
     assert.doesNotMatch(m.text + words, /\b(weight|kg|sleep|steps|energy|hunger)\b/i)
-    assert.doesNotMatch(m.html, /<img|<script/i)
+    assert.doesNotMatch(m.html, /<script/i)
+    // The only picture is the CoachMetric logo, the same address for everyone (so it can't track anybody).
+    assert.deepEqual(m.html.match(/<img[^>]+src="[^"]+"/g)?.map((x) => x.split('src=')[1]), ['"https://staging.example.com/icons/icon-192.png"'])
     assert.match(m.text, /info@coachmetric\.com/)
     assert.match(m.html, /info@coachmetric\.com/)
   }

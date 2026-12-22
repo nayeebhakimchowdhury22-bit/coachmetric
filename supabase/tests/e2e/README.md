@@ -35,3 +35,4 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
   and failed saves, the workout screen from start to finish, Check-in, feedback and Progress, then widths from 320 to
   440px, light and dark, three brand colours, long names and larger text. `phone.mjs` holds the shared phone steps and
   `seed-mobile.mjs` the invented data. `SHOTS=<dir>` saves screenshots. Emulated Chromium, not a real phone.
+- `run-emails.mjs`: emails about new messages, sent soon after and not while the conversation is open (setup in its header).

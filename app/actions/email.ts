@@ -12,3 +12,13 @@ export async function setEmailReminders(on: boolean): Promise<{ ok: boolean; err
   if (error) return { ok: false, error: friendlyError(error.message) }
   return { ok: true }
 }
+
+// The same for emails about new messages and check-in replies.
+export async function setEmailUpdates(on: boolean): Promise<{ ok: boolean; error?: string }> {
+  const p = z.boolean().safeParse(on)
+  if (!p.success) return { ok: false, error: friendlyError(undefined) }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('set_email_updates', { on_off: p.data })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  return { ok: true }
+}

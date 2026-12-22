@@ -1,5 +1,5 @@
-// One look for every email CoachMetric sends (20 Dec 2026): a warm paper background, the sender's mark and name,
-// a brand-tinted headline panel, a short body, an optional "what happens next" list, one full-width button,
+// One look for every email CoachMetric sends (20 Dec 2026): a warm paper background, the CoachMetric logo at
+// the top and CoachMetric's name at the foot (Nayeeb, 22 Dec: every email is CoachMetric branded), a brand-tinted headline panel, a short body, an optional "what happens next" list, one full-width button,
 // a small note and a quiet footer. Tables and inline styles only, so it holds up in Gmail, Outlook and Apple Mail.
 // Light by default; email apps that support it get a dark version from the <style> block.
 // Every piece of variable text is escaped here; callers pass plain text.
@@ -9,7 +9,8 @@ import { brandTheme, DEFAULT_BRAND, mix, readable } from '../app/brand.ts'
 
 export type EmailStep = { title: string; text: string }
 export type EmailLook = {
-  sender: string            // business name, or "CoachMetric"
+  origin?: string           // where the CoachMetric logo is loaded from (https in sent emails); a same-site path without it
+  from?: string             // the coach's business, shown in the headline panel of an email sent for them (invitations)
   brand?: string | null     // hex; CoachMetric green when missing
   logo?: string | null      // address of the coach's logo (https in sent emails); never used for generic emails
   preheader: string         // the preview line inbox lists show
@@ -26,6 +27,7 @@ export type EmailLook = {
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 const C = { page: '#f7f6f2', card: '#fffffe', ink: '#191814', mut: '#5f5c57', faint: '#6b6863', line: '#e3e0da', ring: '#8a8781' }
 const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'C'
+export const EMAIL_LINE = 'CoachMetric · check-ins and training for coaches and their clients'
 
 export function emailColours(brand?: string | null) {
   const t = brandTheme(brand ?? DEFAULT_BRAND)
@@ -41,9 +43,10 @@ export function renderEmail(l: EmailLook): string {
   const c = emailColours(l.brand)
   // https in sent emails; a same-site path for the Settings preview; plain http only on this machine.
   const logo = l.logo && /^(https:\/\/|\/(?!\/)|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(l.logo) ? l.logo : null
-  const mark = logo
-    ? `<img src="${esc(logo)}" alt="${esc(l.sender)}" height="32" style="display:block;height:32px;width:auto;max-width:160px;border:0;font-weight:700;font-size:15px;color:${C.ink};">`
-    : `<div class="e-btn" style="width:30px;height:30px;line-height:30px;border-radius:8px;background-color:${c.button};color:${c.onButton};font-size:12px;font-weight:700;text-align:center;font-family:${FONT};">${esc(initials(l.sender))}</div>`
+  // The coach's own logo, or their initials and name, inside the panel.
+  const mark = !l.from ? '' : logo
+    ? `<img src="${esc(logo)}" alt="${esc(l.from ?? '')}" height="32" style="display:block;height:32px;width:auto;max-width:160px;border:0;font-weight:700;font-size:15px;color:${C.ink};">`
+    : `<div class="e-btn" style="width:30px;height:30px;line-height:30px;border-radius:8px;background-color:${c.button};color:${c.onButton};font-size:12px;font-weight:700;text-align:center;font-family:${FONT};">${esc(initials(l.from ?? ''))}</div>`
   const steps = l.steps?.length ? `
 <p class="e-fg" style="margin:26px 0 0 0;font-size:16px;font-weight:650;letter-spacing:-0.2px;color:${C.ink};">${esc(l.stepsTitle ?? 'What happens next')}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 0 0;">
@@ -78,13 +81,15 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;">
 <tr><td class="e-pad" style="padding:26px 32px 14px 32px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:middle;">${mark}</td>
-${logo ? '' : `<td class="e-fg" style="padding:0 0 0 10px;font-size:15px;font-weight:650;color:${C.ink};vertical-align:middle;">${esc(l.sender)}</td>`}
+<td style="vertical-align:middle;"><img src="${esc((l.origin ?? '').replace(/\/+$/, ''))}/icons/icon-192.png" alt="" width="32" height="32" style="display:block;width:32px;height:32px;border:0;border-radius:9px;"></td>
+<td class="e-fg" style="padding:0 0 0 10px;font-size:18px;font-weight:700;letter-spacing:-0.3px;color:${C.ink};vertical-align:middle;">CoachMetric</td>
 </tr></table></td></tr>
 <tr><td class="e-pad" style="padding:0 32px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td class="e-panel" bgcolor="${c.tint}" style="background-color:${c.tint};border-radius:18px;padding:40px 30px 36px 30px;">
-<div style="width:44px;height:6px;border-radius:3px;background-color:${c.button};font-size:0;line-height:0;" class="e-btn">&nbsp;</div>
+${l.from ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle;">${mark}</td>
+${logo ? '' : `<td class="e-fg" style="padding:0 0 0 10px;font-size:15px;font-weight:650;color:${C.ink};vertical-align:middle;">${esc(l.from)}</td>`}
+</tr></table>` : `<div style="width:44px;height:6px;border-radius:3px;background-color:${c.button};font-size:0;line-height:0;" class="e-btn">&nbsp;</div>`}
 <p class="e-kick" style="margin:18px 0 0 0;font-size:44px;font-weight:800;letter-spacing:-1.5px;line-height:1.02;color:${c.kicker};">${esc(l.kicker)}</p>
 </td></tr></table></td></tr>
 <tr><td class="e-pad e-fg" style="padding:26px 32px 34px 32px;font-size:15px;line-height:1.55;color:${C.ink};text-align:left;">
@@ -98,7 +103,7 @@ ${steps}
 ${l.note ? `<p class="e-muted" style="margin:12px 0 0 0;font-size:13px;line-height:1.5;color:${C.mut};">${esc(l.note)}</p>` : ''}
 </td></tr>
 <tr><td class="e-pad e-faint e-line" style="padding:20px 32px 30px 32px;border-top:1px solid ${C.line};font-size:12px;line-height:1.65;color:${C.faint};text-align:center;">
-${l.footer.map(esc).join('<br>')}
+${[...l.footer, EMAIL_LINE].map(esc).join('<br>')}
 </td></tr>
 </table></td></tr></table>
 </body></html>`

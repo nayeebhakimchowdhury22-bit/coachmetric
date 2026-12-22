@@ -1,8 +1,8 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { setEmailReminders } from '@/app/actions/email'
+import { setEmailReminders, setEmailUpdates } from '@/app/actions/email'
 
-export function EmailReminders({ initial, label, hint, plain }: { initial: boolean; label: string; hint: string; plain?: boolean }) {
+export function EmailReminders({ initial, label, hint, plain, kind = 'reminders' }: { initial: boolean; label: string; hint: string; plain?: boolean; kind?: 'reminders' | 'updates' }) {
   const [on, setOn] = useState(initial)
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -15,7 +15,7 @@ export function EmailReminders({ initial, label, hint, plain }: { initial: boole
           setMsg(null)
           start(async () => {
             try {
-              const r = await setEmailReminders(next)
+              const r = await (kind === 'updates' ? setEmailUpdates : setEmailReminders)(next)
               if (r.ok) setMsg('Saved.'); else { setOn(!next); setMsg(r.error ?? null) }
             } catch { setOn(!next); setMsg("We couldn't save that. Try again.") }
           })

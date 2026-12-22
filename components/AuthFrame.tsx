@@ -12,7 +12,8 @@ export function AuthFrame({ title, intro, children }: {
   return (
     <main id="main" className="auth">
       <section className="authform">
-        <Link className="brand" href="/"><Logo /> <span>CoachMetric</span></Link>
+        {/* ?home: show the homepage even to someone signed in, who would otherwise be sent straight back here (see proxy.ts). */}
+        <Link className="brand" href="/?home" aria-label="CoachMetric homepage"><Logo /> <span>CoachMetric</span></Link>
         <div className="authbody">
           <h1>{title}</h1>
           {intro ? <div className="authintro">{intro}</div> : null}

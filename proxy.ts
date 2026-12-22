@@ -43,7 +43,8 @@ export async function proxy(request: NextRequest) {
   }
   // Someone still signed in (the session lasts until they sign out, even after the browser is closed) goes straight
   // back into the app instead of the landing or sign-in page. The app's start page sends them to their workspace.
-  if (signedIn && (path === '/' || path === '/sign-in')) {
+  // `/?home` is the logo on the sign-in and password pages: they asked for the homepage, so they get it.
+  if (signedIn && ((path === '/' && !request.nextUrl.searchParams.has('home')) || path === '/sign-in')) {
     const to = request.nextUrl.clone()
     to.pathname = '/home'
     to.search = ''

@@ -48,7 +48,7 @@ const FAQS: [string, string][] = [
   ['What happens when I reach my client limit?', 'Move up a plan whenever you need more places. Your clients, programmes and history all come with you, and nothing needs setting up again.'],
   ['Do my clients pay anything?', 'No. Clients use CoachMetric free as part of your plan. You keep charging them for your coaching however you do now.'],
   ['Do clients need to download an app?', 'No app store needed. CoachMetric runs in the browser on any phone, and clients can add it to their Home Screen so it opens like an app.'],
-  ['Can it look like my own brand?', 'Yes. Add your business name, colours and logo, and they appear on your clients’ app and on the invitation emails they get from you.'],
+  ['Can it look like my own brand?', 'Yes. Add your business name, colours and logo, and they appear on your clients’ app and, alongside the CoachMetric logo, on the invitation emails they get from you.'],
   ['Can I bring my current clients across?', 'Yes. Send each client an email invitation and they join from their phone in a couple of minutes. Their check-in history starts from the day they join.'],
   ['Does it work with wearables?', 'Clients can connect a WHOOP and choose what to share with you, such as sleep, recovery and steps. More devices are on the way.'],
   ['Where is my data kept?', 'In the EU, in Ireland. Every coach’s workspace is kept apart, and clients only ever see their own records.'],
