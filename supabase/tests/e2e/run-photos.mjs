@@ -101,7 +101,7 @@ for (const [tag, scheme] of [['phone', 'light'], ['phone-dark', 'dark']]) {
   await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
   ok(`client ${tag}: heading`, (await p.locator('h1').first().innerText()) === 'Today')
   ok(`client ${tag}: no hero photo`, (await photosLoaded(p)).n === 0)
-  ok(`client ${tag}: daily summary`, (await p.locator('.dsum').count()) === 1 && (await p.locator('.hero').count()) === 1)
+  ok(`client ${tag}: daily summary`, (await p.locator('.dlog-row').count()) >= 4 && await p.locator('#dl-all').isVisible())
   ok(`client ${tag}: no sideways scroll`, await noOverflow(p))
   await shot(p, `95-client-${tag}`)
   await p.context().close()

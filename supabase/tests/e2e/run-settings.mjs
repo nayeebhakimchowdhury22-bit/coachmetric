@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import pg from 'pg'
-import { brandTheme } from '../../../lib/app/brand.ts'
+import { brandTheme, phoneAccent } from '../../../lib/app/brand.ts'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const B = 'http://localhost:3000'
 const shots = '/mnt/project-files/coachmetric/redesign'
@@ -112,13 +112,14 @@ ok('coach dashboard uses the brand once opted in', (await accent(q)) === rgb('#1
 await q.locator('section[aria-labelledby=s-brand]').screenshot({ path: `${shots}/41-settings-branding.png` })
 
 // 9. The client sees the business identity and brand, in both themes, after a reload.
-const th = brandTheme('#1e3a8a', '#93c5fd')
 for (const scheme of ['light', 'dark']) {
   const c = await open('avery', { width: 390, height: 844 }, { scale: 2, scheme })
   await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
   await c.reload({ waitUntil: 'networkidle' })
-  ok(`client ${scheme}: business name in the top bar`, (await c.locator('.topbar .tb-title').innerText()) === 'Northside Strength')
-  ok(`client ${scheme}: accent follows the brand`, (await accent(c)) === rgb(scheme === 'light' ? th.light.link : th.dark.link), await accent(c))
+  await c.locator('.tb-phone[popovertarget=cm-account]').click()
+  ok(`client ${scheme}: business name in the account menu`, (await c.locator('#cm-account .accthead small').innerText()).startsWith('Northside Strength'))
+  await c.keyboard.press('Escape')
+  ok(`client ${scheme}: accent follows the brand`, (await accent(c)) === rgb(phoneAccent(scheme, scheme === 'light' ? '#1e3a8a' : '#93c5fd').accent), await accent(c))
   ok(`client ${scheme}: page fits the phone`, await c.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await c.screenshot({ path: `${shots}/${scheme === 'light' ? 42 : 43}-client-branded-${scheme}.png` })
   await c.context().close()

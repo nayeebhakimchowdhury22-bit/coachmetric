@@ -1,6 +1,7 @@
 // CM18 in-app alerts in a real browser. Run after reset.sh. Invented people only.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
+import { startCheckin } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const B = 'http://localhost:3000'
@@ -32,6 +33,7 @@ ok('bell badge shows the unread count', Number(badge) === await unreadFor('e2e-c
 // 2. Avery sends a check-in on a phone; the coach gets one alert for it, at the end of the unread list.
 const c = await open('avery', 390, 2)
 await c.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+await startCheckin(c)
 const cf = c.locator('form', { has: c.getByRole('button', { name: 'Send to my coach' }) }).locator('fieldset')
 for (let i = 0, n = await cf.count(); i < n; i++) await cf.nth(i).locator('label').first().click()
 await c.getByRole('button', { name: 'Send to my coach' }).click()

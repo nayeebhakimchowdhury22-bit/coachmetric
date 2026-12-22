@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { brandStyle, brandTheme, businessIdentity, contrast, inkOn, MIN_TEXT, normHex, ratioText, SURFACES } from './brand.ts'
+import { brandStyle, brandTheme, businessIdentity, contrast, inkOn, MIN_TEXT, normHex, PHONE_SURFACES, phoneAccent, ratioText, SURFACES } from './brand.ts'
 
 const reads = (c: string, mode: 'light' | 'dark') => Math.min(contrast(c, SURFACES[mode].bg), contrast(c, SURFACES[mode].card))
 
@@ -69,4 +69,18 @@ test('clients see the business name when there is one', () => {
   assert.equal(businessIdentity({ name: 'Sam workspace', business_name: 'Carter Coaching' }), 'Carter Coaching')
   assert.equal(businessIdentity({ name: 'Sam workspace', business_name: '  ' }), 'Sam workspace')
   assert.equal(businessIdentity({ name: 'Sam workspace' }), 'Sam workspace')
+})
+
+test('the phone accent follows the coach colour and reads on every phone surface', () => {
+  for (const c of ['#ec4899', '#7c3aed', '#111827', '#facc15', '#7f7f7f', '#ffffff', '#1a3775', '#dc2626']) {
+    for (const m of ['light', 'dark'] as const) {
+      const a = phoneAccent(m, c), s = PHONE_SURFACES[m]
+      for (const on of [s.bg, s.card, a.workout]) assert.ok(contrast(a.accent, on) >= MIN_TEXT, `${c} ${m}: ${a.accent} on ${on}`)
+      assert.ok(contrast(a.accent, a.onAccent) >= MIN_TEXT, `${c} ${m}: ink ${a.onAccent} on ${a.accent}`)
+    }
+  }
+  // Pink stays pink: red leads, green trails.
+  const pink = phoneAccent('dark', '#ec4899').accent
+  assert.ok(parseInt(pink.slice(1, 3), 16) > parseInt(pink.slice(3, 5), 16))
+  assert.match(brandTheme('#ec4899').css['--ph-acc']!, /^light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)$/)
 })

@@ -30,3 +30,7 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
   `STRIPE_PRICE_PRO=price_StubPro` and `STRIPE_PRICE_ELITE=price_StubElite`.
 - `run-templates.mjs`: the programme library (docs/programme-library.md). Reads every week of all 14 templates against
   the dataset, then customise, duplicate, assign, train (holds, cardio), later weeks, calendar and review. Needs `CATALOGUE_PACK`.
+- `run-mobile.mjs`: the client portal below 768px: Today, the Daily log editors, device readings, earlier days, offline
+  and failed saves, the workout screen from start to finish, Check-in, feedback and Progress, then widths from 320 to
+  440px, light and dark, three brand colours, long names and larger text. `phone.mjs` holds the shared phone steps and
+  `seed-mobile.mjs` the invented data. `SHOTS=<dir>` saves screenshots. Emulated Chromium, not a real phone.

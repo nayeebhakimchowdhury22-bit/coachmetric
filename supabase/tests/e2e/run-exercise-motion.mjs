@@ -151,7 +151,9 @@ ok('main pages still refuse framing', /frame-ancestors 'none'/.test((await clien
 // 6. Phone with reduced motion: nothing moves until asked, and half speed.
 const phone = await as('avery', { ...devices['iPhone 13'], reducedMotion: 'reduce' })
 await phone.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
-await phone.getByRole('button', { name: /^Play demonstration/ }).click()
+await phone.locator('.wk-go').click(); await phone.locator('.aw-tick').first().waitFor()
+await phone.locator('#aw-list').click(); await phone.locator('.aw-ex button', { hasText: '3/4 Sit-Up' }).click()
+await phone.getByRole('button', { name: 'Watch demo' }).click()
 await ready(phone)
 ok('reduced motion: does not start by itself', await phone.getByRole('button', { name: 'Play', exact: true }).isVisible())
 ok('reduced motion: slow motion on', await phone.getByRole('button', { name: 'Slow motion on' }).isVisible())

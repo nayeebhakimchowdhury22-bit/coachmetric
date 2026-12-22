@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Icon } from '../Icon'
 import { useAnchored } from './popover'
+import type { ShellLogo } from '@/lib/app/logo-check'
 import { signOut } from '@/app/actions/auth'
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -18,7 +19,9 @@ export function setThemeNow(t: Theme) {
 
 // The account menu: who is signed in, other workspaces (only when there are any), theme, shortcuts,
 // settings and sign out. One popover, opened from the sidebar or the phone's top bar.
-export function AccountMenu({ person, business, role, initials, theme, workspaces, settingsHref, helpHref, onShortcuts }: {
+export function AccountMenu({ logo, person, business, role, initials, theme, workspaces, settingsHref, helpHref, onShortcuts }: {
+  // Client portal on phones: the coach's logo lives here, as the page header has no room for it.
+  logo?: ShellLogo
   person: string; business: string; role: string; initials: string; theme: Theme
   workspaces: WorkspaceLink[]; settingsHref?: string; helpHref?: string; onShortcuts?: () => void
 }) {
@@ -29,6 +32,7 @@ export function AccountMenu({ person, business, role, initials, theme, workspace
   return (
     <div id="cm-account" popover="auto" className="pop sheet" aria-label="Account">
       <div className="sheetgrab" aria-hidden="true" />
+      {logo ? <img className="acctlogo ph-only" src={logo.src} alt="" width={logo.width} height={logo.height} /> : null}
       <div className="accthead">
         <span className="avatar" aria-hidden="true">{initials}</span>
         <span><strong>{person}</strong><small>{business} · {role}</small></span>

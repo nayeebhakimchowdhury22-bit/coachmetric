@@ -4,8 +4,8 @@ import '@/app/demo-video.css'
 
 // A video demonstration that loads only when the person presses play: nothing is fetched from YouTube before
 // then, and it plays from YouTube's privacy-enhanced domain. The channel that made the video is always named.
-export function DemoVideo({ video, channel, name, compact = false }: { video: string; channel: string; name: string; compact?: boolean }) {
-  const [on, setOn] = useState(false)
+export function DemoVideo({ video, channel, name, compact = false, autoStart = false }: { video: string; channel: string; name: string; compact?: boolean; autoStart?: boolean }) {
+  const [on, setOn] = useState(autoStart)
   const frame = useRef<HTMLIFrameElement>(null)
   const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}?autoplay=1&rel=0&playsinline=1&modestbranding=1`
   return (

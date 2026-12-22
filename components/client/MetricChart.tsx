@@ -153,7 +153,7 @@ export function MetricChart(p: MetricChartProps) {
       <ul className="mchart-legend" aria-label="Key">
         <li><span className={`k ${p.kind}`} aria-hidden="true" />{weekly ? 'Weekly average' : 'Daily'}</li>
         {showAvg ? <li><span className="k avg" aria-hidden="true" />7-day average</li> : null}
-        {lastT !== null ? <li><span className="k tgt" aria-hidden="true" />Target</li> : null}
+        {lastT !== null ? <li><span className="k tgt" aria-hidden="true" />Target<span className="ph-only"> {fmt(lastT)}</span></li> : null}
         <li className="muted">Gaps are days with no entry</li>
       </ul>
 

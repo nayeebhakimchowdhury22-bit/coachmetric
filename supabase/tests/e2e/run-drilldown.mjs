@@ -61,7 +61,7 @@ ok('planned, done and last time side by side', cmp.includes('3 × 6–8 at 60 kg
 await panel.scrollIntoViewIfNeeded(); await q.screenshot({ path: '/mnt/project-files/coachmetric/redesign/20-coach-training-drilldown.png' })
 
 // Client logs a session with a warm-up set; the start time is kept.
-const cctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+const cctx = await browser.newContext({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 2 })
 await cctx.addCookies([{ name: 'sb-127-auth-token', value: cookies.avery, domain: 'localhost', path: '/' }])
 const c = await cctx.newPage(); c.on('pageerror', (e) => errors.push(e.message))
 await c.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })

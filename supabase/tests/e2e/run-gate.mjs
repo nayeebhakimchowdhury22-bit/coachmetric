@@ -4,6 +4,7 @@
 // Invented people only. Email sending is off, so the invitation link is read from the page.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
+import { startCheckin } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
@@ -49,6 +50,7 @@ ok('intake completed', (await db.query("select count(*)::int n from public.intak
 
 // 4. Weekly check-in.
 await d.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+await startCheckin(d)
 const cf = d.locator('form', { has: d.getByRole('button', { name: 'Send to my coach' }) }).locator('fieldset')
 for (let i = 0, n = await cf.count(); i < n; i++) await cf.nth(i).locator('label').first().click()
 await d.getByRole('button', { name: 'Send to my coach' }).click()

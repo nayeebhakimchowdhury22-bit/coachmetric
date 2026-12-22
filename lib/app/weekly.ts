@@ -45,6 +45,12 @@ export function rxNumber(days: DayRow[], sessionId: string, week: number): numbe
   return ([...mine].reverse().find((d) => d.week <= week) ?? mine[0])?.rx ?? 1
 }
 
+// The same for a real date: a session planned for that day counts as the week it was planned in, so one moved over
+// a weekend keeps its own numbers. 0 means the programme has no schedule (its usual numbers apply).
+export function rxNumberOn(days: DayRow[], sessionId: string, starts: string, weeks: number | null | undefined, today: string, plannedFor?: string | null): number {
+  return weeks ? rxNumber(days, sessionId, weekOn(starts, plannedFor ?? today, weeks).week) : 0
+}
+
 type Row = { sets: number; rep_low: number; rep_high: number; rest_seconds: number | null; effort_kind: string | null; effort: number | string | null; rx?: unknown }
 export const asRx = (v: unknown): RxRow[] | null => (Array.isArray(v) && v.length ? (v as RxRow[]) : null)
 // The same exercise row with that week's numbers in place of its usual ones.

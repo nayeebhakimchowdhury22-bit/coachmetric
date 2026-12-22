@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // state outside itself, so opening it mid-workout leaves the logger, its timer and its typed sets alone.
 type Msg = { type: 'ready' } | { type: 'error' } | { type: 'state'; playing: boolean; phase: number }
 
-export function MotionPlayer({ ws, asset, name, compact = false }: { ws: string; asset: string; name: string; compact?: boolean }) {
+export function MotionPlayer({ ws, asset, name, compact = false, autoStart = false }: { ws: string; asset: string; name: string; compact?: boolean; autoStart?: boolean }) {
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
@@ -71,6 +71,9 @@ export function MotionPlayer({ ws, asset, name, compact = false }: { ws: string;
     wantPlay.current = !reduced.current
     setOpen(true)
   }
+  // Opened from a button that already asked for it: no second press.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoStart) start() }, [])
   const close = () => {
     if (document.fullscreenElement === box.current) void document.exitFullscreen?.()
     box.current?.classList.remove('mp-over')

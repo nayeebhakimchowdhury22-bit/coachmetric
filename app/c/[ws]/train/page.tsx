@@ -5,7 +5,7 @@ import { WorkoutLogger, type Session } from './WorkoutLogger'
 import { RX_COLS, toEditorExercise, type ExerciseRow } from '@/lib/app/plan-rows'
 import { loadDays } from '@/lib/app/plan-data'
 import { doneText, wasDone } from '@/lib/app/plan'
-import { applyRx, endOf, rxNumber, weekOn, PHASE_LABEL } from '@/lib/app/weekly'
+import { applyRx, endOf, rxNumberOn, weekOn, PHASE_LABEL } from '@/lib/app/weekly'
 import { LIBRARY } from '@/lib/app/library'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import Link from 'next/link'
@@ -21,9 +21,9 @@ export const dynamic = 'force-dynamic'
 
 const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export default async function ClientTrain({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ session?: string }> }) {
+export default async function ClientTrain({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ session?: string; summary?: string }> }) {
   const { ws } = await params
-  const { session: chosen } = await searchParams
+  const { session: chosen, summary } = await searchParams
   const { supabase, today, client } = await loadMyClient(ws)
 
   const { data: assignment } = await supabase.from('programme_assignments')
@@ -98,17 +98,16 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
     // week it was planned in, so one moved over a weekend keeps its own numbers.
     const numberFor = (sid: string) => {
       if (!pv?.weeks) return 0
-      const p = plannedRows.find((x) => x.session_id === sid && x.local_date === today)
-      return rxNumber(days, sid, weekOn(assignment.starts_on, p?.original_date ?? today, pv.weeks).week)
+      return rxNumberOn(days, sid, assignment.starts_on, pv.weeks, today, plannedRows.find((x) => x.session_id === sid && x.local_date === today)?.original_date)
     }
     sessions = (s ?? []).map((x) => ({
       id: x.id, name: x.name,
       exercises: [...x.session_exercises].sort((a, b) => a.position - b.position).map((row) => {
         const { rx: _rx, ...e } = applyRx(toEditorExercise(row), numberFor(x.id))
         return {
-          ...e, name: exName(e.exercise_id), muscle: info(e.exercise_id)?.muscle_group ?? null, equipment: info(e.exercise_id)?.equipment ?? null, cues: cuesFor(e.exercise_id), demo_video: demoVideo(e.exercise_id), video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
+          ...e, name: exName(e.exercise_id), muscle: info(e.exercise_id)?.muscle_group ?? null, equipment: info(e.exercise_id)?.equipment ?? null, cues: cuesFor(e.exercise_id), own_cues: !!info(e.exercise_id)?.workspace_id, demo_video: demoVideo(e.exercise_id), video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
           kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id),
-          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: cuesFor(a), demo_video: demoVideo(a), video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
+          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: cuesFor(a), own_cues: !!info(a)?.workspace_id, demo_video: demoVideo(a), video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
         }
       }),
     }))
@@ -126,8 +125,11 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
   const now = pv?.weeks && assignment ? weekOn(assignment.starts_on, today, pv.weeks) : null
   const phase = now ? days.find((d) => d.week === now.week)?.phase ?? null : null
 
+  // On a phone, a chosen session has the screen to itself (app/mobile.css).
+  const focus = !!chosen && sessions.some((x) => x.id === chosen) && !client.archived_at
+
   return (
-    <>
+    <div className={`trainpage${focus ? ' focus' : ''}`}>
       <PageHeader title="Train" sub={assignment && sessions.length ? 'Pick a session, log each set as you go, then save.' : undefined} />
       <Link href={`/c/${ws}/train/library`} className="card libentry">
         <span className="libentry-fig" aria-hidden="true"><Figure view="front" className="fig-mini" state={(m) => (m === 'chest' ? 'primary' : m === 'shoulders' || m === 'triceps' ? 'secondary' : undefined)} /></span>
@@ -174,9 +176,9 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
       ) : client.archived_at ? (
         <p className="card notice">Training logs are paused for your account.</p>
       ) : (
-        <WorkoutLogger ws={ws} today={today} sessions={sessions} suggested={suggested} chosen={chosen} />
+        <WorkoutLogger key={focus ? chosen : 'list'} ws={ws} today={today} sessions={sessions} suggested={suggested} chosen={chosen} />
       )}
-      <h2>Recent workouts</h2>
+      <h2 className="trecent">Recent workouts</h2>
       {!logs?.length ? <p className="empty">Your logged workouts will appear here.</p> : null}
       <div className="wlist">
         {logs?.slice(0, 10).map((l) => {
@@ -184,7 +186,7 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
           const insteadOf = new Map(l.set_logs.filter((s) => s.substitute_for).map((s) => [s.exercise_id, s.substitute_for as string]))
           for (const s of l.set_logs) byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), { set_number: s.set_number, kg: Number(s.kg), reps: s.reps, seconds: s.seconds }])
           return (
-            <details className="card" key={l.id}>
+            <details className="card" key={l.id} id={`w-${l.id}`} open={l.id === summary || undefined}>
               <summary><span className="wdate">{label(l.local_date)}</span> <span>{(l.programme_sessions as unknown as { name: string } | null)?.name}</span><span className="small muted wcount">{byEx.size} exercise{byEx.size === 1 ? '' : 's'} · {l.set_logs.length} sets</span></summary>
               <table><tbody>
                 {[...byEx].map(([ex, sets]) => (
@@ -195,6 +197,6 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
           )
         })}
       </div>
-    </>
+    </div>
   )
 }

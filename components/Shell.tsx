@@ -265,7 +265,7 @@ export function Shell({ title, role, person, sections, footer, brand, logo, aler
               </Link>
             ))}
           </div>
-          <AccountMenu person={person} business={title} role={role} initials={initials} theme={theme} workspaces={workspaces}
+          <AccountMenu logo={client ? logo : undefined} person={person} business={title} role={role} initials={initials} theme={theme} workspaces={workspaces}
             settingsHref={settings} helpHref={help} onShortcuts={client ? undefined : () => setKeys(true)} />
           {paletteLoaded && ws ? <CommandPalette ws={ws} open={palette} nonce={nonce} onClose={() => setPalette(false)} items={paletteItems} remote /> : null}
           <ShortcutsDialog open={keys} onClose={() => setKeys(false)} items={shortcuts} />

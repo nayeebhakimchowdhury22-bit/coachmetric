@@ -109,8 +109,12 @@ ok('the week strip marks today', (await p.locator('.nweek a[aria-current=date]')
 await shot(p, 'n5-targets')
 
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-const food = p.locator('.dsum a[href$="/nutrition"]')
-ok('Home shows a Food tile against the target that opens Nutrition', (await food.innerText()).includes('930') && (await food.innerText()).includes('of 2,000 kcal'))
+const food = p.locator('.dlog-row[href$="/nutrition"]')
+ok('Home shows a Food row that opens Nutrition', (await food.innerText()).includes('930 kcal'))
+await p.setViewportSize({ width: 1024, height: 900 })
+const tile = p.locator('.dsum a[href$="/nutrition"]')
+ok('on wider screens the Food tile shows the target', (await tile.innerText()).includes('930') && (await tile.innerText()).includes('of 2,000 kcal'))
+await p.setViewportSize({ width: 390, height: 844 })
 await p.goto(`${B}/c/${ws}/nutrition`, { waitUntil: 'networkidle' })
 
 // 6. Earlier days and the window.
