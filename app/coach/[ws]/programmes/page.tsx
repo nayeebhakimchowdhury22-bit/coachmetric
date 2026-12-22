@@ -122,7 +122,7 @@ export default async function Programmes({ params, searchParams }: { params: Pro
                     <span className="pg-actions">
                       <DuplicateButton ws={ws} programmeId={p.id} name={p.name} compact />
                       <Link className="link small" href={`/coach/${ws}/programmes/${p.id}/preview`} aria-label={`Preview and assign ${p.name}`}>Preview</Link>
-                      <Link className="btn small secondary" href={`/coach/${ws}/programmes/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>
+                      <Link className="btn small" href={`/coach/${ws}/programmes/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>
                     </span>
                   </div>
                 </li>

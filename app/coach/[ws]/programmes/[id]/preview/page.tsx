@@ -37,7 +37,7 @@ export default async function PreviewProgramme({ params, searchParams }: { param
       <PageHeader back={{ href: `/coach/${ws}/programmes`, label: 'Programmes' }} title={p.name}
         badge={live ? null : <span className="sbadge draft">Draft</span>}
         sub={<>{weeks ? `${weeks} weeks` : `${v.sessions.length} ${v.sessions.length === 1 ? 'session' : 'sessions'}`}{live ? ` · version ${live.version}` : ''}{from ? <> · {v.info.customised ? 'Customised from' : 'From'} <Link href={`/coach/${ws}/programmes/templates/${slugOf(from)}`}>{from.name}</Link></> : null}</>}
-        actions={<><DuplicateButton ws={ws} programmeId={p.id} name={p.name} /><Link className="btn secondary" href={`/coach/${ws}/programmes/${p.id}`}>Edit</Link></>} />
+        actions={<><DuplicateButton ws={ws} programmeId={p.id} name={p.name} /><Link className="btn" href={`/coach/${ws}/programmes/${p.id}`}>Edit</Link></>} />
       <div className="pv">
         <div className="pv-main">
           <PlanPreview base={`/coach/${ws}/programmes/${p.id}/preview`} sessions={v.sessions} plan={v.plan} week={week} phases={LIBRARY.conventions.phases}
