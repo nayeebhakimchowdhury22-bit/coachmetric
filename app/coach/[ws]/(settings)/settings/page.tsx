@@ -20,11 +20,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
   const { ws } = await params
   const { supabase, workspace } = await loadCoach(ws)
   const uid = await currentUserId()
-  const [me, row, user, reminders, founder, ai] = await Promise.all([
+  const [me, row, user, reminders, updates, founder, ai] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('user_id', uid!).maybeSingle(),
     supabase.from('workspaces').select('invite_theme, invite_reply_to, brand_revision, message_hours, reply_hours').eq('id', ws).single(),
     supabase.auth.getUser(),
     supabase.rpc('my_email_reminders'),
+    supabase.rpc('my_email_updates'),
     isMotionAdmin(supabase),
     supabase.from('ai_settings').select('enabled, reply_style, summary_words, adherence_drop_pts, adherence_min_opps, plateau_min_exposures, plateau_min_days, quiet_days, rule_version').eq('workspace_id', ws).maybeSingle(),
   ])
@@ -63,6 +64,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
         </section>
         <section className="card" aria-labelledby="s-email">
           <h2 id="s-email" className="sechead">Emails to you</h2>
+          <EmailReminders plain kind="updates" initial={updates.data !== false} label="New messages"
+            hint="When a client sends you a message you haven't already seen. It never names the client or shows the message." />
           <EmailReminders plain initial={reminders.data !== false} label="Missed check-in alerts"
             hint="One email on Wednesday if any client hasn't sent last week's check-in. It never names the client." />
         </section>

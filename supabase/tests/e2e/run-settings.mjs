@@ -103,7 +103,7 @@ ok('invite preview uses the brand colour', mail.includes('background-color:#1e3a
 await q.getByLabel('Plain CoachMetric style').check()
 await saved(q)
 ok('plain style drops the brand colour', !(await mailDoc()).includes('#1e3a8a') && (await row()).invite_theme === 'plain')
-await q.getByLabel('Your brand colour and business name at the top').check()
+await q.getByLabel('Your brand colour and logo, under the CoachMetric logo').check()
 await saved(q)
 ok('previews render light and dark', (await q.locator('figure.bpv').count()) === 2)
 ok('light preview and dark preview differ', await q.locator('figure.bpv').nth(0).locator('.bpv-link').evaluate((e) => getComputedStyle(e).color) !== await q.locator('figure.bpv').nth(1).locator('.bpv-link').evaluate((e) => getComputedStyle(e).color))

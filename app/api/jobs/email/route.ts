@@ -18,10 +18,13 @@ export async function GET(request: Request) {
   const db = createClient(e.NEXT_PUBLIC_SUPABASE_URL, e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  // The 15-minute run only sends what is already waiting (messages, check-in replies, retries). The fixed runs also
+  // look for reminders that are due, which depends on the hour they run at.
+  const reminders = new URL(request.url).searchParams.get('run') !== 'waiting'
   try {
     const summary = await runEmailJob({
       rpc: async (fn, args) => await db.rpc(fn, args),
-      token: e.CRON_SECRET, origin: e.APP_ORIGIN, apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM,
+      token: e.CRON_SECRET, origin: e.APP_ORIGIN, apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM, reminders,
     })
     // Counts only. This line is what the founder checks in Vercel logs.
     console.info('email job', summary)

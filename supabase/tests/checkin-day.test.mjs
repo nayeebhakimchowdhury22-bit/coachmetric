@@ -118,7 +118,7 @@ test('a queued reminder is dropped if the coach moves the day to later', async (
   const [{ t, dow }] = await su('select app.local_today($1)::text t, extract(isodow from app.local_today($1))::int dow', [WS])
   const week = addDays(t, 1 - dow - 7)
   const after = async (day) => {
-    await su("insert into public.email_outbox (user_id, workspace_id, kind, occurrence) values ($1, $2, 'checkin_reminder', $3) on conflict (user_id, workspace_id, kind, occurrence) do update set status = 'queued'", [U.thu, WS, week])
+    await su("insert into public.email_outbox (user_id, workspace_id, kind, occurrence) values ($1, $2, 'checkin_reminder', $3) on conflict (user_id, workspace_id, kind, occurrence) where subject_id is null do update set status = 'queued'", [U.thu, WS, week])
     await as(U.coach, 'select public.set_client_checkin_day($1, $2, $3)', [WS, C.thu, day])
     return (await su('select status from public.email_outbox where user_id = $1 and occurrence = $2', [U.thu, week]))[0].status
   }

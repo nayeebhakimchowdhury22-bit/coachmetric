@@ -70,7 +70,7 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress, lo
   const checks: Check[] = [...theme.light.checks, ...theme.dark.checks]
   const look = { business, theme: v.invite_theme, brand: v.brand_color, replyTo: v.invite_reply_to, logo }
   const model = inviteModel(look)
-  const mailHtml = inviteEmail(look, 'https://coachmetric.example/join').html
+  const mailHtml = inviteEmail(look, 'https://coachmetric.example/join', true).html
 
   return (
     <div className="brandform">
@@ -149,7 +149,7 @@ export function BrandingForm({ ws, initial, revision, business, replyAddress, lo
       <h3>Invitation email</h3>
       <fieldset>
         <legend className="small">Email style</legend>
-        <label className="check"><input type="radio" name="theme" checked={v.invite_theme === 'brand'} onChange={() => change({ invite_theme: 'brand' })} /> Your brand colour and business name at the top</label>
+        <label className="check"><input type="radio" name="theme" checked={v.invite_theme === 'brand'} onChange={() => change({ invite_theme: 'brand' })} /> Your brand colour and logo, under the CoachMetric logo</label>
         <label className="check"><input type="radio" name="theme" checked={v.invite_theme === 'plain'} onChange={() => change({ invite_theme: 'plain' })} /> Plain CoachMetric style</label>
       </fieldset>
       <label className="check">

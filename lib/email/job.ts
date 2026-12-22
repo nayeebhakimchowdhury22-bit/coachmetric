@@ -1,11 +1,12 @@
-// The reminder job (P10): queue what is due, then send it in batches and report each result.
+// The email job (P10): queue the reminders that are due, then send everything waiting in batches and report each result.
 // The database decides who is due and re-checks each email just before it goes out.
 // This module talks to the database only through the four job functions, using the job token.
 import { reminderEmail, type ReminderKind } from './reminders.ts'
+import { activityEmail, isActivity, type ActivityContext, type ActivityKind } from './activity.ts'
 import { sendViaResend } from './resend.ts'
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
-type Claimed = { outbox_id: string; email: string; kind: ReminderKind; attempts: number }
+type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind; attempts: number } & Partial<ActivityContext>
 
 export type JobSummary = {
   queued: number; claimed: number; accepted: number; failed: number; skipped: 'email_not_configured' | null
@@ -14,11 +15,14 @@ export type JobSummary = {
 export async function runEmailJob(opts: {
   rpc: Rpc; token: string; origin: string; apiKey?: string; from?: string
   fetchImpl?: typeof fetch; batch?: number; maxBatches?: number
+  reminders?: boolean // false: only send what is already queued, don't look for new reminders
 }): Promise<JobSummary> {
   const s: JobSummary = { queued: 0, claimed: 0, accepted: 0, failed: 0, skipped: null }
-  const q = await opts.rpc('job_enqueue_reminders', { token: opts.token })
-  if (q.error) throw new Error('enqueue failed')
-  s.queued = Number(q.data) || 0
+  if (opts.reminders !== false) {
+    const q = await opts.rpc('job_enqueue_reminders', { token: opts.token })
+    if (q.error) throw new Error('enqueue failed')
+    s.queued = Number(q.data) || 0
+  }
   // Without a provider, leave everything queued for the next run rather than burning retries.
   if (!opts.apiKey || !opts.from) {
     s.skipped = 'email_not_configured'
@@ -31,8 +35,11 @@ export async function runEmailJob(opts: {
     if (rows.length === 0) break
     s.claimed += rows.length
     for (const r of rows) {
+      const mail = isActivity(r.kind)
+        ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null }, opts.origin)
+        : reminderEmail(r.kind, opts.origin)
       const res = await sendViaResend({
-        apiKey: opts.apiKey, from: opts.from, to: r.email, ...reminderEmail(r.kind, opts.origin),
+        apiKey: opts.apiKey, from: opts.from, to: r.email, ...mail,
         // Same key for every attempt of this outbox row, so a retry after a lost reply is not a duplicate.
         idempotencyKey: `outbox-${r.outbox_id}`, label: r.kind, fetchImpl: opts.fetchImpl,
       })
