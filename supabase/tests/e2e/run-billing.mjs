@@ -44,6 +44,9 @@ await shot(p, '1-starter.png')
 await confirm('Subscribe to Pro')
 let r = await row()
 ok('Pro after checkout', r.plan === 'professional' && r.price_ref === 'price_StubPro' && r.status === 'active', JSON.stringify([r.plan, r.price_ref]))
+const paid = (await stats()).checkout[0]
+ok('checkout adds no VAT: our own sale, no automatic tax, pounds only', paid['managed_payments[enabled]'] === 'false' && paid['automatic_tax[enabled]'] === 'false'
+  && paid['adaptive_pricing[enabled]'] === 'false' && !Object.keys(paid).some((k) => /tax_rates|tax_id_collection/.test(k)), JSON.stringify(paid))
 ok('the page confirms Pro with 40 places', /You’re on Pro, with places for 40 clients/.test(await p.locator('main').innerText()))
 await shot(p, '2-pro.png')
 

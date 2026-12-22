@@ -33,7 +33,7 @@ export default function Terms() {
         </tbody>
       </table>
       <p>
-        Paid plans are billed monthly in advance through Stripe. [Adviser to confirm whether prices include VAT.] You can
+        Paid plans are billed monthly in advance through Stripe. CoachMetric isn’t VAT registered, so no VAT is charged. You can
         cancel at any time from Settings; your plan runs to the end of the month you’ve paid for and we don’t refund part
         months. We’ll give you at least 30 days’ notice of any price change.
       </p>

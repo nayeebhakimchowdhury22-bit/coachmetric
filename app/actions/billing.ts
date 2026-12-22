@@ -59,6 +59,13 @@ export async function startCheckout(workspaceId: string, plan: string): Promise<
     const session = await s.checkout.sessions.create({
       mode: 'subscription',
       line_items: [{ price, quantity: 1 }],
+      // CoachMetric isn't VAT registered, so nothing may add VAT and coaches pay exactly the listed price.
+      // Managed Payments has to be off by name: it is on by default in the Stripe account, and with it Stripe
+      // becomes the seller and charges VAT itself. The rest keeps the price in pounds and paid by card.
+      managed_payments: { enabled: false },
+      automatic_tax: { enabled: false },
+      adaptive_pricing: { enabled: false },
+      allowed_payment_method_types: ['card'],
       client_reference_id: ws.data,
       subscription_data: { metadata: { workspace_id: ws.data } },
       ...(sub.provider_customer_ref ? { customer: sub.provider_customer_ref } : { customer_email: email }),
