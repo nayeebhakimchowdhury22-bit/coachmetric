@@ -52,7 +52,7 @@ const pages = [
   ['public', '/'], ['public', '/sign-in'], ['public', '/start'], ['public', '/join'], ['public', '/privacy'], ['public', '/terms'],
   ...['', '?view=feedback', '/checkins', `/review/${waiting?.id}`, '/clients', '/clients?layout=cards', `/clients?preview=${client.id}`,
     ...['overview', 'progress', 'checkins', 'training', 'nutrition', 'habits', 'goals', 'account'].map((t) => `/clients/${client.id}?tab=${t}`),
-    `/clients/${client.id}/report`, '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/exercises', `/exercises/${exId}`, '/exercises/new',
+    `/clients/${client.id}/report`, '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/programmes/templates', '/programmes/templates/big-three', `/programmes/${prog.id}/preview`, '/exercises', `/exercises/${exId}`, '/exercises/new',
     '/habits', '/forms', '/calendar', '/calendar?view=month', '/alerts', '/settings', '/billing', '/requests', '/import', '/invite', '/help',
     '/messages', '/messages/new', `/messages/${client.id}`, '/board', '/board/new?kind=event', '/wearables',
   ].filter((p) => !p.includes('undefined') && p !== '?view=feedback').map((p) => ['coach', `/coach/${ws}${p}`]),

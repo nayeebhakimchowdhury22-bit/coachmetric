@@ -15,8 +15,8 @@ export const coachGuides = (ws: string): { id: string; title: string; intro: str
     steps: [
       { title: 'Invite a client', body: 'Enter their email address. They get a one-time link to join, confirm they are 18 or over and read the privacy notice. Treat the link like a password.', href: `/coach/${ws}/invite`, link: 'Open Invite clients' },
       { title: 'Check the forms', body: 'New clients answer the intake form once, then a weekly check-in. Both start from CoachMetric\'s built-in versions; change them under Forms and publish when ready.', href: `/coach/${ws}/forms`, link: 'Open Forms' },
-      { title: 'Build a programme', body: 'Add sessions and exercises with sets, reps and a starting weight, then publish it. Published versions never change, so clients keep the plan they were given.', href: `/coach/${ws}/programmes`, link: 'Open Programmes' },
-      { title: 'Assign it and plan their week', body: 'On the client\'s page, assign the programme, then use Weekly plan to choose which session falls on which day and time. The plan shows on your calendar and on their Train page.', href: `/coach/${ws}/clients`, link: 'Open Clients' },
+      { title: 'Build a programme', body: 'Start from a ready-made template under Programmes, Templates, or add your own sessions and exercises. A programme can repeat the same week or change week by week. Published versions never change, so clients keep the plan they were given.', href: `/coach/${ws}/programmes`, link: 'Open Programmes' },
+      { title: 'Assign it and plan their week', body: 'On the client\'s page, assign the programme. A template puts every session on their calendar from the start date; for other programmes, use Weekly plan to choose which session falls on which day and time. The plan shows on your calendar and on their Train page.', href: `/coach/${ws}/clients`, link: 'Open Clients' },
       { title: 'Add a Foundation habit', body: 'Habits are small daily behaviours your client ticks off on Today. Start with one Foundation habit; Growth and Mastery open once Foundation habits reach 75% over 30 days.', href: `/coach/${ws}/habits`, link: 'Open Habits' },
     ],
   },

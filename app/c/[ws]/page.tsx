@@ -49,7 +49,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     loadHabits(supabase, client.id, today),
     // Today's programme, so Home can open the next session directly.
     supabase.from('programme_assignments').select('version_id, programme_versions(programme_sessions(id, name, position, session_exercises(count)))')
-      .eq('client_id', client.id).lte('starts_on', today).or(`ends_on.is.null,ends_on.gte.${today}`).order('starts_on', { ascending: false }).limit(1).maybeSingle(),
+      .eq('client_id', client.id).lte('starts_on', today).or(`ends_on.is.null,ends_on.gte.${today}`).order('starts_on', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('workout_logs').select('session_id, version_id, local_date').eq('client_id', client.id)
       .order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(1).maybeSingle(),
     // A session the coach planned for today on the calendar comes first.

@@ -1,3 +1,4 @@
+import { doneText } from '@/lib/app/plan'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { loadMyClient, uuid } from '@/lib/app/context'
@@ -37,7 +38,7 @@ export default async function LibraryExercise({ params, searchParams }: { params
     motionIndex(supabase, ws),
     libraryItems(supabase, ws),
     // The client's own sets for this exercise (row-level security limits this to them).
-    supabase.from('workout_logs').select('id, local_date, set_logs!inner(exercise_id, set_number, kg, reps, warmup)')
+    supabase.from('workout_logs').select('id, local_date, set_logs!inner(exercise_id, set_number, kg, reps, seconds, warmup)')
       .eq('client_id', client.id).eq('set_logs.exercise_id', id).order('local_date', { ascending: false }).limit(3),
     supabase.from('session_exercises').select('alternatives').eq('exercise_id', id).limit(20),
   ])
@@ -130,7 +131,7 @@ export default async function LibraryExercise({ params, searchParams }: { params
           <section className="lex-lastbox" aria-labelledby="last-h">
             <h2 id="last-h">Your last time</h2>
             {last && lastSets.length ? (
-              <p className="lex-last"><strong>{lastSets.map((s) => `${Number(s.kg)} kg × ${s.reps}`).join(', ')}</strong><span>{day(last.local_date)}</span></p>
+              <p className="lex-last"><strong>{lastSets.map((s) => doneText(s)).join(', ')}</strong><span>{day(last.local_date)}</span></p>
             ) : <p className="muted">You haven&apos;t logged this exercise yet.</p>}
           </section>
           {t.primary ? (

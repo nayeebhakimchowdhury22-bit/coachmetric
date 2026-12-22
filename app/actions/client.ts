@@ -84,6 +84,8 @@ const setSchema = z.object({
   set_number: z.number().int().min(1).max(20),
   kg: z.number().min(0).max(1000),
   reps: z.number().int().min(0).max(200),
+  // A timed set (a hold, a stretch, cardio): its seconds, with reps left at 0.
+  seconds: z.number().int().min(1).max(7200).optional(),
   warmup: z.boolean().optional(),
   // Set when the client swapped the prescribed exercise for one of the coach's alternatives.
   substitute_for: z.uuid().optional(),

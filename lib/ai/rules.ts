@@ -2,6 +2,7 @@
 // plain code with tests; a language model only ever explains or drafts from the facts these functions return.
 // Thresholds are the configurable starting defaults from ai_settings; existing product rules are not changed.
 import { DEFAULT_DAY, dayName, dueDate } from '../app/checkin-day.ts'
+import { rxNumber, weekOn } from '../app/weekly.ts'
 import { addDays, weekStart } from '../domain/dates.ts'
 import type { Bundle, LoggedSetRow } from './bundle.ts'
 
@@ -181,7 +182,15 @@ const better = (a: Exposure, b: Exposure) => (b.kg > a.kg || (b.kg === a.kg && b
 
 // Comparable exposures: the same exercise (not a substitute), logged against the same prescribed rep range and
 // effort, working sets only (no warm-ups, no empty sets). Deload or maintenance sessions are marked and set aside.
+// On a scheduled programme each workout is matched to its own week's numbers, and a reset week is a planned deload.
 export function plateaus(b: Bundle, s: RuleSettings): PlateauResult[] {
+  const onWeek = (w: { version_id: string; session: string; date: string }) => {
+    const days = (b.programme_days ?? []).filter((d) => d.version_id === w.version_id)
+    const a = b.assignments.filter((x) => x.version_id === w.version_id && x.from <= w.date && (!x.to || x.to >= w.date)).at(-1)
+    if (!days.length || !a) return null
+    const { week } = weekOn(a.from, w.date, Math.max(...days.map((d) => d.week)))
+    return { n: rxNumber(days, w.session, week), reset: days.find((d) => d.week === week)?.phase === 'reset' }
+  }
   const sess = new Map(b.sessions.map((x) => [x.id, x]))
   const prog = new Map(b.assignments.map((a) => [a.version_id, a.programme]))
   const names = new Map(b.exercises.map((e) => [e.id, e.name]))
@@ -189,14 +198,17 @@ export function plateaus(b: Bundle, s: RuleSettings): PlateauResult[] {
   for (const w of [...b.workouts].sort((x, y) => x.date.localeCompare(y.date) || x.completed_at.localeCompare(y.completed_at))) {
     const ps = sess.get(w.session)
     if (!ps) continue
-    const maintenance = MAINT.test(ps.name) || MAINT.test(prog.get(w.version_id) ?? '')
+    const wk = onWeek(w)
+    const maintenance = wk?.reset || MAINT.test(ps.name) || MAINT.test(prog.get(w.version_id) ?? '')
     const byEx = new Map<string, LoggedSetRow[]>()
     for (const st of w.sets) {
       if (st.warmup || st.reps <= 0 || st.substitute_for) continue
       byEx.set(st.exercise, [...(byEx.get(st.exercise) ?? []), st])
     }
     for (const [ex, sets] of byEx) {
-      const rx = ps.exercises.find((x) => x.exercise === ex)
+      const usual = ps.exercises.find((x) => x.exercise === ex)
+      const own = wk ? b.weekly_rx?.find((x) => x.session === ps.id && x.exercise === ex)?.rx[wk.n - 1] : undefined
+      const rx = usual && own ? { ...usual, rep_low: own.low, rep_high: own.high, effort: own.effort } : usual
       if (!rx) continue // not prescribed in this session, so nothing to match it against
       const key = `${ex}|${rx.rep_low}-${rx.rep_high}|${rx.effort_kind ?? ''}${rx.effort ?? ''}`
       const g = groups.get(key) ?? { exercise: ex, repRange: rx.rep_low === rx.rep_high ? `${rx.rep_low}` : `${rx.rep_low}–${rx.rep_high}`,

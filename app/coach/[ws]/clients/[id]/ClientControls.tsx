@@ -23,17 +23,19 @@ export function TargetForm({ ws, clientId, metric, label, current, today }: { ws
   )
 }
 
-export function AssignForm({ ws, clientId, versions, today }: { ws: string; clientId: string; versions: { id: string; label: string }[]; today: string }) {
+export function AssignForm({ ws, clientId, versions, today }: { ws: string; clientId: string; versions: { id: string; label: string; weeks?: number | null }[]; today: string }) {
   const [v, setV] = useState(versions[0]?.id ?? '')
   const [starts, setStarts] = useState(today)
+  const [time, setTime] = useState('07:00')
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
+  const weeks = versions.find((x) => x.id === v)?.weeks ?? null
   if (!versions.length) return <p className="small muted">Publish a programme first, then assign it here.</p>
   return (
     <form onSubmit={(e) => {
       e.preventDefault(); setMsg(null)
       start(async () => {
-        try { const r = await assignProgramme(ws, clientId, v, starts); setMsg(r.ok ? 'Assigned. The previous programme ends the day before.' : r.error) }
+        try { const r = await assignProgramme(ws, clientId, v, starts, time); setMsg(r.ok ? 'Assigned. The previous programme ends the day before.' : r.error) }
         catch { setMsg("We couldn't save that. Try again.") }
       })
     }}>
@@ -41,6 +43,8 @@ export function AssignForm({ ws, clientId, versions, today }: { ws: string; clie
       <select id="assign-v" value={v} onChange={(e) => setV(e.target.value)}>{versions.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
       <label htmlFor="assign-s" style={{ marginTop: 12 }}>Starts</label>
       <input id="assign-s" type="date" value={starts} onChange={(e) => setStarts(e.target.value)} />
+      {weeks ? <><label htmlFor="assign-t" style={{ marginTop: 12 }}>Usual time</label><input id="assign-t" type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
+        <p className="small muted">A {weeks}-week schedule. Day 1 is the start date, and every session goes on their calendar.</p></> : null}
       <button className="btn small" disabled={pending} type="submit">Assign</button> <span role="status" className="small">{msg}</span>
     </form>
   )

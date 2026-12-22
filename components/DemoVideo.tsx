@@ -16,11 +16,11 @@ export function DemoVideo({ video, channel, name, compact = false }: { video: st
             allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" />
         </div>
       ) : (
-        <button type="button" className="dvid-poster" onClick={() => setOn(true)} aria-label={`Play video demonstration of ${name}`}>
+        <button type="button" className="dvid-poster" onClick={() => setOn(true)}>
           <span className="dvid-play" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>
           </span>
-          <span className="dvid-text"><strong>Play video demo</strong><span>{name}</span></span>
+          <span className="dvid-text"><strong>Play video demo</strong>{' '}<span>{name}</span></span>
         </button>
       )}
       <figcaption className="dvid-cap">Video by {channel || 'its creator'} on YouTube.{on ? null : ' It loads only when you press play.'}</figcaption>

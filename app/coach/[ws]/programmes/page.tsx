@@ -3,14 +3,17 @@ import { loadCoach } from '@/lib/app/context'
 import { DuplicateButton } from './DuplicateButton'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { cap } from '@/lib/app/exercises'
+import { ProgrammeTabs } from '@/components/programmes/ProgrammeTabs'
+import { TEMPLATES, slugOf, suggestedFor, templateByKey } from '@/lib/app/library'
 import { focusOf, sessionTone, totalSets, matchesFilter, parseFilter, PROG_FILTERS } from '@/lib/app/programmes'
 
 export const dynamic = 'force-dynamic'
 
 type Row = {
   id: string; name: string
-  programme_versions: { version: number; published_at: string | null
-    programme_sessions: { name: string; position: number; session_exercises: { sets: number; exercises: { muscle_group: string } | null }[] }[] }[]
+  programme_versions: { version: number; published_at: string | null; weeks: number | null; template_key: string | null
+    programme_days: { week: number; session_id: string; rx: number }[]
+    programme_sessions: { id: string; name: string; position: number; session_exercises: { sets: number; exercises: { muscle_group: string } | null }[] }[] }[]
 }
 
 export default async function Programmes({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ show?: string; q?: string }> }) {
@@ -21,7 +24,7 @@ export default async function Programmes({ params, searchParams }: { params: Pro
   const { supabase, today } = await loadCoach(ws)
   const [{ data: raw, error }, assigned] = await Promise.all([
     supabase.from('programmes')
-      .select('id, name, programme_versions(version, published_at, programme_sessions(name, position, session_exercises(sets, exercises(muscle_group))))')
+      .select('id, name, programme_versions(version, published_at, weeks, template_key, programme_days(week, session_id, rx), programme_sessions(id, name, position, session_exercises(sets, exercises(muscle_group))))')
       .eq('workspace_id', ws).is('archived_at', null).order('name').limit(100),
     // Active clients on each programme now or from a later start date.
     supabase.from('programme_assignments').select('client_id, programme_versions!inner(programme_id), client_profiles!inner(archived_at)')
@@ -42,7 +45,11 @@ export default async function Programmes({ params, searchParams }: { params: Pro
     const shown = [...p.programme_versions].filter((v) => !pub.length || v.published_at).sort((a, b) => b.version - a.version)[0]
     const sessions = [...(shown?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
     const ex = sessions.flatMap((s) => s.session_exercises.map((x) => ({ sets: x.sets, muscle_group: x.exercises?.muscle_group ?? null })))
-    return { id: p.id, name: p.name, live: pub.length ? Math.max(...pub) : null, draft, sessions, focus: focusOf(ex), sets: totalSets(ex), clients: clients.get(p.id)?.size ?? 0 }
+    // A scheduled programme can repeat a session within a week, so count its busiest ordinary week by session.
+    const weeks = shown?.weeks ?? null
+    const perWeek = weeks ? Math.max(0, ...Array.from({ length: weeks }, (_, i) => (shown?.programme_days ?? []).filter((d) => d.week === i + 1).length)) : sessions.length
+    const suggested = shown?.template_key ? null : suggestedFor(p.name)
+    return { weeks, perWeek, suggested, from: templateByKey(shown?.template_key), id: p.id, name: p.name, live: pub.length ? Math.max(...pub) : null, draft, sessions, focus: focusOf(ex), sets: totalSets(ex), clients: clients.get(p.id)?.size ?? 0 }
   })
   const counts = Object.fromEntries(PROG_FILTERS.map((f) => [f.key, cards.filter((c) => matchesFilter({ live: c.live !== null, draft: c.draft, clients: c.clients }, f.key)).length]))
   const shownCards = cards.filter((c) => matchesFilter({ live: c.live !== null, draft: c.draft, clients: c.clients }, show) && (!q || c.name.toLowerCase().includes(q.toLowerCase())))
@@ -52,12 +59,13 @@ export default async function Programmes({ params, searchParams }: { params: Pro
     <>
       <PageHeader title="Programmes" sub={data.length ? `${data.length} ${data.length === 1 ? 'programme' : 'programmes'} · ${live} live` : undefined}
         actions={<>
-          <Link className="btn secondary" href={`/coach/${ws}/programmes/new?starter=upper-lower`}>Upper/lower starter</Link>
+          <Link className="btn secondary" href={`/coach/${ws}/programmes/templates`}>Browse templates</Link>
           <Link className="btn" href={`/coach/${ws}/programmes/new`}>New programme</Link>
         </>} />
+      <ProgrammeTabs ws={ws} on="own" own={data.length} templates={TEMPLATES.length} />
       {!data.length ? (
-        <div className="card"><EmptyState photo="strength" title="No programmes yet" action={<Link className="btn" href={`/coach/${ws}/programmes/new`}>New programme</Link>}>
-          <p>Start blank or from the upper/lower starter, publish it, then assign it to a client.</p>
+        <div className="card"><EmptyState photo="strength" title="No programmes yet" action={<Link className="btn" href={`/coach/${ws}/programmes/templates`}>Browse templates</Link>}>
+          <p>Pick one of the {TEMPLATES.length} ready-made templates, or start blank and build your own.</p>
         </EmptyState></div>
       ) : (
         <>
@@ -92,7 +100,7 @@ export default async function Programmes({ params, searchParams }: { params: Pro
                   <div className="pg-body">
                     <h2 className="pg-name"><Link href={`/coach/${ws}/programmes/${p.id}`} className="pg-open">{p.name}</Link></h2>
                     <p className="pg-meta small">
-                      {p.sessions.length} {p.sessions.length === 1 ? 'session' : 'sessions'} · {p.sets} sets a week
+                      {p.weeks ? `${p.weeks} weeks · ${p.perWeek} days a week` : <>{p.sessions.length} {p.sessions.length === 1 ? 'session' : 'sessions'} · {p.sets} sets a week</>}
                     </p>
                     {p.sessions.length ? (
                       <ol className="pg-sessions" aria-label="Sessions">
@@ -104,6 +112,8 @@ export default async function Programmes({ params, searchParams }: { params: Pro
                         {p.focus.map((t) => <span key={t} className={`mtag sm tn-${t}`}>{t === 'full' ? 'Full body' : cap(t)}</span>)}
                       </p>
                     ) : null}
+                    {p.from ? <p className="small muted pg-from">From the template {p.from.name}</p> : null}
+                    {p.suggested ? <p className="small pg-from">Suggested template: <Link href={`/coach/${ws}/programmes/templates/${slugOf(p.suggested)}`}>{p.suggested.name}</Link></p> : null}
                   </div>
                   <div className="pg-foot">
                     <span className={`pg-clients${p.clients ? '' : ' none'}`} title="Active clients on this programme now or from a later start date">
@@ -111,6 +121,7 @@ export default async function Programmes({ params, searchParams }: { params: Pro
                     </span>
                     <span className="pg-actions">
                       <DuplicateButton ws={ws} programmeId={p.id} name={p.name} compact />
+                      <Link className="link small" href={`/coach/${ws}/programmes/${p.id}/preview`} aria-label={`Preview and assign ${p.name}`}>Preview</Link>
                       <Link className="btn small secondary" href={`/coach/${ws}/programmes/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>
                     </span>
                   </div>

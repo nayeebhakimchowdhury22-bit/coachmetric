@@ -7,14 +7,16 @@ export const SESSION_TONES = ['emerald', 'blue', 'violet', 'amber', 'rose', 'cya
 export type SessionTone = (typeof SESSION_TONES)[number]
 export const sessionTone = (i: number): SessionTone => SESSION_TONES[((i % SESSION_TONES.length) + SESSION_TONES.length) % SESSION_TONES.length]
 
-type Ex = { sets: number; rest_seconds?: number | null; muscle_group?: string | null }
+type Ex = { sets: number; rest_seconds?: number | null; muscle_group?: string | null; unit?: string; per_side?: boolean; rep_high?: number }
 
-// Rough session length: about 40 s of work per set plus the rest after it (90 s when no rest is set).
+// Rough session length: about 40 s of work per set (its own time for a timed set, twice that when each side is
+// done in turn) plus the rest after it (90 s when no rest is set).
 export function sessionMinutes(exercises: Ex[]): number {
   const seconds = exercises.reduce((t, e) => {
     const sets = Number.isFinite(e.sets) && e.sets > 0 ? e.sets : 0
     const rest = e.rest_seconds == null || !Number.isFinite(e.rest_seconds) ? 90 : e.rest_seconds
-    return t + sets * 40 + Math.max(0, sets - 1) * rest
+    const work = (e.unit === 'seconds' && e.rep_high ? e.rep_high : 40) * (e.per_side ? 2 : 1)
+    return t + sets * work + Math.max(0, sets - 1) * rest
   }, 0)
   return seconds ? Math.max(5, Math.round(seconds / 300) * 5) : 0
 }

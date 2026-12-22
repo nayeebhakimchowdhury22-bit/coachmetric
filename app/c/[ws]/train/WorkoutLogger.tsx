@@ -5,16 +5,17 @@ import Link from 'next/link'
 import { logWorkout } from '@/app/actions/client'
 import { MotionPlayer } from '@/components/MotionPlayer'
 import { DemoVideo } from '@/components/DemoVideo'
-import { fromStoredKg, toStoredKg, rxFacts, usableDraft, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
+import { fromStoredKg, toStoredKg, rxFacts, usableDraft, doneText, entryUnit, toEntry, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
 import { toLines, toneOf, cap } from '@/lib/app/exercises'
+import type { Unit } from '@/lib/app/weekly'
 
-type Last = { date: string; sets: { kg: number; reps: number }[] } | null
+type Last = { date: string; sets: { kg: number; reps: number; seconds?: number | null }[] } | null
 export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; video: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null; kg: number | null; last: Last }
 export type SessionExercise = {
   exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null
   muscle?: string | null; equipment?: string | null
   cues?: string | null; video?: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null
-  load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null
+  load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null; unit?: Unit; per_side?: boolean
   alternatives: Alt[]; last: Last
 }
 export type Session = { id: string; name: string; exercises: SessionExercise[] }
@@ -33,6 +34,9 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+// How a set is typed: reps, seconds for a hold, minutes for cardio. A row's `reps` holds whichever it is.
+const entry = (x: SessionExercise) => entryUnit(x.unit, x.rep_low)
+const ENTRY_LABEL = { reps: 'reps', s: 'seconds', min: 'minutes' } as const
 const shown = (kg: number | null, unit: LoadUnit) => (kg === null ? '' : String(fromStoredKg(kg, unit)))
 
 // Logs one session. The request id is made once and kept on this device until the server
@@ -42,7 +46,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const [sid, setSid] = useState(chosen && sessions.some((s) => s.id === chosen) ? chosen : suggested)
   const session = sessions.find((s) => s.id === sid)!
   const blank = (s: Session): SetRow[] => s.exercises.flatMap((x) => Array.from({ length: x.sets }, (_, i) => ({
-    slot: x.exercise_id, set_number: i + 1, kg: shown(x.kg, x.load_unit), reps: String(x.rep_high),
+    slot: x.exercise_id, set_number: i + 1, kg: shown(x.kg, x.load_unit), reps: toEntry(x.rep_high, entry(x)),
   })))
   const [rows, setRows] = useState<SetRow[]>(() => blank(session))
   const [swaps, setSwaps] = useState<Swaps>({})
@@ -133,11 +137,13 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const submit = () => {
     setMsg(null)
     const sets = rows.filter((r) => r.reps.trim() !== '').map((r) => {
-      const x = exOf(r.slot), alt = swaps[r.slot]
-      return { exercise_id: alt ?? r.slot, set_number: r.set_number, kg: toStoredKg(Number(r.kg || 0), x.load_unit), reps: Number(r.reps),
+      const x = exOf(r.slot), alt = swaps[r.slot], u = entry(x), amount = Number(r.reps)
+      return { exercise_id: alt ?? r.slot, set_number: r.set_number, kg: u === 'reps' ? toStoredKg(Number(r.kg || 0), x.load_unit) : 0, reps: u === 'reps' ? amount : 0,
+        ...(u === 'reps' ? {} : { seconds: Math.round(amount * (u === 'min' ? 60 : 1)) }),
         ...(alt ? { substitute_for: r.slot } : {}), ...(r.warmup ? { warmup: true } : {}) }
     })
     if (!sets.length) return setMsg('Fill in at least one set.')
+    if (sets.some((s) => s.seconds !== undefined && !(s.seconds >= 1 && s.seconds <= 7200))) return setMsg('Check the times: from 1 second to 120 minutes. Leave a set empty if you skipped it.')
     if (sets.some((s) => !Number.isFinite(s.kg) || s.kg < 0 || s.kg > 1000 || !Number.isInteger(s.reps) || s.reps < 0 || s.reps > 200))
       return setMsg('Check the numbers: loads from 0 to 1000 kg (2,204 lb) and whole reps from 0 to 200.')
     const stored = localStorage.getItem(key(ws, sid))
@@ -170,6 +176,8 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const cur = rows.findIndex((_, i) => !done.includes(i))
   const curRow = cur >= 0 ? rows[cur] : null
   const curEx = curRow ? exOf(curRow.slot) : null
+  const curEntry = curEx ? entry(curEx) : 'reps'
+  const curTimed = curEntry !== 'reps'
   const curAlt = curEx ? curEx.alternatives.find((a) => a.id === swaps[curEx.exercise_id]) ?? null : null
   const curName = curEx ? (curAlt ? curAlt.name : curEx.name) : ''
   const curLast = curEx ? (curAlt ? curAlt.last : curEx.last) : null
@@ -177,7 +185,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const curLastSet = curRow && curLast ? curLast.sets[curRow.set_number - 1] ?? null : null
   const step = (field: 'kg' | 'reps', dir: 1 | -1) => {
     if (cur < 0 || !curEx) return
-    const inc = field === 'reps' ? 1 : curEx.load_unit === 'lb' ? 5 : 2.5
+    const inc = field === 'reps' ? (entry(curEx) === 's' ? 5 : 1) : curEx.load_unit === 'lb' ? 5 : 2.5
     const v = Math.max(0, Number(rows[cur][field] || 0) + dir * inc)
     update(cur, field, String(Math.round(v * 10) / 10))
   }
@@ -187,7 +195,9 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
     setDone((d) => (was ? d.filter((n) => n !== i) : [...d, i]))
     if (!was) {
       const x = exOf(rows[i].slot)
-      setNow(Date.now()); setRestEnd(Date.now() + (x.rest_seconds && x.rest_seconds > 0 ? x.rest_seconds : 90) * 1000)
+      // No rest set by the coach means the usual 90 seconds; a rest of 0 means none.
+      const rest = x.rest_seconds ?? 90
+      setNow(Date.now()); setRestEnd(rest > 0 ? Date.now() + rest * 1000 : null)
     }
   }
   const resting = restEnd !== null && restEnd > now
@@ -222,6 +232,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         const equipment = alt ? alt.equipment : x.equipment
         const tone = muscle ? toneOf(muscle) : 'full'
         const unit = x.load_unit
+        const timed = entry(x) !== 'reps'
         const usable = x.alternatives.filter((a) => a.id === swaps[x.exercise_id] || !taken(x.exercise_id).has(a.id))
         const cueLines = cues ? toLines(cues) : []
         return (
@@ -240,7 +251,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
                 <div key={f.key} className={`fact tn-${f.key === 'sets' ? tone : RX_TONE[f.key]}`}><dt>{f.label}</dt><dd>{f.value}</dd></div>
               ))}
               <div className="fact tn-src"><dt>Last time</dt><dd>{last
-                ? <>{last.sets.map((s) => `${fromStoredKg(s.kg, unit)} ${unit} × ${s.reps}`).join(', ')}<span className="sub">{dayLabel(last.date)}</span></>
+                ? <>{last.sets.map((s) => doneText(s, unit)).join(', ')}<span className="sub">{dayLabel(last.date)}</span></>
                 : <span className="sub lxnone">No earlier result</span>}</dd></div>
             </dl>
             {x.note || cueLines.length ? (
@@ -271,13 +282,13 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
                 </select>
               </div>
             ) : null}
-            <div className="setgrid">
-              <div className="sets small muted sethead" aria-hidden="true"><span>Set</span><span>{unit}</span><span>Reps</span><span>Warm-up</span><span>Done</span></div>
+            <div className={`setgrid${timed ? ' timed' : ''}`}>
+              <div className="sets small muted sethead" aria-hidden="true"><span>Set</span>{timed ? null : <span>{unit}</span>}<span>{cap(ENTRY_LABEL[entry(x)])}</span><span>Warm-up</span><span>Done</span></div>
               {rows.map((r, i) => r.slot !== x.exercise_id ? null : (
                 <div className={`sets${done.includes(i) ? ' done' : ''}${i === cur ? ' current' : ''}`} key={i}>
                   <span>{r.set_number}</span>
-                  <input aria-label={`${name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step={unit === 'lb' ? 1 : 0.5} value={r.kg} onChange={(e) => update(i, 'kg', e.target.value)} />
-                  <input aria-label={`${name} set ${r.set_number} reps`} inputMode="numeric" type="number" min={0} max={200} step={1} value={r.reps} onChange={(e) => update(i, 'reps', e.target.value)} />
+                  {timed ? null : <input aria-label={`${name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step={unit === 'lb' ? 1 : 0.5} value={r.kg} onChange={(e) => update(i, 'kg', e.target.value)} />}
+                  <input aria-label={`${name} set ${r.set_number} ${ENTRY_LABEL[entry(x)]}`} inputMode={entry(x) === 'min' ? 'decimal' : 'numeric'} type="number" min={0} max={timed ? 7200 : 200} step={entry(x) === 'min' ? 0.5 : 1} value={r.reps} onChange={(e) => update(i, 'reps', e.target.value)} />
                   <label className="wu"><input type="checkbox" checked={!!r.warmup} onChange={() => toggleWarmup(i)} aria-label={`${name} set ${r.set_number} is a warm-up`} /></label>
                   <button type="button" className="lxtick" aria-pressed={done.includes(i)} aria-label={`${name} set ${r.set_number} logged`} onClick={() => toggleDone(i)}>
                     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -306,19 +317,19 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
             <div className="lxbar-top">
               <button type="button" className="lxbar-name" onClick={() => jumpTo(curEx.exercise_id)}>
                 <strong>{curName}</strong>
-                <span className="small muted">Set {curRow.set_number} of {curOf.length}{curLastSet ? ` · last time ${fromStoredKg(curLastSet.kg, curEx.load_unit)} ${curEx.load_unit} × ${curLastSet.reps}` : ''}</span>
+                <span className="small muted">Set {curRow.set_number} of {curOf.length}{curLastSet ? ` · last time ${doneText(curLastSet, curEx.load_unit)}` : ''}</span>
               </button>
             </div>
             <div className="lxsteps">
-              <div className="lxstep">
+              {curTimed ? null : <div className="lxstep">
                 <button type="button" aria-label={`Less weight`} onClick={() => step('kg', -1)}>−</button>
                 <label><input aria-label={`Weight for the current set, in ${curEx.load_unit}`} inputMode="decimal" type="number" min={0} step={curEx.load_unit === 'lb' ? 1 : 0.5} placeholder="0" value={curRow.kg} onChange={(e) => update(cur, 'kg', e.target.value)} /><span>{curEx.load_unit}</span></label>
                 <button type="button" aria-label={`More weight`} onClick={() => step('kg', 1)}>+</button>
-              </div>
+              </div>}
               <div className="lxstep">
-                <button type="button" aria-label="One rep fewer" onClick={() => step('reps', -1)}>−</button>
-                <label><input aria-label="Reps for the current set" inputMode="numeric" type="number" min={0} step={1} value={curRow.reps} onChange={(e) => update(cur, 'reps', e.target.value)} /><span>reps</span></label>
-                <button type="button" aria-label="One more rep" onClick={() => step('reps', 1)}>+</button>
+                <button type="button" aria-label={curTimed ? 'Less time' : 'One rep fewer'} onClick={() => step('reps', -1)}>−</button>
+                <label><input aria-label={curTimed ? `Time for the current set, in ${ENTRY_LABEL[curEntry]}` : 'Reps for the current set'} inputMode={curEntry === 'min' ? 'decimal' : 'numeric'} type="number" min={0} step={curEntry === 'min' ? 0.5 : 1} value={curRow.reps} onChange={(e) => update(cur, 'reps', e.target.value)} /><span>{curEntry === 's' ? 'sec' : curEntry}</span></label>
+                <button type="button" aria-label={curTimed ? 'More time' : 'One more rep'} onClick={() => step('reps', 1)}>+</button>
               </div>
             </div>
             <button type="button" className="btn lxlog" onClick={() => toggleDone(cur)}>Log set</button>
