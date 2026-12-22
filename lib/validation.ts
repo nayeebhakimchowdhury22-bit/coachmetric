@@ -127,6 +127,8 @@ const known: Record<string, string> = {
   sets_invalid: 'Add at least one set.',
   sessions_invalid: 'A programme needs between 1 and 7 sessions.',
   exercises_invalid: 'Each session needs between 1 and 12 exercises.',
+  weeks_invalid: 'Check the weekly schedule: every week needs a session, and every session its own numbers for that week.',
+  start_invalid: 'Choose a start date from the last 7 days to the next 180, and a session time.',
   version_not_published: 'Publish the programme before assigning it.',
   target_overlap: 'A later target already exists. Change that one instead.',
   request_kind_invalid: 'Choose what you would like to ask for.',

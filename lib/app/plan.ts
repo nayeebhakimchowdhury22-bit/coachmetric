@@ -1,6 +1,7 @@
 // CM11 plan builder and workout screen. Pure helpers, so the numbers shown to a coach and a client
 // can be checked by hand: load units, how a prescription reads, the starter template and resuming.
 import { KG_PER_LB } from '../domain/units.ts'
+import { amountText, isMinutes, secondsText, type Unit } from './weekly.ts'
 
 export type LoadUnit = 'kg' | 'lb'
 export type EffortKind = 'rpe' | 'rir'
@@ -34,13 +35,21 @@ export function effortText(kind: EffortKind | null, value: number | null): strin
 export type Prescription = {
   sets: number; rep_low: number; rep_high: number; start_kg: number | null; load_unit: LoadUnit
   effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null
+  // Left out means ordinary reps, both sides together.
+  unit?: Unit; per_side?: boolean
 }
 
 export const repsText = (low: number, high: number) => (low === high ? `${low}` : `${low}–${high}`)
 
+// "3 × 6–8", "2 × 20–40 s", "3 × 8–10 each side"; one long timed set is just "15 min".
+export function setsText(x: Pick<Prescription, 'sets' | 'rep_low' | 'rep_high' | 'unit' | 'per_side'>): string {
+  const amount = amountText(x.rep_low, x.rep_high, x.unit, x.per_side)
+  return x.sets === 1 && isMinutes(x.unit, x.rep_low) ? amount : `${x.sets} × ${amount}`
+}
+
 // "3 × 6–8 reps · 135 lb · 2 reps in reserve · rest 2 min · tempo 3-1-X-0"
 export function rxParts(x: Prescription): string[] {
-  const parts = [`${x.sets} × ${repsText(x.rep_low, x.rep_high)} reps`]
+  const parts = [x.unit === 'seconds' ? setsText(x) : `${x.sets} × ${repsText(x.rep_low, x.rep_high)} reps${x.per_side ? ' each side' : ''}`]
   if (x.start_kg !== null) parts.push(`${fromStoredKg(x.start_kg, x.load_unit)} ${x.load_unit}`)
   const e = effortText(x.effort_kind, x.effort)
   if (e) parts.push(e)
@@ -53,7 +62,7 @@ export function rxParts(x: Prescription): string[] {
 // Each tile carries a tone so it reads like the coach's exercise page (colour always beside a word).
 export type RxFact = { key: 'sets' | 'load' | 'effort' | 'rest' | 'tempo'; label: string; value: string }
 export function rxFacts(x: Prescription): RxFact[] {
-  const out: RxFact[] = [{ key: 'sets', label: 'Sets', value: `${x.sets} × ${repsText(x.rep_low, x.rep_high)}` }]
+  const out: RxFact[] = [{ key: 'sets', label: x.sets === 1 && isMinutes(x.unit, x.rep_low) ? 'Time' : 'Sets', value: setsText(x) }]
   if (x.start_kg !== null) out.push({ key: 'load', label: 'Load', value: `${fromStoredKg(x.start_kg, x.load_unit)} ${x.load_unit}` })
   const e = effortText(x.effort_kind, x.effort)
   if (e) out.push({ key: 'effort', label: 'Effort', value: e })
@@ -69,6 +78,17 @@ export function move<T>(list: T[], from: number, by: -1 | 1): T[] {
   ;[out[from], out[to]] = [out[to], out[from]]
   return out
 }
+
+// ---------- logged sets ----------
+// What a client types for a timed set: minutes for cardio, seconds for a hold. Reps otherwise.
+export const entryUnit = (unit: Unit | undefined, low: number): 'reps' | 's' | 'min' => (unit !== 'seconds' ? 'reps' : isMinutes(unit, low) ? 'min' : 's')
+export const toEntry = (amount: number, u: 'reps' | 's' | 'min') => String(u === 'min' ? Math.round((amount / 60) * 10) / 10 : amount)
+// One finished set in words: "60 kg × 8", "45 s", "15 min".
+export type DoneSet = { kg: number | string; reps: number; seconds?: number | null }
+export const doneText = (s: DoneSet, unit: LoadUnit = 'kg') =>
+  s.seconds ? `${Number(s.kg) > 0 ? `${fromStoredKg(Number(s.kg), unit)} ${unit} × ` : ''}${secondsText(s.seconds)}` : `${unit === 'lb' ? fromStoredKg(Number(s.kg), 'lb') : Number(s.kg)} ${unit} × ${s.reps}`
+// A set with something in it: a rep, or time on the clock.
+export const wasDone = (s: { reps: number; seconds?: number | null }) => s.reps > 0 || !!s.seconds
 
 // ---------- starter template ----------
 // Original CoachMetric starter: four sessions, built-in exercises by name, editable before saving.

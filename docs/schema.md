@@ -29,6 +29,8 @@ erDiagram
   workspaces ||--o{ programmes : owns
   programmes ||--o{ programme_versions : versioned_as
   programme_versions ||--o{ programme_sessions : has
+  programme_versions ||--o{ programme_days : scheduled_by
+  programme_sessions ||--o{ programme_days : placed_on
   programme_sessions ||--o{ session_exercises : has
   exercises ||--o{ session_exercises : used_in
   client_profiles ||--o{ programme_assignments : given

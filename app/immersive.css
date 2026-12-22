@@ -175,3 +175,10 @@
 /* the exercise name keeps at least 140px; the steppers take a fixed band rather than everything left */
 @media (min-width: 768px) { .lxbar { grid-template-columns: minmax(140px, 1fr) minmax(300px, 400px) auto; align-items: center; } .lxlog { width: auto; padding-inline: 22px; } .lxbar.is-resting, .lxbar:has(.lxalldone) { grid-template-columns: 1fr auto; } .lxbar .lxrest { justify-items: start; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .lxprog span, .lxtick { transition: none; } }
+/* A timed set has no weight box. */
+.app.client .setgrid.timed .sets { grid-template-columns: 2.2rem 1fr 3.4rem 3rem; }
+.lxsteps:has(> .lxstep:only-child) { grid-template-columns: 1fr; }
+.progphase p { margin: 0; }
+.progphase details { margin-top: 8px; }
+.progphase summary { cursor: pointer; font-weight: 500; }
+.progphase details p { margin-top: 8px; color: var(--ink2); }

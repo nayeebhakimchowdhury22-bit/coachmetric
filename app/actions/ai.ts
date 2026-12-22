@@ -5,6 +5,7 @@ import { userClient } from '@/lib/supabase/server'
 import { friendlyError } from '@/lib/validation'
 import { weekStart, addDays } from '@/lib/domain/dates'
 import { aiOn, loadBundle, bundleRange, buildSummary, storeSummary, syncSignals, buildDraft, type SummaryView, type DraftView } from '@/lib/ai/server'
+import { endOf } from '@/lib/app/weekly'
 import { lastClosedWeek, weekSoFar, programmeReview, type Suggestion, type Style } from '@/lib/ai/compose'
 import { hrefsFor, plateaus, type PlateauResult } from '@/lib/ai/rules'
 import { parseQuestion, QUERY, CATALOGUE, CLIENT_QUERIES, runTrainingBelow, runAwaitingFeedback, runProgrammesEnding, runWeeklyCompare, runExerciseProgress, runClientAdherence, type Answer, type Roster, type Query } from '@/lib/ai/ask'
@@ -207,6 +208,12 @@ export async function ask(ws: string, scopeClient: string | null, question: stri
     const { data, error: e2 } = await c.supabase.rpc('ai_roster_facts', { ws, from_d: addDays(today, -days), to_d: addDays(today, -1) })
     if (e2) return { ok: false, error: friendlyError(undefined) }
     const roster = data as Roster
+    if (q.query === 'programmes_ending') {
+      // A scheduled programme ends with its last week, even though the client stays on it until the next one.
+      const { data: sch } = await c.supabase.from('programme_assignments').select('client_id, starts_on, programme_versions!inner(weeks)').eq('workspace_id', ws).is('ends_on', null).lte('starts_on', today).not('programme_versions.weeks', 'is', null).limit(5000)
+      const end = new Map((sch ?? []).map((x) => [x.client_id as string, endOf(x.starts_on, (x.programme_versions as unknown as { weeks: number }).weeks)]))
+      for (const r of roster.clients) if (r.programme && !r.programme.to && end.has(r.id)) r.programme.to = end.get(r.id)!
+    }
     a = q.query === 'training_below' ? runTrainingBelow(roster, q.percent, q.days, (id) => H(id).training)
       : q.query === 'awaiting_feedback' ? runAwaitingFeedback(roster, (id) => `/coach/${ws}/review/${id}`, `/coach/${ws}/clients?view=feedback`)
       : runProgrammesEnding(roster, q.days, (id) => `${H(id).training}#programme`)

@@ -3,10 +3,12 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { friendlyError, COACH_PLAN_FULL } from '@/lib/validation'
+import { withUsual, MAX_SECONDS } from '@/lib/app/weekly'
 
 // Coach actions. Each one is checked again in the database: owner of this workspace, with MFA.
 const uuid = z.uuid()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 type R = { ok: true } | { ok: false; error: string }
 
 const draftSchema = z.object({
@@ -67,13 +69,14 @@ export async function setTarget(ws: string, clientId: string, metric: string, ta
   return { ok: true }
 }
 
-export async function assignProgramme(ws: string, clientId: string, versionId: string, starts: string): Promise<R> {
-  const p = z.object({ ws: uuid, c: uuid, v: uuid, s: isoDate }).safeParse({ ws, c: clientId, v: versionId, s: starts })
+// `time` is the usual session time. A programme with a week-by-week schedule uses it to plan the client's calendar.
+export async function assignProgramme(ws: string, clientId: string, versionId: string, starts: string, time = '07:00'): Promise<R> {
+  const p = z.object({ ws: uuid, c: uuid, v: uuid, s: isoDate, t: hhmm }).safeParse({ ws, c: clientId, v: versionId, s: starts, t: time })
   if (!p.success) return { ok: false, error: 'Choose a programme and a start date.' }
   const supabase = await userClient()
-  const { error } = await supabase.rpc('assign_programme', { client: p.data.c, version: p.data.v, starts: p.data.s })
+  const { error } = await supabase.rpc('assign_programme_from', { client: p.data.c, version: p.data.v, starts: p.data.s, at_time: p.data.t })
   if (error) return { ok: false, error: friendlyError(error.message) }
-  revalidatePath(`/coach/${p.data.ws}/clients/${p.data.c}`)
+  revalidatePath(`/coach/${p.data.ws}/clients/${p.data.c}`); revalidatePath(`/coach/${p.data.ws}/programmes`, 'layout')
   return { ok: true }
 }
 
@@ -88,8 +91,8 @@ export async function setArchived(ws: string, clientId: string, archived: boolea
 }
 
 const exerciseSchema = z.object({
-  exercise_id: uuid, sets: z.number().int().min(1).max(10), rep_low: z.number().int().min(1).max(100),
-  rep_high: z.number().int().min(1).max(100), start_kg: z.number().min(0).max(1000).nullable(),
+  exercise_id: uuid, sets: z.number().int().min(1).max(10), rep_low: z.number().int().min(1).max(MAX_SECONDS),
+  rep_high: z.number().int().min(1).max(MAX_SECONDS), start_kg: z.number().min(0).max(1000).nullable(),
   load_unit: z.enum(['kg', 'lb']).default('kg'),
   effort_kind: z.enum(['rpe', 'rir']).nullable().default(null),
   effort: z.number().min(0, 'Effort must be from 0 to 10.').max(10, 'Effort must be from 0 to 10.').multipleOf(0.5, 'Effort goes up in halves, such as 7.5.').nullable().default(null),
@@ -97,18 +100,38 @@ const exerciseSchema = z.object({
   tempo: z.string().trim().toUpperCase().regex(/^[0-9X]-[0-9X]-[0-9X]-[0-9X]$/, 'Write tempo as four parts, such as 3-1-X-0.').nullable().default(null),
   alternatives: z.array(uuid).max(2, 'Choose up to two alternatives.').default([]),
   note: z.string().trim().max(200, 'Keep each note to 200 characters.').nullable().default(null),
+  unit: z.enum(['reps', 'seconds']).default('reps'), per_side: z.boolean().default(false),
+  mode: z.enum(['strength', 'control', 'hold', 'cardio', 'mobility']).default('strength'),
+  rx: z.array(z.object({
+    sets: z.number().int().min(1).max(10), low: z.number().int().min(1).max(MAX_SECONDS), high: z.number().int().min(1).max(MAX_SECONDS),
+    rest: z.number().int().min(0).max(900).nullable(), effort: z.number().min(0, 'Effort must be from 0 to 10.').max(10, 'Effort must be from 0 to 10.').multipleOf(0.5, 'Effort goes up in halves, such as 7.5.').nullable(),
+  }).refine((r) => r.low <= r.high, { message: 'Lowest reps must not be above highest reps.' })).min(1).max(52).nullable().default(null),
 }).refine((e) => e.rep_low <= e.rep_high, { message: 'Lowest reps must not be above highest reps.' })
+  .refine((e) => e.unit === 'seconds' || Math.max(e.rep_high, ...(e.rx ?? []).map((r) => r.high)) <= 100, { message: 'Reps go up to 100. For anything longer, set it in seconds.' })
   .refine((e) => (e.effort_kind === null) === (e.effort === null), { message: 'Give an effort number with RPE or reps in reserve, or choose no effort target.' })
   .refine((e) => !e.alternatives.includes(e.exercise_id) && new Set(e.alternatives).size === e.alternatives.length, { message: 'An alternative must be a different exercise.' })
 const sessionSchema = z.object({ name: z.string().trim().min(1, 'Name every session.').max(40), exercises: z.array(exerciseSchema).min(1, 'Each session needs an exercise.').max(12) })
 
-export async function saveProgramme(ws: string, programmeId: string | null, name: string, sessions: unknown, publish: boolean):
+const planSchema = z.object({
+  weeks: z.array(z.object({
+    phase: z.enum(['learn', 'build', 'reset', 'review']),
+    days: z.array(z.object({ day: z.number().int().min(1).max(7), session: z.number().int().min(1).max(7), rx: z.number().int().min(1).max(52) }))
+      .min(1, 'Give every week at least one session, or remove the week.').max(7),
+  })).min(1).max(52).nullable(),
+  progression: z.string().trim().max(1000, 'Keep the progression rule to 1,000 characters.').nullable(),
+  template_key: z.string().max(80).nullable(), template_version: z.number().int().min(1).nullable(),
+})
+
+export async function saveProgramme(ws: string, programmeId: string | null, name: string, sessions: unknown, publish: boolean, plan: unknown = null):
   Promise<{ ok: true; programmeId: string } | { ok: false; error: string }> {
-  const p = z.object({ ws: uuid, id: uuid.nullable(), name: z.string().trim().min(1, 'Give the programme a name.').max(80), sessions: z.array(sessionSchema).min(1).max(7), publish: z.boolean() })
-    .safeParse({ ws, id: programmeId, name, sessions, publish })
+  const p = z.object({ ws: uuid, id: uuid.nullable(), name: z.string().trim().min(1, 'Give the programme a name.').max(80), sessions: z.array(sessionSchema).min(1).max(7), publish: z.boolean(), plan: planSchema.nullable() })
+    .safeParse({ ws, id: programmeId, name, sessions, publish, plan })
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? friendlyError(undefined) }
   const supabase = await userClient()
-  const { data, error } = await supabase.rpc('save_programme', { ws: p.data.ws, programme: p.data.id, name: p.data.name, sessions: p.data.sessions, publish: p.data.publish })
+  const pl = p.data.plan
+  const { data, error } = await supabase.rpc('save_programme', { ws: p.data.ws, programme: p.data.id, name: p.data.name, sessions: withUsual(p.data.sessions, pl?.weeks ?? null), publish: p.data.publish,
+    // Saved from the builder, so a copy of a template is the coach's own version from here on.
+    plan: pl ? { ...pl, customised: pl.template_key !== null } : null })
   if (error) return { ok: false, error: friendlyError(error.message) }
   const { data: v } = await supabase.from('programme_versions').select('programme_id').eq('id', data as string).single()
   revalidatePath(`/coach/${p.data.ws}/programmes`, 'layout')

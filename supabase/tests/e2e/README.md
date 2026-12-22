@@ -28,3 +28,5 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
   `stub-stripe.mjs` (with the same `STRIPE_WEBHOOK_SECRET`) and give the app and the script `CRON_SECRET`; the app
   also needs `STRIPE_API_BASE=http://127.0.0.1:54350`, a made-up `STRIPE_SECRET_KEY=sk_test_...`,
   `STRIPE_PRICE_PRO=price_StubPro` and `STRIPE_PRICE_ELITE=price_StubElite`.
+- `run-templates.mjs`: the programme library (docs/programme-library.md). Reads every week of all 14 templates against
+  the dataset, then customise, duplicate, assign, train (holds, cardio), later weeks, calendar and review. Needs `CATALOGUE_PACK`.

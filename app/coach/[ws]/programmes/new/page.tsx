@@ -19,7 +19,7 @@ export default async function NewProgramme({ params, searchParams }: { params: P
       <PageHeader back={{ href: `/coach/${ws}/programmes`, label: 'Programmes' }} title={useStarter ? 'New programme from the upper/lower starter' : 'New programme'}
         sub={useStarter
           ? 'Four sessions with sets, reps, effort, rest and alternatives filled in. Change anything, then save a draft or publish. Nothing is saved until you do.'
-          : <>Starting blank. <Link href={`/coach/${ws}/programmes/new?starter=upper-lower`}>Use the four-session upper/lower starter instead</Link>.</>} />
+          : <>Starting blank. <Link href={`/coach/${ws}/programmes/templates`}>Start from a template instead</Link>.</>} />
       <Editor key={useStarter ? 'starter' : 'blank'} ws={ws} library={library} liveVersion={null} defaultUnit={workspace.units === 'imperial' ? 'lb' : 'kg'}
         initial={{ programmeId: null, name: useStarter ? 'Upper/lower 4 days' : '', sessions }} />
     </>

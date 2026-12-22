@@ -2,6 +2,8 @@
 // the ai_client_bundle database function (owner-checked) or job_ai_bundle (scheduled job, token-checked).
 // Plain types and a parser, so the rules stay pure and testable with synthetic fixtures.
 
+import type { DayRow, Phase, RxRow } from '../app/weekly.ts'
+
 export type Bundle = {
   client: { id: string; goal: string; joined: string; archived: boolean; time_zone: string; units: 'metric' | 'imperial'; checkin_day?: number /* 1 = Monday */ }
   today: string
@@ -22,6 +24,9 @@ export type Bundle = {
   habits: { id: string; name: string; from: string; to: string | null; per_week: number | null; min: number | null; max: number | null
     pauses: { from: string; to: string | null }[]; entries: { date: string; value: number }[] }[]
   actions: { due: string; done: boolean }[]
+  // Only for programmes with a week-by-week schedule.
+  programme_days?: (DayRow & { version_id: string })[]
+  weekly_rx?: { session: string; exercise: string; rx: RxRow[] }[]
   devices: { status: string; last_sync: string | null; failures?: number }[]
 }
 export type PlanExerciseRx = { exercise: string; sets: number; rep_low: number; rep_high: number; kg: number | null; effort_kind: string | null; effort: number | null; alternatives?: string[] }
@@ -58,6 +63,8 @@ export function parseBundle(raw: unknown): Bundle {
       pauses: arr<Record<string, unknown>>(h.pauses).map((p) => ({ from: String(p.from), to: p.to ? String(p.to) : null })),
       entries: arr<Record<string, unknown>>(h.entries).map((e) => ({ date: String(e.date), value: Number(e.value) })) })),
     actions: arr<Record<string, unknown>>(r.actions).map((a) => ({ due: String(a.due), done: !!a.done })),
+    programme_days: arr<Record<string, unknown>>(r.programme_days).map((d) => ({ version_id: String(d.version_id), week: Number(d.week), day: 0, phase: d.phase as Phase, session_id: String(d.session), rx: Number(d.rx) })),
+    weekly_rx: arr<Record<string, unknown>>(r.weekly_rx).map((x) => ({ session: String(x.session), exercise: String(x.exercise), rx: arr<RxRow>(x.rx) })),
     devices: arr<Record<string, unknown>>(r.devices).map((d) => ({ status: String(d.status), last_sync: d.last_sync ? String(d.last_sync) : null, failures: Number(d.failures ?? 0) })),
   }
 }

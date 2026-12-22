@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { adherence, plateaus, signalsFor, engagement, checkinDeadline, windows, trainingOutcomes, measureText, hrefsFor, DEFAULT_RULES as S } from './rules.ts'
 import { emptyBundle, workout, occ, SQ, BP } from './fixtures.ts'
+import type { Bundle } from './bundle.ts'
+import type { Phase } from '../app/weekly.ts'
 
 const H = hrefsFor('ws', 'c1')
 const today = '2026-12-21' // a Monday
@@ -107,6 +109,30 @@ test('80 kg × 10 at the end suppresses the plateau', () => {
 
 test('a planned maintenance block suppresses the plateau', () => {
   assert.equal(plateaus(four(undefined, 'Maintenance block'), S).find((x) => x.exercise === SQ)!.status, 'maintenance')
+})
+
+// The programme library: weekly numbers belong to their own week, and a reset week is a planned deload.
+const weekly = (phases: Phase[], rx: { low: number; high: number }[], weekRx: number[]): Bundle => ({
+  ...four(),
+  assignments: [{ id: 'a1', version_id: 'v1', programme_id: 'p1', programme: 'Strength block', from: '2026-11-23', to: null }],
+  programme_days: phases.map((phase, i) => ({ version_id: 'v1', week: i + 1, day: 1, phase, session_id: 's1', rx: weekRx[i]! })),
+  weekly_rx: [{ session: 's1', exercise: SQ, rx: rx.map((r) => ({ sets: 3, rest: 120, effort: null, ...r })) }],
+})
+
+test('the same numbers four weeks running on a scheduled programme still flag a plateau', () => {
+  const b = weekly(['learn', 'learn', 'build', 'build'], [{ low: 6, high: 8 }], [1, 1, 1, 1])
+  assert.equal(plateaus(b, S).find((x) => x.exercise === SQ)!.status, 'plateau')
+})
+
+test('weeks with a different rep range are not compared with each other', () => {
+  const b = weekly(['learn', 'learn', 'build', 'build'], [{ low: 8, high: 10 }, { low: 5, high: 8 }], [1, 1, 2, 2])
+  const p = plateaus(b, S).filter((x) => x.exercise === SQ)
+  assert.ok(p.length && p.every((x) => x.status === 'insufficient'))
+})
+
+test('a planned reset week is not read as a stall', () => {
+  const b = weekly(['learn', 'learn', 'build', 'reset'], [{ low: 6, high: 8 }], [1, 1, 1, 1])
+  assert.ok(plateaus(b, S).filter((x) => x.exercise === SQ).every((x) => x.status !== 'plateau'))
 })
 
 test('only two comparable sessions give insufficient comparable data', () => {

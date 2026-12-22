@@ -33,7 +33,7 @@ export function Autofill({ ws, date, data, stepTarget, readOnly, devicesHref }: 
     <section className="autofill" aria-labelledby="af-h">
       <div className="afhead">
         <h3 id="af-h">{auto} of your {data.total} daily measurements {auto === 1 ? 'is' : 'are'} ready from your devices{data.demo ? <> <span className="demotag">Demo</span></> : null}</h3>
-        <span className="small muted">Last synced {ago(data.lastSync)}</span>
+        <span className="small muted" suppressHydrationWarning>Last synced {ago(data.lastSync)}</span>
       </div>
       <p className="small muted" style={{ margin: '4px 0 0' }}>{manualLeft ? `${manualLeft} left to enter yourself.` : 'Nothing left to enter by hand.'} Check the values, then add them. Nothing is sent to your coach until you do.</p>
       <div className="afrows">
