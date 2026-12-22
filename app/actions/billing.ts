@@ -4,7 +4,7 @@ import { userClient } from '@/lib/supabase/server'
 import { env } from '@/lib/env'
 import { stripe } from '@/lib/billing/stripe'
 import { hasPaidPlan, isPaidPlan, planPrices, planState, tooManyClients, type PaidPlan } from '@/lib/billing/plans'
-import { switchConfiguration } from '@/lib/billing/portal'
+import { manageConfiguration, switchConfiguration } from '@/lib/billing/portal'
 
 // Every action here acts as the signed-in coach. Row-level security only shows the subscription row to the
 // business owner (with a second factor), so reading it is the permission check.
@@ -125,7 +125,7 @@ export async function openBillingPortal(workspaceId: string): Promise<Result> {
   if (!sub?.provider_customer_ref) return { ok: false, error: "There's no billing account for this business yet." }
   try {
     const portal = await s.billingPortal.sessions.create({
-      customer: sub.provider_customer_ref, return_url: `${env().APP_ORIGIN}/coach/${ws.data}/billing`,
+      customer: sub.provider_customer_ref, configuration: await manageConfiguration(s), return_url: `${env().APP_ORIGIN}/coach/${ws.data}/billing`,
     })
     return { ok: true, url: portal.url }
   } catch (err) {

@@ -144,9 +144,11 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
   Elite must be two separate products, each with one monthly GBP price; the amounts there must match the table.
 - Switching between Pro and Elite happens on a Stripe page that shows the amount first. It takes effect straight
   away: going up charges the difference, going down leaves a credit towards the next bills. A coach with more
-  clients than Pro holds can't switch down until they archive some. The app makes the portal set-up this needs by
-  itself. Leave "Switch plan" off in the default portal settings (Stripe > Settings > Billing > Customer portal),
-  because a switch made there skips the client check.
+  clients than Pro holds can't switch down until they archive some. The app makes the two
+  customer portal set-ups it needs (switching, and "Manage billing") the first time each is used, so nothing has
+  to be set in Stripe's portal settings.
+- The sandbox prices include VAT, so a coach pays exactly £25 or £50. Whether live prices include VAT is still to
+  be decided; it can't be changed on a price once made.
 - Coaches subscribe and manage cards on Stripe's own pages (Billing tab). CoachMetric never sees card
   details and sends Stripe only the business id, the coach's email and the price.
 - Access follows Stripe, never the "payment complete" page: Stripe calls `/api/stripe/webhook`, the
