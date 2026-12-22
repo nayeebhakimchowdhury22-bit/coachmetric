@@ -9,6 +9,8 @@ import { MessagingSwitch } from '@/components/messages/MessagingControls'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
+// Sending a message also sends its email, about half a minute later (lib/email/send-soon.ts).
+export const maxDuration = 60
 
 // One conversation. On wide screens the other conversations stay listed beside it.
 export default async function CoachConversation({ params }: { params: Promise<{ ws: string; client: string }> }) {

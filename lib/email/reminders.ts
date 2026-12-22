@@ -22,8 +22,8 @@ export function reminderEmail(kind: ReminderKind, origin: string) {
   const help = `Questions? Reply to this email or write to ${CONTACT}.`
   const text = [c.line, '', `Sign in: ${link}`, '', footer, help].join('\n')
   const html = renderEmail({
-    sender: 'CoachMetric', preheader: c.line, kicker: c.kicker, title: c.title, intro: c.intro,
-    button: { label: 'Open CoachMetric', href: link }, footer: [footer, help, 'CoachMetric · check-ins and training for coaches and their clients'],
+    origin, preheader: c.line, kicker: c.kicker, title: c.title, intro: c.intro,
+    button: { label: 'Open CoachMetric', href: link }, footer: [footer, help],
   })
   return { subject, text, html }
 }

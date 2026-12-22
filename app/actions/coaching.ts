@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { friendlyError, COACH_PLAN_FULL } from '@/lib/validation'
+import { sendEmailsSoon } from '@/lib/email/send-soon'
 import { withUsual, MAX_SECONDS } from '@/lib/app/weekly'
 
 // Coach actions. Each one is checked again in the database: owner of this workspace.
@@ -43,6 +44,7 @@ export async function sendReview(ws: string, checkinId: string, sendKey: string,
     ? await supabase.rpc('send_review_with_video', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev, with_note: withNote })
     : await supabase.rpc(withNote ? 'send_review_with_note' : 'send_review', { checkin: p.data.c, send_key: p.data.k, expected_revision: p.data.rev })
   if (error) return { ok: false, error: friendlyError(error.message) }
+  sendEmailsSoon()
   revalidatePath(`/coach/${p.data.ws}`, 'layout')
   return { ok: true }
 }

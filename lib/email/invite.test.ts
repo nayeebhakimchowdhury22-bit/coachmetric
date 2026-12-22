@@ -14,7 +14,7 @@ test('the email names the coach, carries the link and nothing else personal', ()
 
 test('a business name cannot inject markup', () => {
   const m = inviteEmail('<img src=x onerror=alert(1)>', link)
-  assert.doesNotMatch(m.html, /<img/)
+  assert.doesNotMatch(m.html, /<img src=x/)
   assert.match(m.html, /&lt;img/)
 })
 
@@ -77,8 +77,19 @@ test('a branded invite shows the coach logo over a brand line, with the business
   assert.match(m.html, /<img src="https:\/\/coachmetric-staging\.vercel\.app\/brand\/[^"]+-logo\.png" alt="Peak &lt;Form&gt;"/)
   assert.ok(!m.html.includes('<Form>'))
   // The plain style and non-https addresses never show an image.
-  assert.ok(!inviteEmail({ business: 'Peak', theme: 'plain', logo }, 'https://example.com/join#t').html.includes('<img'))
-  assert.ok(!inviteEmail({ business: 'Peak', theme: 'brand', logo: 'javascript:alert(1)' }, 'https://example.com/join#t').html.includes('<img'))
+  assert.ok(!inviteEmail({ business: 'Peak', theme: 'plain', logo }, 'https://example.com/join#t').html.includes('-logo.png'))
+  assert.ok(!inviteEmail({ business: 'Peak', theme: 'brand', logo: 'javascript:alert(1)' }, 'https://example.com/join#t').html.includes('javascript:'))
   // The plain-text version never mentions the image.
   assert.ok(!m.text.includes('logo.png'))
+})
+
+test('every invitation carries the CoachMetric logo and name, whatever the coach’s style', () => {
+  for (const theme of ['brand', 'plain'] as const) {
+    const m = inviteEmail({ business: 'Peak Form', theme, brand: '#1e3a8a' }, link)
+    assert.match(m.html, /src="https:\/\/staging\.example\.com\/icons\/icon-192\.png"/)
+    assert.match(m.html, />CoachMetric<\/td>/)
+    assert.match(m.html, /CoachMetric · check-ins and training/)
+  }
+  // The Settings preview uses this site's own copy of the logo.
+  assert.match(inviteEmail('Peak Form', link, true).html, /src="\/icons\/icon-192\.png"/)
 })

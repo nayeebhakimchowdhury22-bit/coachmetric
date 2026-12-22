@@ -45,7 +45,14 @@ hour per business. A blocked person sees "You've done that a lot in a short time
 Existing users can still sign in and use the app while switches are off. To shut a single business,
 set its workspace to `suspended` (`update public.workspaces set status = 'suspended' where id = '...'`).
 
-## 2. Reminder emails
+## 2. Reminder and activity emails
+
+Activity emails (migration 0044) go out within about half a minute of a new message (either way) or a sent check-in
+review. The app sends them itself straight after the action; `/api/jobs/email?run=waiting`, every 15 minutes, catches
+anything missed and retries failures. A message read within 25 seconds sends nothing, and messages in a row make one
+email until they are read or 15 minutes pass. They never include the message, the reply or a client's name.
+
+Reminders:
 
 - Runs at 08:00, 18:00 and 01:00 UTC (Vercel Cron, `/api/jobs/email`). These stay fixed on Vercel Pro on purpose:
   the database picks who is due by each business's local day and hour, so an hourly run would send Monday
@@ -54,11 +61,11 @@ set its workspace to `suspended` (`update public.workspaces set status = 'suspen
   The coach picks the day per client (`client_profiles.checkin_day`, 1 = Monday, the default).
 - Coaches: at most one email per check-in week, two or three days after a check-in day that a client missed.
 - Wording is generic ("You have an update in CoachMetric"); it names no client and no measurement.
-- Each person can switch these off: clients in Settings, coaches on Today.
+- Each person can switch these off: clients in Settings, coaches in Settings. Messages and check-in replies have their own switch.
 - Every email is re-checked just before sending. If the client checked in, left, switched emails off,
   or the `email` switch is off, it is cancelled instead.
 - Failures retry after 15, 30, 60 and 120 minutes of job runs; the fifth failure is final (`dead`).
-  With one run a day, in practice a failure is retried the next day.
+  The 15-minute `run=waiting` job does the retries.
 
 Check the job (counts only):
 
