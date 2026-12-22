@@ -226,7 +226,7 @@ export default async function Clients({ params, searchParams }: { params: Promis
         <ClientPreview supabase={supabase} ws={ws} row={previewRow} today={today} units={workspace.units} closeHref={href({ preview: '' })} ai={!!ai}
           nav={nb && nb.at >= 0 ? { prevHref: nb.prev ? pvHref(nb.prev) : null, nextHref: nb.next ? pvHref(nb.next) : null, prevName: nameOf(nb.prev), nextName: nameOf(nb.next), at: nb.at, total: found.length, view: v.label } : undefined}>
           <PreviewCheckins supabase={supabase} ws={ws} clientId={previewRow.id} clientName={previewRow.name} today={today} waitingId={previewRow.checkinId}
-            next={nextUp} doneHref={href({ preview: '' })} ai={!!ai} />
+            next={nextUp} doneHref={href({ preview: '' })} />
         </ClientPreview>
       ) : null}
     </div>

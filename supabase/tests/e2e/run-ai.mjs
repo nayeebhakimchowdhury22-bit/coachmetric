@@ -4,7 +4,7 @@
 // 1. Switched off: no entry points anywhere and no provider calls. 2. Switched on in Settings. 3. Today: Check now,
 // Needs review lists the adherence drop, plateau and overdue check-ins; snooze one. 4. Weekly summary worded by the
 // stub, then fallbacks for a wrong figure, malformed reply, timeout and rate limit. 5. Questions. 6. Training: plateau
-// and programme suggestions, programme unchanged. 7. Draft reply inserted, confirmation required, sent once, client
+// and programme suggestions, programme unchanged. 7. Personal message (no suggested reply since 22 Dec), sent once, client
 // sees it. 8. Nightly job. 9. No client names reached the provider. 10. Switched off again.
 // SHOTS=<dir> saves before/after screenshots at 390/768/1440 in both themes.
 import { chromium } from 'playwright'
@@ -61,8 +61,9 @@ ok('off: client record has no weekly summary', (await p.locator('[data-ai]').cou
 await go(p, URLS.training)
 ok('off: Training has no plateau or programme review', (await p.locator('#ai-plateau, #ai-review').count()) === 0)
 await go(p, URLS.review)
-ok('off: review has no personal note or draft', (await p.getByText('Personal note').count()) === 0 && (await p.getByRole('button', { name: 'Draft reply' }).count()) === 0)
-ok('off: send button keeps its old label', (await p.getByRole('button', { name: 'Send to client' }).count()) === 1)
+// Since 22 Dec every coach gets a plain personal message box and no suggested reply, AI on or off.
+ok('off: review has a personal message box and no suggested reply', (await p.getByRole('heading', { name: 'Personal message' }).count()) === 1 && (await p.getByRole('button', { name: 'Draft reply' }).count()) === 0)
+ok('off: send button keeps its label', (await p.getByRole('button', { name: 'Send to client' }).count()) === 1)
 const pc = await page('avery', { width: 390, height: 844 })
 await go(pc, `/c/${ws}/checkin`)
 ok('client side shows nothing about AI', !(await pc.locator('body').innerText()).match(/\bAI\b|summary|plateau/i))
@@ -165,28 +166,16 @@ await p.setViewportSize({ width: 390, height: 844 })
 ok('training: no sideways scroll at 390', await noOverflow(p))
 await p.setViewportSize({ width: 1440, height: 900 })
 
-// 7. Draft reply.
+// 7. Personal message (the suggested reply was removed on 22 Dec: the coach writes their own words).
 await go(p, URLS.review)
-ok('review: personal note section when on', (await p.getByText('Personal note').count()) === 1)
-await p.getByRole('button', { name: 'Draft reply' }).click()
-await p.locator('[data-ai="draft"] textarea, [data-ai="draft"] .aidrafttext').first().waitFor({ timeout: 15000 })
-const draftText = await p.locator('[data-ai="draft"]').innerText()
-ok('review: draft names the client, worded by AI', /Avery/.test(draftText) && /Worded by AI/.test(draftText))
-await p.getByRole('button', { name: 'Warmer' }).click().catch(() => null)
-await p.getByRole('button', { name: 'Insert draft' }).click()
-const note = await p.getByLabel('Your note to Avery').inputValue()
-ok('review: inserted into the note, editable', note.startsWith('Hi Avery'))
-await p.getByLabel('Your note to Avery').fill(note + ' See you Thursday.')
-ok('review: nothing sent by drafting or inserting', (await one('select count(*)::int n from public.checkin_reviews where checkin_id = $1', [checkin])).n === 0)
-await p.getByRole('button', { name: 'Send to Avery' }).click()
-await p.getByText(/Tick the box to confirm/).waitFor({ timeout: 5000 }).catch(() => null)
-ok('review: send needs the confirmation box after inserting a draft', (await p.getByText(/Tick the box to confirm/).count()) === 1
-  && (await one('select count(*)::int n from public.checkin_reviews where checkin_id = $1', [checkin])).n === 0)
-await p.getByLabel(/I have read this note and it is right for Avery Example/).check()
-await Promise.all([p.getByRole('button', { name: 'Send to Avery' }).click(), p.getByRole('button', { name: 'Send to Avery' }).click().catch(() => null)])
+ok('review: personal message box, no suggested reply, even with AI on', (await p.getByRole('heading', { name: 'Personal message' }).count()) === 1
+  && (await p.getByRole('button', { name: 'Draft reply' }).count()) === 0 && (await p.locator('[data-ai="draft"]').count()) === 0)
+await p.getByLabel('Your message to Avery').fill('Hi Avery, strong week. See you Thursday.')
+ok('review: nothing sent by typing', (await one('select count(*)::int n from public.checkin_reviews where checkin_id = $1', [checkin])).n === 0)
+await Promise.all([p.getByRole('button', { name: 'Send to client' }).click(), p.getByRole('button', { name: 'Send to client' }).click().catch(() => null)])
 await p.waitForTimeout(3000)
 const sent = await db.query('select note from public.checkin_reviews where checkin_id = $1', [checkin])
-ok('review: sent once, with the edited note', sent.rows.length === 1 && sent.rows[0].note.endsWith('See you Thursday.'))
+ok('review: sent once, with the message', sent.rows.length === 1 && sent.rows[0].note.endsWith('See you Thursday.'))
 await go(pc, `/c/${ws}/checkin`)
 ok('client sees the note as the coach’s reply', (await pc.locator('.fnote').innerText().catch(() => '')).includes('See you Thursday.'))
 
