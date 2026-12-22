@@ -230,7 +230,7 @@ export function VideoRecorder({ ws, checkinId, clientFirst, initial, onChange, o
   const left = Math.max(0, RECORD_MAX_SECONDS - elapsed)
   return (
     <section className="cmpsec vidsec" aria-labelledby="vid-h">
-      <div className="cmphead"><h3 id="vid-h">Video message</h3><span className="small muted">optional, up to {RECORD_MAX_SECONDS / 60} minutes</span></div>
+      <div className="cmphead"><h3 id="vid-h"><Icon name="video" size={16} />Video message</h3><span className="small muted">optional, up to {RECORD_MAX_SECONDS / 60} minutes</span></div>
 
       {stage === 'idle' && video ? (
         <div className="vidready">
