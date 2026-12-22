@@ -52,7 +52,8 @@ ok('invitation created and planned row gone', inv1 === 1 && (await db.query("sel
 
 await q.goto(`${B}/coach/${ws}/import`, { waitUntil: 'networkidle' })
 await q.getByRole('button', { name: 'Undo' }).waitFor({ timeout: 15000 }); await q.getByRole('button', { name: 'Undo' }).click()
-await q.getByText('Undone.').waitFor()
+// The "Undone." note goes as soon as the refreshed list drops the Undo button, so wait for the button to go.
+await q.getByRole('button', { name: 'Undo' }).waitFor({ state: 'detached' })
 const left = (await db.query('select count(*)::int n from public.planned_clients')).rows[0].n
 ok('undo removed the remaining planned person, kept the invitation', left === 0 &&
   (await db.query("select count(*)::int n from public.invitations where email = 'jo.import@example.com' and revoked_at is null")).rows[0].n === 1)
