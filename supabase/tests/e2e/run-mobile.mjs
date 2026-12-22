@@ -212,7 +212,7 @@ await shot(p, 'checkin')
 await startCheckin(p)
 ok('the questions have no small targets', !(await small(p)).length, (await small(p)).join('; '))
 for (const f of await p.locator('.cklead form fieldset').all()) await f.locator('label').first().click()
-await p.getByRole('button', { name: 'Send to my coach' }).click(); await p.getByText(/check-in is with your coach|check-in is done/).first().waitFor()
+await p.getByRole('button', { name: 'Send to my coach' }).click(); await p.getByText(/check-in is with your coach|check-in (for .+ )?is done/).first().waitFor()
 const ck = await one('select id from public.weekly_checkins where client_id = $1 order by week_start desc limit 1', [avery])
 ok('the check-in is sent', !!ck)
 const coach = await browser.newContext({ viewport: { width: 1280, height: 900 } })
@@ -262,11 +262,11 @@ await db.query("update public.workspaces set brand_color = '#047857', dark_accen
 
 // ---- 10. Long names, large text, no measurements ----
 {
-  // Published programmes are frozen, so the names are changed underneath for this check only.
+  // The longest name allowed is 40 characters. Published programmes are frozen, so the names are changed underneath for this check only.
   const c = await db.connect()
   await c.query('begin'); await c.query('set local session_replication_role = replica')
-  await c.query("update public.programme_sessions set name = 'Day 1: Lower body strength, posterior chain and single-leg stability with conditioning finisher' where id = $1", [sessions[0].id])
-  await c.query("update public.programme_sessions set name = 'Day 2: Supercalifragilisticexpialidocious' where id = $1", [sessions[1].id])
+  await c.query("update public.programme_sessions set name = 'Day 1: Posterior chain, balance and core' where id = $1", [sessions[0].id])
+  await c.query("update public.programme_sessions set name = 'Day 2: Supercalifragilisticexpialidocio' where id = $1", [sessions[1].id])
   await c.query('commit'); c.release()
 }
 await sweep('320px: long session names fit', { width: 320, height: 700 }, ['', '/train', `/train?session=${sessions[0].id}`, `/train?session=${sessions[1].id}`])

@@ -257,6 +257,9 @@
   .app.client .plead-c { margin: 8px 0 0; font-size: 15px; line-height: 20px; color: var(--ink2); font-variant-numeric: tabular-nums; }
   .plead-go { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--acc); text-decoration: none; }
   .prows { list-style: none; margin: 0; padding: 0; } .prows li { border-bottom: 1px solid var(--line); } .prows a { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; color: var(--ink); text-decoration: none; } .prows a > span { display: grid; gap: 1px; } .prows a > span:first-child { flex: 1; } .prow-v { text-align: right; } .prows strong { font-size: 16px; line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; } .prows a > span:first-child strong { font-weight: 500; } .prows small { font-size: 13px; line-height: 17px; color: var(--mut); } .prows .icon { color: var(--mut); flex: none; }
+  .app.client .tg.demo, .app.client .chip2.on { color: color-mix(in oklab, var(--acc) 72%, var(--ink)); } .app.client .chip2.shared::after { opacity: 1; }
+  .app.client .mlib-multi input { flex: none; width: 24px; height: 24px; } .app.client .mlib-maphead { gap: 8px; } .app.client .mlib-maphead .mseg { flex: none; } .app.client .mlib-maphead .mseg button { min-width: 58px; padding-inline: 8px; } .app.client .mlib-maphead > * { padding-inline: 2px; }
+  .mchart-plot { height: 200px; overflow-x: clip; } /* the chart is drawn wide until it has been measured; hold its place meanwhile */
   .mc-target text { display: none; } /* the value is in the legend on phones, clear of the bars */
   .app.client .mchart-table summary { min-height: 44px; font-size: 15px; } .mchart-read { min-height: 76px; }
   .app.client .mcard, .app.client .night { background: none; border: 0; padding: 0; border-radius: 0; } .app.client .weeksum { background: none; border: 0; border-block: 1px solid var(--line); border-radius: 0; padding: 0; }
