@@ -4,7 +4,7 @@ import { contentSecurityPolicy } from '@/lib/csp'
 
 // Refreshes the session cookie and keeps signed-out visitors away from private pages.
 // Authorisation itself happens in the database; this is only the first gate.
-const PUBLIC = ['/', '/sign-in', '/join', '/start', '/privacy', '/terms']
+const PUBLIC = ['/', '/sign-in', '/reset', '/join', '/start', '/privacy', '/terms']
 // Jobs authenticate with a bearer token; Stripe and wearable providers with a signature (see app/api).
 // The wearable connect and callback routes check the signed-in person themselves.
 const MACHINE = ['/api/jobs/', '/api/stripe/', '/api/wearables/']

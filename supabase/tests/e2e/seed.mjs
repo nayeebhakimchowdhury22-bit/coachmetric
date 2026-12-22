@@ -13,7 +13,7 @@ await q('grant anon, authenticated to authenticator')
 const people = { coach: 'e2e-coach@example.com', avery: 'e2e-avery@example.com', blake: 'e2e-blake@example.com', other: 'e2e-other@example.com' }
 const ids = {}
 for (const [k, email] of Object.entries(people)) {
-  ids[k] = (await q('insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), $1, now()) returning id', [email])).rows[0].id
+  ids[k] = (await q(`insert into auth.users (id, email, email_confirmed_at, encrypted_password) values (gen_random_uuid(), $1, now(), 'e2e-placeholder') returning id`, [email])).rows[0].id
 }
 const as = async (user, sql, params) => {
   const c = await db.connect()

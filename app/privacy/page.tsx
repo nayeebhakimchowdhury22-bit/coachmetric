@@ -21,7 +21,7 @@ export default function Privacy() {
       <h2>If you are a coach</h2>
       <p>
         For your own account we are the controller. We hold your name, email address, business name and logo, your
-        settings, your two-step sign-in set-up and your billing records. We use them to run your account, take payment
+        settings, your password (stored only as a scrambled hash), your two-step sign-in set-up and your billing records. We use them to run your account, take payment
         through Stripe, keep the service secure and contact you about your account.
       </p>
       <table>

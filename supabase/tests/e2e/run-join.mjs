@@ -1,5 +1,5 @@
 // "Join now" in a real browser: landing and pricing buttons lead to /start, a new coach gives a business name and
-// email, enters the emailed code, creates the workspace on the free Starter plan and lands on authenticator set-up.
+// email, enters the emailed code, chooses a password, creates the workspace on the free Starter plan and lands on authenticator set-up.
 // Run after reset.sh. Invented addresses only (the local auth stub accepts code 123456 for @example.com).
 import { chromium } from 'playwright'
 import pg from 'pg'
@@ -37,8 +37,9 @@ await p.locator('#code').waitFor()
 const a = (await db.query('select source, business_name from public.coach_approvals where email = $1', [email])).rows[0]
 ok('sign-up recorded as a self approval', a?.source === 'self' && a?.business_name === 'Joiner Strength Co')
 await p.fill('#code', '123456'); await p.locator('button[type=submit]').click()
+await p.fill('#new-password', 'kettle river lamp'); await p.locator('button[type=submit]').click()
 await p.waitForURL('**/welcome')
-ok('code leads to workspace set-up', p.url().endsWith('/welcome'))
+ok('code and password lead to workspace set-up', p.url().endsWith('/welcome'))
 await p.getByRole('button', { name: /create workspace/i }).click()
 await p.waitForURL('**/mfa')
 ok('workspace created, then authenticator set-up', p.url().endsWith('/mfa'))

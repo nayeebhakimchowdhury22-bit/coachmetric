@@ -12,7 +12,7 @@ export async function claimWorkspace(timeZone: string): Promise<{ ok: false; err
 }
 
 // "Join now": records a self-made approval for this address (free Starter plan), then emails the
-// sign-in code. The reply is the same whether or not the address already has an account.
+// set-up code. The reply is the same whether or not the address already has an account.
 export async function startCoachSignup(rawEmail: string, rawBusiness: string): Promise<Result> {
   const email = emailSchema.safeParse(rawEmail)
   if (!email.success) return { ok: false, error: 'Enter a valid email address.' }
@@ -21,5 +21,5 @@ export async function startCoachSignup(rawEmail: string, rawBusiness: string): P
   const supabase = await userClient()
   const { error } = await supabase.rpc('start_coach_signup', { coach_email: email.data, business })
   if (error) return { ok: false, error: error.message.includes('paused') ? 'New sign-ups are paused for a moment. Please try again later.' : friendlyError(error.message) }
-  return requestCode(email.data, 'sign-in')
+  return requestCode(email.data)
 }

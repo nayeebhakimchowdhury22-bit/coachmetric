@@ -50,7 +50,7 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
       </section>
       <section className="setgroup">
         <h2>Account</h2>
-        <div className="card spread"><span>Signed in as <strong>{client.display_name}</strong>.</span><SignOut /></div>
+        <div className="card spread"><span>Signed in as <strong>{client.display_name}</strong>.</span><Link className="link" href="/reset">Change password</Link><SignOut /></div>
       </section>
     </>
   )
