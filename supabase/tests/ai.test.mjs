@@ -70,9 +70,8 @@ test('switched off by default: nothing reads or writes, and there is no settings
   assert.equal((await as(U.coach, 'select public.ai_take_call($1, 10) ok', [WS]))[0].ok, false)
 })
 
-test('only the owner, with a second factor, changes settings; rule changes start a new version', async () => {
+test('only the owner changes settings; rule changes start a new version', async () => {
   for (const who of [U.c1, U.assistant, U.other]) await assert.rejects(settings(who, WS, true), /forbidden/)
-  await assert.rejects(as(U.coach, SET, [WS, true, 'balanced', 120, 20, 4, 4, 21, 7], 'aal1'), /forbidden/)
   assert.equal(await settings(U.coach, WS, true), 1)
   assert.equal(await settings(U.coach, WS, true, { style: 'warm' }), 1) // style is not a rule
   assert.equal(await settings(U.coach, WS, true, { drop: 25 }), 2)

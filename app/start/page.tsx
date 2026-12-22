@@ -8,7 +8,7 @@ import { AuthFrame } from '@/components/AuthFrame'
 import { PasswordForm } from '@/components/PasswordForm'
 
 // "Join now": a coach creates their account. Business name and email, then the emailed code and a password; after that
-// /home sends them to /welcome to create the workspace (free Starter plan) and set up their authenticator.
+// /home sends them to /welcome to create the workspace (free Starter plan).
 export default function Start() {
   const router = useRouter()
   const [step, setStep] = useState<'details' | 'code' | 'password'>('details')
@@ -16,7 +16,6 @@ export default function Start() {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
-  const [totp, setTotp] = useState(false)
   const [pending, start] = useTransition()
   const [plan, setPlan] = useState<string | null>(null)
   useEffect(() => { const p = new URLSearchParams(location.search).get('plan'); if (p === 'pro' || p === 'elite') setPlan(p === 'pro' ? 'Pro' : 'Elite') }, [])
@@ -36,7 +35,6 @@ export default function Start() {
       if (!r.ok) return setMsg(r.error)
       // Someone who already has an account and a password is simply signed in.
       if (!r.needsPassword) return router.replace('/home')
-      setTotp(r.needsAuthenticator)
       setStep('password')
     })
   }
@@ -56,7 +54,7 @@ export default function Start() {
           <p className="small muted">CoachMetric is for coaching adults (18 and over). By joining you agree to our <Link href="/terms" target="_blank">terms</Link> and confirm you’ve read our <Link href="/privacy" target="_blank">privacy notice</Link>.</p>
         </form>
       ) : step === 'password' ? (
-        <PasswordForm email={email} needsAuthenticator={totp} onDone={() => router.replace('/home')} />
+        <PasswordForm email={email} onDone={() => router.replace('/home')} />
       ) : (
         <form onSubmit={check} className="card" noValidate>
           <p>We’ve sent a code to {email}. It expires in a few minutes.</p>

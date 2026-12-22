@@ -1,5 +1,5 @@
 // Email and password sign-in, for coaches and clients. Run after reset.sh, with E2E_JWT_SECRET set as for seed.mjs.
-// Invented people only. The stub accepts emailed code 123456 and authenticator code 654321. SHOTS=<dir> saves screenshots.
+// Invented people only. The stub accepts emailed code 123456. SHOTS=<dir> saves screenshots.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import pg from 'pg'
@@ -22,7 +22,6 @@ async function login(p, email, password) { await p.goto(`${B}/sign-in`, { waitUn
 async function code(p, email) { await p.goto(`${B}/reset`, { waitUntil: 'networkidle' }); await p.fill('#email', email); await submit(p); await p.fill('#code', '123456'); await submit(p); await p.locator('#new-password').waitFor() }
 const avery = (await db.query("select email from auth.users where email like '%avery%'")).rows[0].email
 const coach = 'e2e-coach@example.com'
-const coachId = (await db.query('select id from auth.users where email = $1', [coach])).rows[0].id
 await db.query('update auth.users set encrypted_password = null where email = any($1)', [[avery, coach]])
 
 try {
@@ -39,7 +38,7 @@ try {
   await p.fill('#new-password', 'short'); await submit(p)
   ok('a short password is refused', /at least 10/i.test(await alert(p, '#pw-msg')))
   await p.fill('#new-password', 'Password123!'); await submit(p)
-  await p.locator('#pw-msg').filter({ hasText: 'easy to guess' }).waitFor()
+  await p.locator('#pw-msg').filter({ hasText: 'first ones people guess' }).waitFor()
   await p.getByRole('button', { name: 'Show password' }).click()
   ok('Show reveals what was typed', (await p.locator('#new-password').getAttribute('type')) === 'text')
   await p.fill('#new-password', PW); await submit(p); await p.waitForURL(`**/c/${ws}`)
@@ -64,27 +63,20 @@ try {
   p = await page(cookies.avery)
   await p.goto(`${B}/home`, { waitUntil: 'networkidle' })
   ok('a signed-in client without a password is asked to create one', path(p) === '/password', path(p))
-  ok('and is not asked for an authenticator', !(await p.locator('#pw-totp').count()))
   await p.fill('#new-password', PW2); await submit(p); await p.waitForURL(`**/c/${ws}`)
   await p.goto(`${B}/password`, { waitUntil: 'networkidle' })
   ok('once only', path(p) === `/c/${ws}`, path(p))
 
-  // A coach whose authenticator is set up.
-  await db.query("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [coachId])
+  // A coach: the same steps, and nothing about an authenticator.
   p = await page(null, 1280)
   await code(p, coach)
-  await p.fill('#new-password', PW); await submit(p)
-  ok('a coach needs their authenticator code to set a password', /6-digit code/.test(await alert(p, '#pw-msg')))
-  await p.fill('#pw-totp', '111111'); await submit(p)
-  await p.locator('#pw-msg').filter({ hasText: 'did not work' }).waitFor()
-  ok('a wrong authenticator code changes nothing', (await db.query('select encrypted_password p from auth.users where id = $1', [coachId])).rows[0].p === null)
+  ok('a coach is asked for a password and nothing else', (await p.locator('main input:visible').count()) === 1 && !/authenticator/i.test(await p.locator('main').innerText()))
   await shot(p, 'coach-choose-password')
+  await p.fill('#new-password', 'Coachmetric12345!'); await submit(p)
+  ok('a refusal says what to change', /“coachmetric”.*Add another word/.test(await alert(p, '#pw-msg')))
   await p.goto(`${B}/home`, { waitUntil: 'networkidle' })
   ok('a coach who leaves half way is asked again', path(p) === '/password', path(p))
-  await p.getByRole('link', { name: 'Do this later' }).click(); await p.waitForURL(`**/coach/${ws}`)
-  ok('a coach without their phone can carry on', true)
-  await p.goto(`${B}/password`, { waitUntil: 'networkidle' })
-  await p.fill('#new-password', PW); await p.fill('#pw-totp', '654321'); await submit(p); await p.waitForURL(`**/coach/${ws}`)
+  await p.fill('#new-password', PW); await submit(p); await p.waitForURL(`**/coach/${ws}`)
   p = await page(null, 1280)
   await login(p, coach, PW); await p.waitForURL(`**/coach/${ws}`)
   ok('coach signs in with a password alone', true)
@@ -92,14 +84,13 @@ try {
   await p.getByRole('link', { name: 'Change password' }).click(); await p.waitForURL('**/reset')
   ok('settings leads to changing it', true)
   await code(p, coach)
-  await p.fill('#new-password', PW); await p.fill('#pw-totp', '654321'); await submit(p); await p.waitForURL(`**/coach/${ws}`)
+  await p.fill('#new-password', PW); await submit(p); await p.waitForURL(`**/coach/${ws}`)
   ok('typing the same password again is fine', true)
 
   p = await page(null); await p.goto(`${B}/password`)
   ok('a signed-out visitor cannot open the create page', path(p) === '/sign-in', path(p))
   await shot(p, 'sign-in')
 } catch (e) { results.push(`FAIL stopped: ${e.message.split('\n')[0]}`) } finally {
-  await db.query('delete from auth.mfa_factors where user_id = $1', [coachId])
   await db.query("update auth.users set encrypted_password = 'e2e-placeholder' where email = any($1)", [[avery, coach]])
   await browser.close(); await db.end()
 }

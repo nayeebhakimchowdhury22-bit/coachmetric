@@ -56,7 +56,6 @@ test('the coach decides once; other people cannot', async () => {
   const [r] = await as(U.coach, "select id from public.checkin_skip_requests where status = 'pending'")
   await assert.rejects(as(U.c1, 'select public.decide_checkin_skip($1, true)', [r.id]), /forbidden/)
   await assert.rejects(as(U.other, 'select public.decide_checkin_skip($1, true)', [r.id]), /forbidden/)
-  await assert.rejects(as(U.coach, 'select public.decide_checkin_skip($1, true)', [r.id], 'aal1'), /forbidden/)
   await as(U.coach, 'select public.decide_checkin_skip($1, true)', [r.id])
   await assert.rejects(as(U.coach, 'select public.decide_checkin_skip($1, false)', [r.id]), /request_closed/)
   await assert.rejects(ask(U.c1, lastWeek), /skip_already_requested/)

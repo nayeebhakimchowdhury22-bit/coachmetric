@@ -6,7 +6,7 @@ private window) so the coach and the client are separate sessions.
 Before: paste `2-checkins-and-training.sql` into the Supabase SQL editor once (after the first setup file).
 
 ## Coach (browser 1)
-1. Open `/reset`, enter your approved coach email and the code, choose a password, finish authenticator setup.
+1. Open `/reset`, enter your approved coach email and the code, choose a password, create your workspace.
 2. Invite: create an invitation for a second email you control. Copy the link.
 3. Programmes → New programme → name it, add two sessions, Publish. Check "Version 1 is live".
 

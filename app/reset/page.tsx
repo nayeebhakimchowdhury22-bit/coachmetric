@@ -10,14 +10,14 @@ import { PasswordForm } from '@/components/PasswordForm'
 // prove the inbox with an emailed code, then choose a new password.
 export default function Reset() {
   const router = useRouter()
-  const [account, setAccount] = useState<{ email: string; totp: boolean } | null>(null)
+  const [email, setEmail] = useState<string | null>(null)
   return (
-    <AuthFrame title={account ? 'Choose your password' : 'Create or reset your password'}
-      intro={<p>{account ? 'You’ll use it with your email address from now on. Your other devices will be signed out.' : 'We’ll email you a one-time code to check it’s you.'}</p>}>
-      {account
-        ? <PasswordForm email={account.email} needsAuthenticator={account.totp} onDone={() => router.replace('/home')} />
-        : <CodeSignIn onSignedIn={(email, r) => setAccount({ email, totp: r.needsAuthenticator })} />}
-      {account ? null : <p className="small"><Link href="/sign-in">Back to sign in</Link></p>}
+    <AuthFrame title={email ? 'Choose your password' : 'Create or reset your password'}
+      intro={<p>{email ? 'You’ll use it with your email address from now on. Your other devices will be signed out.' : 'We’ll email you a one-time code to check it’s you.'}</p>}>
+      {email
+        ? <PasswordForm email={email} onDone={() => router.replace('/home')} />
+        : <CodeSignIn onSignedIn={setEmail} />}
+      {email ? null : <p className="small"><Link href="/sign-in">Back to sign in</Link></p>}
     </AuthFrame>
   )
 }

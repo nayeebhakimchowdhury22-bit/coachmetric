@@ -139,12 +139,11 @@ test('the coach sees only shared metrics; withdrawal applies on the next read; o
   assert.equal((await as(U.coach, 'select count(*)::int n from public.wearable_connections where workspace_id = $1', [WS]))[0].n, 0, 'no sharing, no connection status either')
   // Still all there for the client themselves.
   assert.ok((await obs(U.c1)).length >= 4)
-  // Other people: another client, another coach, an owner without a second factor.
+  // Other people: another client or another coach.
   assert.equal((await obs(U.c2)).length, 0)
   assert.equal((await obs(U.other, WS)).length, 0)
   assert.equal((await obs(U.x1, WS)).length, 0)
   await as(U.c1, 'select public.save_wearable_prefs($1, $2::jsonb, $3)', [WS, JSON.stringify([{ metric: 'sleep_total', share: true }]), 'w1'])
-  assert.equal((await as(U.coach, 'select count(*)::int n from public.wearable_observations where workspace_id = $1', [WS], 'aal1'))[0].n, 0)
   // Sharing needs importing: turning import off turns sharing off too.
   await as(U.c1, 'select public.save_wearable_prefs($1, $2::jsonb, $3)', [WS, JSON.stringify([{ metric: 'sleep_total', import: false, share: true }]), 'w1'])
   const [p] = await as(U.c1, "select import_on, share_on from public.wearable_metric_prefs where client_id = $1 and metric_key = 'sleep_total'", [C.c1])

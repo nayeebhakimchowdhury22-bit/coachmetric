@@ -29,7 +29,7 @@ the reply. Their data download lists their videos (week, length, sent and first 
   The video never passes through the app server.
 - Watching goes through `/checkin-video/{ws}/{id}`, which asks the database (`checkin_video_path`) on every request,
   then redirects to a link that lasts two minutes. Responses are `no-store`.
-- Readers: the workspace owner (with their second factor), and the client only once the reply is sent. Enforced on
+- Readers: the workspace owner, and the client only once the reply is sent. Enforced on
   `public.checkin_videos` and on `storage.objects`.
 - Camera, microphone and screen capture are allowed for this site on `/coach/*` pages only; client pages keep them off.
 - Storage files cannot be deleted from SQL. Removing, replacing or erasing (client, check-in or workspace) queues the

@@ -54,7 +54,7 @@ await p.locator('fieldset').first().locator('label').first().click()
 await p.locator('.scalerow label').nth(6).click()
 await shot(p, '14-client-form')
 await p.getByRole('button', { name: 'Send to my coach' }).click()
-await p.getByText(/Your check-in is with your coach|check-in (for .+ )?is done/).first().waitFor()
+await p.getByText(/Your check-in is with your coach|check-in (for the week of .*)?is done/).first().waitFor()
 const rows = (await db.query('select question_key, option_key, num_value::int n from public.checkin_answers order by question_key')).rows
 ok('answers stored typed; optional number left out', rows.length === 2 && rows.some((r) => r.n === 7), JSON.stringify(rows))
 

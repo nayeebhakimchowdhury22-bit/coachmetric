@@ -1,5 +1,5 @@
 // Roster speed-up (migration 0026): the faster read rules must show exactly the rows the old rules showed.
-// For every rewritten table and a spread of people (owners with and without a second factor, clients,
+// For every rewritten table and a spread of people (owners in sessions with and without an authenticator code, clients,
 // former clients, other coaches, outsiders, a suspended workspace), compare what the person now sees through
 // row-level security with what the old rule, evaluated directly, would have let them see.
 // Named to run last, so it also checks against everything the other test files left in the database.
@@ -104,9 +104,9 @@ test('the new rules really are in place, and still refuse outsiders', async () =
   assert.match(pol, /owned_workspaces/)
   assert.equal((await seenNow(P.outsider, 'aal2', 'client_profiles')).n, 0)
   assert.equal((await seenNow(P.suspendedOwner, 'aal2', 'workspaces')).n, 0)
-  // An owner without a second factor sees no client records.
+  // An owner sees their clients whether or not the session used an authenticator (migration 0043).
   const a = await seenNow(P.owner, 'aal1', 'client_profiles'), b = await seenNow(P.owner, 'aal2', 'client_profiles')
-  assert.equal(a.n, 0); assert.equal(b.n, 3)
+  assert.equal(a.n, 3); assert.equal(b.n, 3)
   // A removed client sees nothing of theirs; an archived one still sees their history.
   assert.equal((await seenNow(P.former, 'aal1', 'client_metric_settings')).n, 0)
   assert.equal((await seenNow(P.archived, 'aal1', 'client_metric_settings')).n, 1)

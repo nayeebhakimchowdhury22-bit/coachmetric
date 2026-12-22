@@ -38,7 +38,7 @@ for (const [off, v] of [[-9, 6200], [-8, 0], [-6, 9100], [-3, 7400], [-2, 8800]]
 const exp = Math.floor(Date.now() / 1000) + 8 * 3600
 const cookies = {}
 for (const [k, email] of Object.entries(people)) {
-  const aal = k === 'coach' || k === 'other' ? 'aal2' : 'aal1'
+  const aal = 'aal1'
   const access_token = sign({ sub: ids[k], email, role: 'authenticated', aud: 'authenticated', aal, exp, iat: exp - 8 * 3600, session_id: crypto.randomUUID() })
   const session = { access_token, token_type: 'bearer', expires_in: 8 * 3600, expires_at: exp, refresh_token: 'e2e-not-used', user: { id: ids[k], email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } }
   cookies[k] = 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url')
