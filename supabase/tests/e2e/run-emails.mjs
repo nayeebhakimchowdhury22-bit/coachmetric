@@ -1,6 +1,6 @@
-// Emails about new messages (migration 0044), through the real app: a message emails the other person about half a
-// minute later, both ways, but not while they have the conversation open; and each person can switch them off.
-// The app needs CRON_SECRET, RESEND_API_KEY=re_anything and EMAIL_FROM, and must be started with
+// Emails about new messages (migration 0044), through the real app: a message emails the other person at the
+// next every-minute job run (called here by hand) once 25 seconds have passed, both ways, but not while they have the conversation open; and each person can switch them off.
+// The app and this script need CRON_SECRET; the app also needs RESEND_API_KEY=re_anything and EMAIL_FROM, and must be started with
 // NODE_OPTIONS="--import <a script that appends api.resend.com request bodies to /tmp/sent.jsonl>", so nothing is
 // really sent; job_tokens needs the digest of CRON_SECRET. Run after reset.sh. Takes about 90 seconds.
 import { chromium } from 'playwright'
@@ -10,6 +10,8 @@ const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'ut
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
 const B = 'http://localhost:3000', wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const results = [], ok = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x ? ' — ' + x : ''}`)
+// 25 seconds held in the database, then the scheduled job, as Vercel Cron calls it.
+const job = async () => { await wait(26000); const r = await fetch(`${B}/api/jobs/email?run=waiting`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } }); if (!r.ok) throw new Error(`job ${r.status}`) }
 const sent = () => fs.existsSync('/tmp/sent.jsonl') ? fs.readFileSync('/tmp/sent.jsonl', 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
 const browser = await chromium.launch()
 const page = async (who) => { const c = await browser.newContext(); await c.addCookies([{ name: 'sb-127-auth-token', value: cookies[who], domain: 'localhost', path: '/' }]); return c.newPage() }
@@ -20,14 +22,14 @@ const say = async (p, text) => { await p.locator('textarea').fill(text); await p
 const coach = await page('coach'), avery = await page('avery')
 await coach.goto(`${B}/coach/${ws}/messages/${id}`)
 await say(coach, 'Secret plan one')
-await wait(31000)
+await job()
 let m = sent()
 ok('the client is emailed once', m.length === 1 && m[0].to[0] === email, JSON.stringify(m.map((x) => [x.to, x.subject])))
 ok('branded, and without the message', !!m[0]?.html.includes('/icons/icon-192.png') && !JSON.stringify(m).includes('Secret plan'))
 await avery.goto(new URL(m[0].text.match(/http\S+/)[0]).href)
 ok('its link opens the conversation', await avery.getByText('Secret plan one').first().isVisible())
 await say(coach, 'Seen live')
-await wait(31000)
+await job()
 ok('no email while the conversation is open', sent().length === 1)
 await coach.goto(`${B}/coach/${ws}/settings`)
 await avery.goto(`${B}/c/${ws}/settings`)
@@ -37,7 +39,7 @@ await avery.goto(`${B}/c/${ws}/messages`)
 await say(avery, 'A reply')
 await avery.goto(`${B}/c/${ws}/settings`)
 ok('the switch is remembered', !(await avery.getByLabel('Messages and check-in replies').isChecked()))
-await wait(31000)
+await job()
 m = sent()
 ok('the coach is emailed about a reply, with no client name', m.length === 2 && m[1].subject === 'A client sent you a message on CoachMetric' && !JSON.stringify(m[1]).includes('Avery'), m.at(-1)?.subject)
 const q = (await db.query("select count(*)::int n from public.email_outbox where status = 'accepted' and kind = 'message_received'")).rows[0].n

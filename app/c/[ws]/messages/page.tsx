@@ -6,8 +6,6 @@ import { Icon } from '@/components/Icon'
 import { Conversation } from '@/components/messages/Conversation'
 
 export const dynamic = 'force-dynamic'
-// Sending a message also sends its email, about half a minute later (lib/email/send-soon.ts).
-export const maxDuration = 60
 
 // The client's conversation with their coach (CM16). Off until the coach turns it on for this client.
 export default async function ClientMessages({ params }: { params: Promise<{ ws: string }> }) {
