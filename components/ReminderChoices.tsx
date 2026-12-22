@@ -5,7 +5,7 @@ import { setClientReminders } from '@/app/actions/reminders'
 import { toast } from '@/lib/toast'
 
 export const DAILY_LABEL = 'Email a reminder each evening if they haven’t logged anything that day'
-export const WEEKLY_LABEL = 'Email a reminder on Monday if last week’s check-in isn’t in'
+export const WEEKLY_LABEL = 'Email a reminder on their check-in day if the weekly check-in isn’t in'
 
 // The two checkboxes, used on the invite form (controlled by the form) and the Account tab.
 export function ReminderBoxes({ idp, daily, weekly, disabled, onChange }: {

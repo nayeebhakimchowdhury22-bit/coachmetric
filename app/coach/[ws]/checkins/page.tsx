@@ -6,7 +6,9 @@ import { loadCoach, uuid } from '@/lib/app/context'
 import { loadClientRow, type ProfileClient } from '@/lib/app/client-profile'
 import { ClientPreview } from '@/components/clients/ClientPreview'
 import { RowKeys } from '@/components/clients/RowKeys'
-import { addDays, weekStart } from '@/lib/domain/dates'
+import { addDays, localDate, weekStart } from '@/lib/domain/dates'
+import { checkinItems, weekDays, STATUS_TEXT } from '@/lib/app/calendar'
+import { dayName } from '@/lib/app/checkin-day'
 import {
   missingFor, hoursSince, viewRows, statusOf, medianReplyHours, nameMatches, pickRange, waitText,
   VIEWS, RANGES, REASONS, OVERDUE_DAYS, STATUS_LABEL, type View, type QueueCheckin, type SkipRow,
@@ -20,6 +22,8 @@ export const dynamic = 'force-dynamic'
 
 const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const dayLabel = (iso: string, tz: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
+const shortDay = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const DAY_TONE: Record<string, string> = { submitted: 'reviewed', due: 'pending', overdue: 'overdue' }
 const weekLabel = (d: string) => `${label(d)} to ${label(addDays(d, 6))}`
 const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] ?? null : x ?? null)
 const ago = (h: number) => (h < 1 ? 'just now' : `${waitText(h)} ago`)
@@ -47,7 +51,6 @@ export default async function Checkins({ params, searchParams }: { params: Promi
   const order = sp.order === 'oldest' || sp.order === 'newest' ? sp.order : null
   const { supabase, today, workspace } = await loadCoach(ws)
   const tz = workspace.time_zone
-  const lastWeek = addDays(weekStart(today), -7)
   const since = addDays(weekStart(today), -7 * range.weeks)
 
   const [checkins, skips, clients, ever, form, invites] = await Promise.all([
@@ -56,7 +59,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
       .eq('workspace_id', ws).gte('week_start', since).order('submitted_at', { ascending: false }).limit(1000),
     supabase.from('checkin_skip_requests').select('id, client_id, week_start, reason, status, requested_at, client_profiles(display_name)')
       .eq('workspace_id', ws).gte('week_start', since).order('requested_at', { ascending: false }).limit(300),
-    supabase.from('client_profiles').select('id, display_name').eq('workspace_id', ws).is('archived_at', null).order('display_name').limit(1000),
+    supabase.from('client_profiles').select('id, display_name, created_at, checkin_day').eq('workspace_id', ws).is('archived_at', null).order('display_name').limit(1000),
     supabase.from('weekly_checkins').select('id', { count: 'exact', head: true }).eq('workspace_id', ws),
     // Whether the coach has published their own weekly questions, for the empty states.
     supabase.from('questionnaires').select('name').eq('workspace_id', ws).eq('purpose', 'checkin').eq('status', 'published').order('published_at', { ascending: false }).limit(1).maybeSingle(),
@@ -77,15 +80,19 @@ export default async function Checkins({ params, searchParams }: { params: Promi
     id: s.id, client_id: s.client_id, week_start: s.week_start, reason: s.reason, status: s.status, requested_at: s.requested_at,
     name: one(s.client_profiles as unknown as { display_name: string } | null)?.display_name ?? 'Client',
   }))
-  const roster = (clients.data ?? []).map((c) => ({ id: c.id, name: c.display_name }))
+  const roster = (clients.data ?? []).map((c) => ({ id: c.id, name: c.display_name as string, day: c.checkin_day as number, joined: localDate(new Date(c.created_at), tz) }))
   const rows = all.filter((r) => nameMatches(r.name, q))
   const skipRows = allSkips.filter((s) => nameMatches(s.name, q))
-  const missing = missingFor(lastWeek, roster, all, allSkips).filter((m) => nameMatches(m.name, q))
+  const missing = missingFor(today, roster, all, allSkips).filter((m) => nameMatches(m.name, q))
+  // Who is due on which day this week, from the same rules as the calendar.
+  const week = weekDays(today)
+  const byDay = checkinItems(roster.filter((c) => nameMatches(c.name, q)), all, allSkips.filter((s) => s.status === 'approved'), week[0]!, week[6]!, today)
+  const nameOf = new Map(roster.map((c) => [c.id, c.name]))
   const now = new Date()
   const pendingSkips = skipRows.filter((s) => s.status === 'pending')
   const counts: Record<View, number> = {
     all: rows.length, waiting: viewRows(rows, 'waiting', now).length, overdue: viewRows(rows, 'overdue', now).length,
-    drafts: viewRows(rows, 'drafts', now).length, reviewed: viewRows(rows, 'reviewed', now).length, missing: missing.length, skips: pendingSkips.length,
+    drafts: viewRows(rows, 'drafts', now).length, reviewed: viewRows(rows, 'reviewed', now).length, missing: missing.length, days: byDay.length, skips: pendingSkips.length,
   }
   const median = medianReplyHours(rows)
   const shown = viewRows(rows, view, now, order)
@@ -112,7 +119,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
   const pvId = sp.preview && uuid.safeParse(sp.preview).success && roster.some((r) => r.id === sp.preview) ? sp.preview : null
   let previewEl: React.ReactNode = null
   if (pvId) {
-    const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
+    const { data: pc } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at, checkin_day').eq('workspace_id', ws).eq('id', pvId).maybeSingle()
     if (pc) {
       const row = await loadClientRow(supabase, ws, pc as ProfileClient, today, tz)
       previewEl = <ClientPreview supabase={supabase} ws={ws} row={row} today={today} units={workspace.units} closeHref={href(view)} />
@@ -162,13 +169,13 @@ export default async function Checkins({ params, searchParams }: { params: Promi
   )
 
   const empty = (() => {
-    if (q && !shown.length && view !== 'missing' && view !== 'skips') {
+    if (q && !shown.length && view !== 'missing' && view !== 'days' && view !== 'skips') {
       return <EmptyState icon="search" title={`No check-ins match “${q}”`} action={<Link className="btn secondary" href={href(view, { q: '' })}>Clear search</Link>}>
         <p>Try another name, or look in a different tab or date range.</p></EmptyState>
     }
     if (!ever.count && (view === 'all' || view === 'waiting' || view === 'overdue')) {
       return <EmptyState icon="clipboard" title="No check-ins yet" action={formsLink}>
-        <p>Clients send their first check-in after a full week with you. Check-ins are due each Monday, so the next ones are due on Monday {label(addDays(weekStart(today), 7))}.</p>
+        <p>Clients send their first check-in after a full week with you. Each one is due on the client’s check-in day: <Link href={href('days')}>see who is due when</Link>.</p>
         {formLine}
       </EmptyState>
     }
@@ -228,14 +235,15 @@ export default async function Checkins({ params, searchParams }: { params: Promi
       <section className="card tablecard" id="cklist" aria-label={VIEWS.find((v) => v.key === view)!.label}>
         {view === 'missing' ? (
           !missing.length ? <EmptyState icon="checkCircle" title={q ? `No one matching “${q}” is missing` : 'Everyone is in'}>
-            <p>Every active client has sent the check-in for the week of {label(lastWeek)}, or has an agreed skip.</p></EmptyState> : (
+            <p>Every active client whose check-in day has come has sent it, or has an agreed skip.</p></EmptyState> : (
             <table className="dtable">
-              <caption className="sr">Active clients who haven't sent the check-in for the week of {label(lastWeek)}. Approved skips are left out.</caption>
-              <thead><tr><th scope="col">Client</th><th scope="col">Week</th><th scope="col">Status</th><th scope="col" className="actcell"><span className="sr">Action</span></th></tr></thead>
+              <caption className="sr">Active clients whose check-in day has come and who haven't sent it. Approved skips are left out.</caption>
+              <thead><tr><th scope="col">Client</th><th scope="col">Week</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" className="actcell"><span className="sr">Action</span></th></tr></thead>
               <tbody>{missing.map((m) => (
                 <tr key={m.id} data-row aria-current={pvId === m.id ? 'true' : undefined}>
                   <td className="first"><Who id={m.id} name={m.name} to={`/coach/${ws}/clients/${m.id}`} /></td>
-                  <td data-label="Week">{weekLabel(lastWeek)}</td>
+                  <td data-label="Week">{weekLabel(m.week)}</td>
+                  <td data-label="Due">{m.due === today ? 'Today' : shortDay(m.due)}</td>
                   <td data-label="Status">{m.skipPending ? <span className="sbadge skip">Asked to skip</span> : <span className="sbadge missing">Not in yet</span>}</td>
                   <td className="actcell"><span className="rowacts">{m.skipPending
                     ? <Link className="btn small secondary" href={href('skips')} aria-describedby={`n-${m.id}`}>Decide on skip</Link>
@@ -244,6 +252,22 @@ export default async function Checkins({ params, searchParams }: { params: Promi
               ))}</tbody>
             </table>
           )
+        ) : view === 'days' ? (
+          <div className="ckweek">{week.map((d, i) => {
+            const due = byDay.filter((x) => x.date === d).sort((a, b) => nameOf.get(a.client_id)!.localeCompare(nameOf.get(b.client_id)!))
+            return (
+              <section key={d} className={d === today ? 'today' : undefined} aria-labelledby={`ckd-${i}`}>
+                <h2 id={`ckd-${i}`}>{dayName(i + 1)} <span className="small muted">{label(d)}{d === today ? ', today' : ''}</span><span className="tcount">{due.length}<span className="sr"> due</span></span></h2>
+                {due.length ? <ul>{due.map((x) => (
+                  <li key={x.key}>
+                    <span className="who"><span className="avatar" aria-hidden="true">{initials(nameOf.get(x.client_id)!)}</span>
+                      <Link href={x.ref ? `/coach/${ws}/review/${x.ref}` : `/coach/${ws}/clients/${x.client_id}`}><strong>{nameOf.get(x.client_id)}</strong></Link></span>
+                    <span className={`sbadge ${DAY_TONE[x.status] ?? 'muted'}`}>{STATUS_TEXT[x.status]}</span>
+                  </li>
+                ))}</ul> : <p className="small muted">{q ? 'No match' : 'Nobody due'}</p>}
+              </section>
+            )
+          })}</div>
         ) : view === 'skips' ? (
           !skipRows.length ? <EmptyState icon="pause" title="No skip requests"><p>Clients can ask to skip a week from their check-in page. Requests in this date range appear here.</p></EmptyState> : (
             <table className="dtable">
@@ -289,6 +313,7 @@ export default async function Checkins({ params, searchParams }: { params: Promi
           </table>
         )}
       </section>
+      {view === 'days' ? <p className="small muted">This week, by each client’s check-in day. Change a day on the client’s Account tab, or <Link href={`/coach/${ws}/calendar`}>look further ahead in the calendar</Link>.</p> : null}
       <p className="keyhint small muted" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open · <kbd>P</kbd> preview</p>
       <RowKeys within="#cklist" />
       {previewEl}

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { loadClientRow, type ProfileClient } from '@/lib/app/client-profile'
+import { dayName } from '@/lib/app/checkin-day'
 import { statusOf } from '@/lib/app/directory'
 import { Icon } from '@/components/Icon'
 import { Logged, NextCheckin, Rate, initials, since } from '@/components/clients/bits'
@@ -32,7 +33,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
   const sp = await searchParams
   if (!uuid.safeParse(id).success) notFound()
   const { supabase, workspace, today } = await loadCoach(ws)
-  const { data } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at').eq('workspace_id', ws).eq('id', id).maybeSingle()
+  const { data } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at, checkin_day').eq('workspace_id', ws).eq('id', id).maybeSingle()
   if (!data) notFound()
   const client = data as ProfileClient
   const tab: Tab = TABS.some((t) => t.k === sp.tab) ? sp.tab as Tab : 'overview'
@@ -64,6 +65,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
       {client.archived_at ? <p className="card notice">Archived on {long(client.archived_at, workspace.time_zone)}. They can read their history but can’t add to it.</p> : null}
 
       <dl className="factstrip" aria-label="At a glance">
+        <div><dt>Check-in day</dt><dd><Link href={`${base}?tab=account#checkin-day`} title="Change the check-in day">{dayName(client.checkin_day)}</Link></dd></div>
         <div><dt>Next check-in</dt><dd><NextCheckin next={row.next} /></dd></div>
         <div><dt><abbr title="Weekly check-ins sent over the last 4 full weeks with you; approved skips are left out">Check-ins, 4 wks</abbr></dt><dd><Rate rate={row.rate} /></dd></div>
         <div><dt><abbr title="Days with something logged, last 7 days">Logged, 7 days</abbr></dt><dd><Logged n={row.daysLogged7} /></dd></div>

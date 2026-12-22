@@ -44,6 +44,7 @@ const known: Record<string, string> = {
   provider_invalid: 'That device type is not available.',
   state_mismatch: 'That sign-in link expired or was already used. Start the connection again.',
   prefs_invalid: 'Those choices could not be saved. Please try again.',
+  checkin_day_invalid: 'That check-in day could not be saved. Reload the page and try again.',
   reminders_invalid: 'Those reminder settings could not be saved. Reload the page and try again.',
   messaging_off: 'Messages are turned off for this conversation.',
   message_invalid: 'Write a message of up to 2,000 characters.',

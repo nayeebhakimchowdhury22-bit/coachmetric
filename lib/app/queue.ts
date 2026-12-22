@@ -1,4 +1,6 @@
 // Check-in queue views (CM07). Pure functions over rows the page loads, so they are easy to test.
+import { addDays } from '../domain/dates.ts'
+import { DEFAULT_DAY, dueDate, openWeek } from './checkin-day.ts'
 
 export type QueueCheckin = {
   id: string; client_id: string; name: string; week_start: string; submitted_at: string
@@ -6,11 +8,12 @@ export type QueueCheckin = {
   actions_total: number; actions_done: number
 }
 export type SkipRow = { id: string; client_id: string; name: string; week_start: string; reason: string; status: string; requested_at: string }
-export type View = 'all' | 'waiting' | 'overdue' | 'drafts' | 'reviewed' | 'missing' | 'skips'
+export type View = 'all' | 'waiting' | 'overdue' | 'drafts' | 'reviewed' | 'missing' | 'days' | 'skips'
 // Overdue rows are flagged and sorted first inside To review, so Overdue is no longer a tab of its own
 // (?view=overdue still works for old links).
 export const VIEWS: { key: View; label: string; tab?: false }[] = [
   { key: 'waiting', label: 'To review' },
+  { key: 'days', label: 'By day' },
   { key: 'overdue', label: 'Overdue', tab: false },
   { key: 'drafts', label: 'Drafts' },
   { key: 'reviewed', label: 'Replied' },
@@ -32,14 +35,18 @@ export function splitQueue(rows: QueueCheckin[]) {
   return { waiting, drafts, reviewed }
 }
 
-// Active clients with no check-in for the week, and no approved skip. A pending skip is shown beside them.
-export function missingFor(week: string, clients: { id: string; name: string }[], rows: { client_id: string; week_start: string }[], skips: SkipRow[]) {
-  const sent = new Set(rows.filter((r) => r.week_start === week).map((r) => r.client_id))
-  const skip = new Map(skips.filter((s) => s.week_start === week && (s.status === 'approved' || s.status === 'pending')).map((s) => [s.client_id, s.status]))
+// Active clients whose check-in day has come and who have sent nothing for that week, with no approved skip.
+// Clients who joined after that week ended had nothing to send, unless they asked to skip it. A pending skip is shown beside them. Longest overdue first.
+export function missingFor(today: string, clients: { id: string; name: string; day?: number; joined?: string }[], rows: { client_id: string; week_start: string }[], skips: SkipRow[]) {
+  const sent = new Set(rows.map((r) => `${r.client_id}|${r.week_start}`))
+  const skip = new Map(skips.filter((s) => s.status === 'approved' || s.status === 'pending').map((s) => [`${s.client_id}|${s.week_start}`, s.status]))
   return clients
-    .filter((c) => !sent.has(c.id) && skip.get(c.id) !== 'approved')
-    .map((c) => ({ ...c, skipPending: skip.get(c.id) === 'pending' }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => {
+      const day = c.day ?? DEFAULT_DAY, week = openWeek(today, day), key = `${c.id}|${week}`
+      return { id: c.id, name: c.name, joined: c.joined ?? '', week, due: dueDate(week, day), key, skipPending: skip.get(key) === 'pending' }
+    })
+    .filter((c) => c.due <= today && (c.joined <= addDays(c.week, 6) || c.skipPending) && !sent.has(c.key) && skip.get(c.key) !== 'approved')
+    .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))
 }
 
 // Redesign: one status per check-in, so the table can show a badge. A sent reply wins over a draft,

@@ -3,6 +3,7 @@
 // see, using the same rules as Today's attention queue, so the two pages never disagree.
 import { addDays } from '../domain/dates.ts'
 import { attentionQueue, type Reason } from './attention.ts'
+import { DEFAULT_DAY, checkinState, dueDate } from './checkin-day.ts'
 
 export type DirStatus = 'review' | 'attention' | 'new' | 'ontrack' | 'archived'
 export const STATUSES: { k: DirStatus; label: string; tone: string; define: string }[] = [
@@ -21,17 +22,16 @@ export const GOALS: Record<string, string> = { lose: 'Losing weight', gain: 'Gai
 export type DirInput = {
   now: Date
   today: string
-  thisWeek: string // Monday of the current week
   lastWeek: string // Monday of the most recent full week
   clients: { id: string; name: string; archived: boolean; joined: string; goal: string /* current phase aim, or 'none' */; lastEntry: string | null; lastWorkout: string | null
-    daysLogged7: number; lastCheckinWeek: string | null }[]
+    daysLogged7: number; lastCheckinWeek: string | null; checkinDay?: number /* 1 = Monday */ }[]
   programmes: Map<string, { id: string; name: string; starts: string }> // client id -> open assignment
   waiting: { checkin_id: string; client_id: string; submitted_at: string }[]
   drafts: Set<string>
   skips: Set<string> // pending skip requests
   overdueActions: Map<string, number>
-  sent: { client_id: string; week_start: string }[] // check-ins in the last 4 full weeks
-  approvedSkips: { client_id: string; week_start: string }[] // approved skips in the last 4 full weeks
+  sent: { client_id: string; week_start: string }[] // check-ins in the last 4 full weeks and this one
+  approvedSkips: { client_id: string; week_start: string }[] // approved skips in the last 4 full weeks and this one
   intakeDone: Set<string>
 }
 
@@ -42,6 +42,7 @@ export type DirRow = {
   checkinId: string | null // the oldest check-in waiting for a reply
   rate: { sent: number; of: number } // check-ins sent over the full weeks (up to 4) the client was with the coach; approved skips are left out
   next: { kind: 'due'; week: string } | { kind: 'skip'; week: string } | { kind: 'upcoming'; week: string; due: string } | null
+  checkinDay: number // 1 = Monday
   intake: boolean
 }
 
@@ -53,7 +54,7 @@ export function directoryRows(i: DirInput): DirRow[] {
   const covered = new Set([...i.sent, ...i.approvedSkips].filter((r) => r.week_start === i.lastWeek).map((r) => r.client_id))
   const queue = attentionQueue({
     now: i.now, today: i.today, lastWeek: i.lastWeek,
-    clients: active.map((c) => ({ id: c.id, name: c.name, joined: c.joined, daysLogged7: c.daysLogged7, lastEntry: c.lastEntry })),
+    clients: active.map((c) => ({ id: c.id, name: c.name, joined: c.joined, daysLogged7: c.daysLogged7, lastEntry: c.lastEntry, checkinDay: c.checkinDay })),
     waiting: i.waiting, drafts: i.drafts, skips: i.skips, overdueActions: i.overdueActions, coveredLastWeek: covered, intakeDone: i.intakeDone,
   })
   const byId = new Map(queue.map((q) => [q.client.id, q]))
@@ -68,16 +69,20 @@ export function directoryRows(i: DirInput): DirRow[] {
       : reasons.some((r) => REVIEW.has(r.kind)) ? 'review'
       : reasons.some((r) => ATTENTION.has(r.kind)) ? 'attention'
       : c.joined > i.lastWeek ? 'new' : 'ontrack'
-    const mine = weeks.filter((w) => c.joined <= w && !skipSet.has(`${c.id}|${w}`))
-    const rate = { sent: mine.filter((w) => sentSet.has(`${c.id}|${w}`)).length, of: mine.length }
+    const day = c.checkinDay ?? DEFAULT_DAY
+    const isSent = (w: string) => sentSet.has(`${c.id}|${w}`), isSkipped = (w: string) => skipSet.has(`${c.id}|${w}`)
+    // A week counts once its check-in is due (or already in), so nobody loses a point before their day.
+    const mine = weeks.filter((w) => c.joined <= w && !isSkipped(w) && (dueDate(w, day) <= i.today || isSent(w)))
+    const ck = checkinState(i.today, day, c.joined, (w) => isSent(w) || isSkipped(w))
+    const rate = { sent: mine.filter(isSent).length, of: mine.length }
     const last = [c.lastEntry, c.lastWorkout].filter(Boolean).sort().pop() ?? null
     const next: DirRow['next'] = c.archived ? null
-      : c.joined <= i.lastWeek && !covered.has(c.id) ? (i.skips.has(c.id) ? { kind: 'skip', week: i.lastWeek } : { kind: 'due', week: i.lastWeek })
-      : { kind: 'upcoming', week: i.thisWeek, due: addDays(i.thisWeek, 7) }
+      : ck.due ? { kind: i.skips.has(c.id) ? 'skip' : 'due', week: ck.week }
+      : { kind: 'upcoming', week: ck.week, due: ck.on }
     return {
       id: c.id, name: c.name, status, reasons, goal: c.goal, goalLabel: GOALS[c.goal] ?? GOALS.none!, programme: i.programmes.get(c.id) ?? null,
       joined: c.joined, lastLogged: last, daysLogged7: c.daysLogged7, lastCheckinWeek: c.lastCheckinWeek, checkinId: q?.checkinId ?? null,
-      rate, next, intake: i.intakeDone.has(c.id),
+      rate, next, checkinDay: day, intake: i.intakeDone.has(c.id),
     }
   })
 }
@@ -104,7 +109,7 @@ export type ViewKey = 'all' | 'feedback' | 'due' | 'needsyou' | 'attention' | 'n
 export const VIEWS: { k: ViewKey; label: string; define: string; match: (r: DirRow) => boolean; main?: boolean }[] = [
   { k: 'all', label: 'All clients', define: 'Every active client.', match: (r) => r.status !== 'archived', main: true },
   { k: 'feedback', label: 'Awaiting feedback', define: STATUSES[0]!.define, match: (r) => r.status === 'review', main: true },
-  { k: 'due', label: 'Check-ins due', define: 'Last full week’s check-in hasn’t arrived (a pending skip request counts as due until you decide).', match: (r) => r.status !== 'archived' && (r.next?.kind === 'due' || r.next?.kind === 'skip'), main: true },
+  { k: 'due', label: 'Check-ins due', define: 'Their check-in day has come and the check-in hasn’t arrived (a pending skip request counts as due until you decide).', match: (r) => r.status !== 'archived' && (r.next?.kind === 'due' || r.next?.kind === 'skip'), main: true },
   { k: 'needsyou', label: 'Needs you', define: 'Awaiting feedback or needing attention: the same clients as Today’s list.', match: (r) => r.status === 'review' || r.status === 'attention' },
   { k: 'attention', label: 'Needs attention', define: STATUSES[1]!.define, match: (r) => r.status === 'attention', main: true },
   { k: 'new', label: 'New', define: STATUSES[2]!.define, match: (r) => r.status === 'new', main: true },

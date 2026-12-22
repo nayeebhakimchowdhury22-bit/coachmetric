@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { OVERDUE_DAYS, REASONS, hoursSince } from '@/lib/app/queue'
+import { dayName } from '@/lib/app/checkin-day'
 import { EmptyState } from '@/components/PageHeader'
 import { label, type Ctx } from './ctx'
 
@@ -9,7 +10,7 @@ type Ck = { id: string; week_start: string; submitted_at: string; checkin_review
 const one = <T,>(x: T[] | T | null): T | null => (Array.isArray(x) ? x[0] ?? null : x)
 const when = (iso: string, tz: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz })
 
-export async function CheckinsTab({ supabase, ws, id, tz }: Ctx) {
+export async function CheckinsTab({ supabase, ws, id, tz, client }: Ctx) {
   const [checkins, skips, intake] = await Promise.all([
     supabase.from('weekly_checkins').select('id, week_start, submitted_at, checkin_reviews(reviewed_at, acknowledged_at), review_drafts(updated_at), client_actions(completed_at)')
       .eq('client_id', id).order('week_start', { ascending: false }).limit(26),
@@ -33,7 +34,7 @@ export async function CheckinsTab({ supabase, ws, id, tz }: Ctx) {
     <div className="tabgrid">
       <section className="card panel tablecard">
         <div className="panelbar"><h2>Check-ins</h2><span className="small muted">Last 26 weeks</span></div>
-        {!rows.length ? <EmptyState icon="check" title="No check-ins yet"><p>Weekly check-ins open each Monday for the week before.</p></EmptyState> : (
+        {!rows.length ? <EmptyState icon="check" title="No check-ins yet"><p>Their weekly check-in is due every {dayName(client.checkin_day)}.</p></EmptyState> : (
           <table className="dtable">
             <thead><tr><th scope="col">Week of</th><th scope="col">Sent</th><th scope="col">Status</th><th scope="col" className="num">Actions done</th><th scope="col" className="actcell"><span className="sr">Open</span></th></tr></thead>
             <tbody>{rows.map((c) => (

@@ -34,7 +34,7 @@ const axe = async (p) => {
   })
 }
 await db.query('update public.app_controls set email = false')
-const DAILY = /each evening/, WEEKLY = /on Monday/
+const DAILY = /each evening/, WEEKLY = /on their check-in day/
 
 // 1. Invite form: weekly on and daily off by default; the coach picks daily only.
 const c = await page('coach')

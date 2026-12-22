@@ -1,6 +1,7 @@
 // Deterministic rules behind AI-assisted coaching. Every date, count, ratio and trigger is computed here, in
 // plain code with tests; a language model only ever explains or drafts from the facts these functions return.
 // Thresholds are the configurable starting defaults from ai_settings; existing product rules are not changed.
+import { DEFAULT_DAY, dayName, dueDate } from '../app/checkin-day.ts'
 import { addDays, weekStart } from '../domain/dates.ts'
 import type { Bundle, LoggedSetRow } from './bundle.ts'
 
@@ -91,6 +92,13 @@ function judge(key: Measure['key'], label: string, w: { cur: Window; prev: Windo
   return { key, label, cur: c, prev: p, curPct, prevPct, dropPts, flagged, note, window: w }
 }
 
+// The last day a weekly check-in still counts as on time: the day after the client's check-in day, and never
+// before the Tuesday after the week.
+export const checkinDeadline = (day: number = DEFAULT_DAY) => (week: string) => {
+  const next = addDays(dueDate(week, day), 1), tuesday = addDays(week, 8)
+  return next > tuesday ? next : tuesday
+}
+
 export function adherence(b: Bundle, s: RuleSettings): Measure[] {
   const today = b.today
   const w = windows(today, 14)
@@ -101,12 +109,12 @@ export function adherence(b: Bundle, s: RuleSettings): Measure[] {
 
   // Check-ins are weekly, so 14 days holds too few. Compare the last 4 due weeks with the 4 before, by due
   // date plus a grace period. Approved skips and weeks before the client joined are not opportunities.
-  const GRACE = 2
-  const lastDue = (() => { let wk = addDays(weekStart(today), -7); while (addDays(wk, 6 + GRACE) >= today) wk = addDays(wk, -7); return wk })()
+  const deadline = checkinDeadline(b.client.checkin_day)
+  const lastDue = (() => { let wk = addDays(weekStart(today), -7); while (deadline(wk) >= today) wk = addDays(wk, -7); return wk })()
   const weeks = Array.from({ length: 8 }, (_, i) => addDays(lastDue, -7 * (7 - i)))
   const ck = (wks: string[]) => wks.filter((wk) => wk >= b.client.joined && !b.skips.some((k) => k.week === wk && k.status === 'approved')).map((wk): Outcome => {
     const c = b.checkins.find((x) => x.week === wk)
-    return c && c.submitted_at.slice(0, 10) <= addDays(wk, 6 + GRACE) ? 'done' : 'not_logged'
+    return c && c.submitted_at.slice(0, 10) <= deadline(wk) ? 'done' : 'not_logged'
   })
   const cw = { cur: { from: weeks[4]!, to: addDays(weeks[7]!, 6) }, prev: { from: weeks[0]!, to: addDays(weeks[3]!, 6) } }
   out.push(judge('checkins', 'Check-ins on time', cw, ck(weeks.slice(4)), ck(weeks.slice(0, 4)), s))
@@ -241,18 +249,18 @@ export function concerns(b: Bundle): { checkin: string; week: string; prompt: st
 export function engagement(b: Bundle, s: RuleSettings, hrefs: Hrefs): SignalOut[] {
   if (b.client.archived) return []
   const today = b.today, out: SignalOut[] = []
-  const GRACE = 2
-  // Two consecutive weekly check-ins overdue (due Sunday, plus the grace period), not covered by an approved skip.
+  const deadline = checkinDeadline(b.client.checkin_day)
+  // Two consecutive weekly check-ins overdue (their check-in day plus the grace period), not covered by an approved skip.
   let wk = addDays(weekStart(today), -7)
-  while (addDays(wk, 6 + GRACE) >= today) wk = addDays(wk, -7)
+  while (deadline(wk) >= today) wk = addDays(wk, -7)
   const prior = addDays(wk, -7)
   const missing = (w: string) => w >= b.client.joined && !b.checkins.some((c) => c.week === w) && !b.skips.some((k) => k.week === w && (k.status === 'approved' || k.status === 'pending'))
   if (missing(wk) && missing(prior)) {
     // The key is the first missed week of the run, so a third missed week updates the same signal.
     let first = prior
     for (let i = 0; i < 26 && missing(addDays(first, -7)); i++) first = addDays(first, -7)
-    out.push({ kind: 'engagement', key: `checkins-overdue:${first}`, side: 'client', observed_on: addDays(wk, 6 + GRACE),
-      title: 'Two weekly check-ins overdue', detail: `Awaiting client: no check-in for the weeks of ${short(prior)} and ${short(wk)} (each due the Sunday, with ${GRACE} days' grace).`,
+    out.push({ kind: 'engagement', key: `checkins-overdue:${first}`, side: 'client', observed_on: deadline(wk),
+      title: 'Two weekly check-ins overdue', detail: `Awaiting client: no check-in for the weeks of ${short(prior)} and ${short(wk)} (each due on their check-in day, ${dayName(b.client.checkin_day ?? DEFAULT_DAY)}; overdue once ${short(deadline(wk))} had passed).`,
       evidence: [{ label: 'Check-ins', href: hrefs.checkins }] })
   }
   // A quiet spell: no activity at all for quietDays complete days while at least two things were due.

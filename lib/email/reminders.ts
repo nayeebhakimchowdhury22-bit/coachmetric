@@ -10,8 +10,8 @@ const COPY: Record<ReminderKind, { line: string; kicker: string; title: string; 
     title: 'Your weekly check-in is ready', intro: 'It takes about a minute, and your coach reads it alongside your week.' },
   daily_reminder: { line: "Today's check-in is still open. Sign in to CoachMetric to log it.", kicker: 'Today’s log.',
     title: 'Today’s check-in is still open', intro: 'A few taps is all it takes. Fill in what you have and leave the rest.' },
-  coach_missed_checkins: { line: 'Some check-ins from last week are still outstanding. Sign in to CoachMetric to see them.', kicker: 'A few to chase.',
-    title: 'Some check-ins from last week are still outstanding', intro: 'Sign in to see who hasn’t sent theirs yet and nudge them along.' },
+  coach_missed_checkins: { line: 'Some weekly check-ins are still outstanding. Sign in to CoachMetric to see them.', kicker: 'A few to chase.',
+    title: 'Some weekly check-ins are still outstanding', intro: 'Sign in to see who hasn’t sent theirs yet and nudge them along.' },
 }
 
 export function reminderEmail(kind: ReminderKind, origin: string) {

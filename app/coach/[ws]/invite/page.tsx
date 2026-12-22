@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { InviteForm } from './InviteForm'
 import { PlannedList } from './PlannedList'
 import { emailSchema } from '@/lib/validation'
+import { dayName } from '@/lib/app/checkin-day'
 import { PageHeader } from '@/components/PageHeader'
 
 export const dynamic = 'force-dynamic'
@@ -12,7 +13,7 @@ export default async function Invite({ params, searchParams }: { params: Promise
   const { ws } = await params
   const again = emailSchema.safeParse((await searchParams).email ?? '')
   const { supabase } = await loadCoach(ws)
-  const { data: invites, error } = await supabase.from('invitations').select('id, email, expires_at').eq('workspace_id', ws)
+  const { data: invites, error } = await supabase.from('invitations').select('id, email, expires_at, checkin_day').eq('workspace_id', ws)
     .is('consumed_at', null).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50)
   if (error) throw new Error('load_failed')
   const since = new Date(Date.now() - 30 * 86400000).toISOString()
@@ -49,7 +50,7 @@ export default async function Invite({ params, searchParams }: { params: Promise
         <ul className="list">
           {invites.map((i) => (
             <li key={i.id}>
-              <span className="wrap">{i.email} <span className="small muted">expires {new Date(i.expires_at).toLocaleDateString('en-GB')}</span></span>
+              <span className="wrap">{i.email} <span className="small muted">checks in on {dayName(i.checkin_day)}s · expires {new Date(i.expires_at).toLocaleDateString('en-GB')}</span></span>
               <form action={revokeInvitation.bind(null, ws, i.id)}><button className="link" type="submit">Revoke</button></form>
             </li>
           ))}

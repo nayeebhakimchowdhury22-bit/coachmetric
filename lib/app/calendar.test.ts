@@ -30,6 +30,14 @@ test('check-ins are due the Monday after the week, for clients who had joined by
   assert.equal(checkinItems(clients, [], [], '2027-01-04', '2027-01-04', '2027-01-06')[0].status, 'overdue')
 })
 
+test('each client’s check-in lands on their own check-in day', () => {
+  const clients = [{ id: 'mon', name: 'M', joined: '2026-12-01', day: 1 }, { id: 'thu', name: 'T', joined: '2026-12-01', day: 4 }, { id: 'sun', name: 'S', joined: '2026-12-01', day: 7 }]
+  const items = checkinItems(clients, [{ id: 'k', client_id: 'sun', week_start: '2027-01-04' }], [], '2027-01-04', '2027-01-10', '2027-01-06')
+  assert.deepEqual(items.map((i) => [i.client_id, i.date, i.status]), [['mon', '2027-01-04', 'overdue'], ['thu', '2027-01-07', 'expected'], ['sun', '2027-01-10', 'submitted']])
+  // Every client appears exactly once in any week.
+  for (const d of [1, 2, 3, 4, 5, 6, 7]) assert.equal(checkinItems([{ ...clients[0]!, day: d }], [], [], '2027-02-01', '2027-02-07', '2027-02-03').length, 1)
+})
+
 test('month and week grids start on Monday', () => {
   const m = monthDays('2027-02-14')
   assert.equal(m.length, 42); assert.equal(m[0], '2027-02-01'); assert.equal(m[41], '2027-03-14')

@@ -12,24 +12,26 @@ const uuid = z.uuid()
 
 export type InviteReminders = { daily: boolean; weekly: boolean }
 
-export async function createInvitation(workspaceId: string, rawEmail: string, reminders: InviteReminders = { daily: false, weekly: true }):
+export async function createInvitation(workspaceId: string, rawEmail: string, reminders: InviteReminders = { daily: false, weekly: true }, checkinDay = 1):
   Promise<{ ok: true; link: string; emailed: boolean } | { ok: false; error: string }> {
   const ws = uuid.safeParse(workspaceId)
   const email = emailSchema.safeParse(rawEmail)
   if (!ws.success || !email.success) return { ok: false, error: 'Enter a valid email address.' }
+  const day = z.number().int().min(1).max(7).safeParse(checkinDay)
+  if (!day.success) return { ok: false, error: friendlyError('checkin_day_invalid') }
   const supabase = await userClient()
   // The database checks that the caller owns this workspace, has MFA and has a free place.
   const { data, error } = await supabase.rpc('create_invitation', { ws: ws.data, invitee_email: email.data })
   if (error || !data?.[0]) return { ok: false, error: error?.message?.includes('plan_capacity') ? COACH_PLAN_FULL : friendlyError(error?.message) }
-  // Reminder emails the coach chose; copied onto the client when they join.
+  // Reminder emails and the check-in day the coach chose; copied onto the client when they join.
   const daily = reminders?.daily === true, weekly = reminders?.weekly !== false
-  if (daily || !weekly) {
-    const { error: rErr } = await supabase.rpc('set_invitation_reminders', { ws: ws.data, invitation: data[0].invitation_id, p_daily: daily, p_weekly: weekly })
-    if (rErr) {
-      // Don't leave behind an invitation with the wrong reminders: withdraw it and let the coach retry.
-      await supabase.from('invitations').update({ revoked_at: new Date().toISOString() }).eq('id', data[0].invitation_id)
-      return { ok: false, error: friendlyError(rErr.message) }
-    }
+  const invitation = data[0].invitation_id
+  let sErr = daily || !weekly ? (await supabase.rpc('set_invitation_reminders', { ws: ws.data, invitation, p_daily: daily, p_weekly: weekly })).error : null
+  if (!sErr && day.data !== 1) sErr = (await supabase.rpc('set_invitation_checkin_day', { ws: ws.data, invitation, p_day: day.data })).error
+  if (sErr) {
+    // Don't leave behind an invitation with the wrong settings: withdraw it and let the coach retry.
+    await supabase.from('invitations').update({ revoked_at: new Date().toISOString() }).eq('id', invitation)
+    return { ok: false, error: friendlyError(sErr.message) }
   }
   revalidatePath(`/coach/${ws.data}/invite`)
   // Token sits in the fragment, which browsers never send to servers or put in referrers.

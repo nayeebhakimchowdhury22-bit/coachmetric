@@ -15,7 +15,7 @@ export async function loadDirectory(supabase: SupabaseClient, ws: string, today:
   const from = addDays(lastWeek, -21)
   const [list, profiles, phases, assigns, queue, drafts, skips, sent, approved, intakes, late, progs] = await Promise.all([
     allClients(supabase, ws, true),
-    allRows<{ id: string; created_at: string }>((a, b) => supabase.from('client_profiles').select('id, created_at').eq('workspace_id', ws).order('id').range(a, b)),
+    allRows<{ id: string; created_at: string; checkin_day: number }>((a, b) => supabase.from('client_profiles').select('id, created_at, checkin_day').eq('workspace_id', ws).order('id').range(a, b)),
     allRows<{ client_id: string; goal: string }>((a, b) => supabase.from('client_phases').select('client_id, goal').eq('workspace_id', ws).is('ends_on', null).order('id').range(a, b)),
     allRows<Assignment>((a, b) => supabase.from('programme_assignments').select('client_id, starts_on, programme_versions(programmes(id, name))')
       .eq('workspace_id', ws).is('ends_on', null).order('id').range(a, b) as unknown as PromiseLike<{ data: Assignment[] | null; error: unknown }>),
@@ -24,8 +24,8 @@ export async function loadDirectory(supabase: SupabaseClient, ws: string, today:
       .eq('workspace_id', ws).is('checkin_reviews', null).order('id').range(a, b) as unknown as PromiseLike<{ data: DirRowWaiting[] | null; error: unknown }>),
     allRows<{ checkin_id: string }>((a, b) => supabase.from('review_drafts').select('checkin_id').eq('workspace_id', ws).order('checkin_id').range(a, b)),
     allRows<{ client_id: string }>((a, b) => supabase.from('checkin_skip_requests').select('client_id').eq('workspace_id', ws).eq('status', 'pending').order('id').range(a, b)),
-    allRows<{ client_id: string; week_start: string }>((a, b) => supabase.from('weekly_checkins').select('client_id, week_start').eq('workspace_id', ws).gte('week_start', from).lte('week_start', lastWeek).order('id').range(a, b)),
-    allRows<{ client_id: string; week_start: string }>((a, b) => supabase.from('checkin_skip_requests').select('client_id, week_start').eq('workspace_id', ws).eq('status', 'approved').gte('week_start', from).lte('week_start', lastWeek).order('id').range(a, b)),
+    allRows<{ client_id: string; week_start: string }>((a, b) => supabase.from('weekly_checkins').select('client_id, week_start').eq('workspace_id', ws).gte('week_start', from).lte('week_start', thisWeek).order('id').range(a, b)),
+    allRows<{ client_id: string; week_start: string }>((a, b) => supabase.from('checkin_skip_requests').select('client_id, week_start').eq('workspace_id', ws).eq('status', 'approved').gte('week_start', from).lte('week_start', thisWeek).order('id').range(a, b)),
     allRows<{ client_id: string }>((a, b) => supabase.from('intake_submissions').select('client_id').eq('workspace_id', ws).order('client_id').range(a, b)),
     allRows<{ client_id: string }>((a, b) => supabase.from('client_actions').select('client_id').eq('workspace_id', ws).is('completed_at', null).lt('due_on', today).order('id').range(a, b)),
     supabase.from('programmes').select('id, name').eq('workspace_id', ws).is('archived_at', null).order('name').limit(300),
@@ -40,11 +40,11 @@ export async function loadDirectory(supabase: SupabaseClient, ws: string, today:
   const lateBy = new Map<string, number>()
   for (const a of late) lateBy.set(a.client_id, (lateBy.get(a.client_id) ?? 0) + 1)
   const rows = directoryRows({
-    now, today, thisWeek, lastWeek,
+    now, today, lastWeek,
     clients: list.map((c) => {
       const p = prof.get(c.client_id)
       return { id: c.client_id, name: c.display_name, archived: !!c.archived_at, joined: p ? localDate(new Date(p.created_at), tz) : today, goal: aim.get(c.client_id) ?? 'none',
-        lastEntry: c.last_entry, lastWorkout: c.last_workout, daysLogged7: c.days_logged_7, lastCheckinWeek: c.last_checkin_week }
+        lastEntry: c.last_entry, lastWorkout: c.last_workout, daysLogged7: c.days_logged_7, lastCheckinWeek: c.last_checkin_week, checkinDay: p?.checkin_day }
     }),
     programmes, waiting: queue, drafts: new Set(drafts.map((d) => d.checkin_id)), skips: new Set(skips.map((s) => s.client_id)),
     overdueActions: lateBy, sent, approvedSkips: approved, intakeDone: new Set(intakes.map((r) => r.client_id)),

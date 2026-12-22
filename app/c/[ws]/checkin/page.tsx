@@ -1,5 +1,6 @@
 import { loadMyClient } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
+import { dayName, dueDate, openWeek } from '@/lib/app/checkin-day'
 import { acknowledgeFeedback } from '@/app/actions/client'
 import { CheckinForm } from './CheckinForm'
 import { SkipForm } from './SkipForm'
@@ -20,6 +21,9 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   const { ws } = await params
   const { supabase, today, client, workspace } = await loadMyClient(ws)
   const lastWeek = addDays(weekStart(today), -7)
+  // The check-in open now: last week's, or this week's on a Sunday for clients whose check-in day is Sunday.
+  const day = client.checkin_day as number
+  const open = openWeek(today, day)
 
   const { data: active } = await supabase.rpc('active_checkin_form', { ws })
   const q = { id: active as string }
@@ -48,12 +52,15 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   // Every form version this client has used, so old check-ins show the questions they answered.
   const formOf = (qid: string) => toQuestions((questions.data ?? []).filter((x) => x.questionnaire_id === qid), (options.data ?? []).filter((o) => o.questionnaire_id === qid))
   const form = formOf(q.id)
-  const submitted = history.data?.some((h) => h.week_start === lastWeek)
-  const skippedLast = skips.data?.some((x) => x.week_start === lastWeek && x.status === 'approved')
+  const sentFor = (w: string) => !!history.data?.some((h) => h.week_start === w)
+  const submitted = sentFor(open)
+  const skippedOpen = skips.data?.some((x) => x.week_start === open && x.status === 'approved')
   const skipWeeks = [
-    ...(!submitted ? [{ value: lastWeek, label: `Week of ${label(lastWeek)} (last week)` }] : []),
-    { value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` },
+    ...(!sentFor(lastWeek) ? [{ value: lastWeek, label: `Week of ${label(lastWeek)} (last week)` }] : []),
+    ...(!sentFor(thisWeek) ? [{ value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` }] : []),
   ]
+
+  const dueLabel = (w: string) => new Date(dueDate(w, day) + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
   const now = daily.strip[daily.strip.length - 1]!
   const state = (icon: Parameters<typeof Icon>[0]['name'], text: string) => (
@@ -73,9 +80,12 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       ) : null}
       <h2 className="sectitle">Weekly check-in</h2>
       {client.archived_at ? <p className="card notice">Check-ins are paused for your account.</p>
-        : submitted ? state('checkCircle', "Last week's check-in is done. The next one opens on Monday.")
-        : skippedLast ? state('calendar', "Your coach agreed you can skip last week's check-in. The next one opens on Monday.")
-        : <CheckinForm ws={ws} week={lastWeek} weekLabel={label(lastWeek)} questions={form} />}
+        : submitted ? state('checkCircle', `Your check-in for the week of ${label(open)} is done. The next one is due on ${dueLabel(addDays(open, 7))}.`)
+        : skippedOpen ? state('calendar', `Your coach agreed you can skip the week of ${label(open)}. The next check-in is due on ${dueLabel(addDays(open, 7))}.`)
+        : <>
+            <p className="small muted ckdue">Your check-in day is {dayName(day)}. This one {dueDate(open, day) < today ? 'was due on' : 'is due'} {dueDate(open, day) === today ? 'today' : dueLabel(open)}.</p>
+            <CheckinForm ws={ws} week={open} weekLabel={label(open)} questions={form} />
+          </>}
       {!client.archived_at ? <SkipForm ws={ws} weeks={skipWeeks} requests={skips.data ?? []} /> : null}
       </div>
 

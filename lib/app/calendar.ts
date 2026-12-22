@@ -1,14 +1,15 @@
 // CM21 calendar: turns planned sessions, workout logs and check-ins into dated items.
 // Plain module (no React), so pages and tests share it. Dates are local ISO dates (YYYY-MM-DD).
 import { addDays, weekStart } from '../domain/dates.ts'
+import { DAY_NAMES, DEFAULT_DAY, dueDate } from './checkin-day.ts'
 
 export type Planned = { rule_id: string; client_id: string; session_id: string; session_name: string; original_date: string; local_date: string; local_time: string; moved: boolean }
 export type Logged = { id: string; client_id: string; session_id: string | null; local_date: string; session_name: string | null }
-export type ClientRow = { id: string; name: string; joined: string }
+export type ClientRow = { id: string; name: string; joined: string; day?: number /* check-in day, 1 = Monday */ }
 export type CheckinRow = { id: string; client_id: string; week_start: string }
 export type SkipRow = { client_id: string; week_start: string }
 
-export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const DAYS: readonly string[] = DAY_NAMES
 
 export type Kind = 'session' | 'workout' | 'checkin'
 export type Status = 'done' | 'missed' | 'today' | 'upcoming' | 'logged' | 'submitted' | 'skipped' | 'due' | 'overdue' | 'expected'
@@ -49,14 +50,14 @@ export function sessionItems(planned: Planned[], logs: Logged[], today: string):
   return out
 }
 
-// A weekly check-in is due on the Monday after the week it covers. Only clients who had joined before that
-// week ended are expected to send one.
+// Each client's weekly check-in is due on their own check-in day (see checkin-day.ts). Only clients who had
+// joined before the week it covers ended are expected to send one.
 export function checkinItems(clients: ClientRow[], sent: CheckinRow[], skipped: SkipRow[], from: string, to: string, today: string): Item[] {
   const out: Item[] = []
-  for (let m = weekStart(from) < from ? addDays(weekStart(from), 7) : from; m <= to; m = addDays(m, 7)) {
-    const week = addDays(m, -7)
+  for (let week = addDays(weekStart(from), -14); week <= to; week = addDays(week, 7)) {
     for (const c of clients) {
-      if (c.joined > addDays(m, -1)) continue
+      const m = dueDate(week, c.day ?? DEFAULT_DAY)
+      if (m < from || m > to || c.joined > addDays(week, 6)) continue
       const s = sent.find((x) => x.client_id === c.id && x.week_start === week)
       const k = skipped.some((x) => x.client_id === c.id && x.week_start === week)
       const status: Status = s ? 'submitted' : k ? 'skipped' : m < today ? 'overdue' : m === today ? 'due' : 'expected'

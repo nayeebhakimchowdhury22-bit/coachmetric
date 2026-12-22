@@ -30,12 +30,12 @@ export default async function Calendar({ params, searchParams }: { params: Promi
   const from = days[0]!, to = days[days.length - 1]!
 
   const [clients, planned, logs, sent, skips] = await Promise.all([
-    supabase.from('client_profiles').select('id, display_name, created_at').eq('workspace_id', ws).is('archived_at', null).order('display_name').limit(500),
+    supabase.from('client_profiles').select('id, display_name, created_at, checkin_day').eq('workspace_id', ws).is('archived_at', null).order('display_name').limit(500),
     supabase.rpc('calendar_sessions', { ws, client, from_d: from, to_d: to }),
     (client ? supabase.from('workout_logs').select('id, client_id, session_id, local_date, programme_sessions(name)').eq('client_id', client)
       : supabase.from('workout_logs').select('id, client_id, session_id, local_date, programme_sessions(name)').eq('workspace_id', ws)).gte('local_date', from).lte('local_date', to).limit(3000),
-    supabase.from('weekly_checkins').select('id, client_id, week_start').eq('workspace_id', ws).gte('week_start', addDays(from, -7)).lte('week_start', addDays(to, -7)).limit(3000),
-    supabase.from('checkin_skip_requests').select('client_id, week_start').eq('workspace_id', ws).eq('status', 'approved').gte('week_start', addDays(from, -7)).lte('week_start', addDays(to, -7)).limit(3000),
+    supabase.from('weekly_checkins').select('id, client_id, week_start').eq('workspace_id', ws).gte('week_start', addDays(from, -13)).lte('week_start', to).limit(3000),
+    supabase.from('checkin_skip_requests').select('client_id, week_start').eq('workspace_id', ws).eq('status', 'approved').gte('week_start', addDays(from, -13)).lte('week_start', to).limit(3000),
   ])
   if (clients.error || planned.error || logs.error || sent.error || skips.error) throw new Error('load_failed')
   const names = new Map((clients.data ?? []).map((c) => [c.id, c.display_name as string]))
@@ -43,7 +43,7 @@ export default async function Calendar({ params, searchParams }: { params: Promi
   const items = [
     ...sessionItems((planned.data ?? []).map((p: Planned & { local_time: string }) => ({ ...p, local_time: p.local_time.slice(0, 5) })),
       (logs.data ?? []).map((l) => ({ id: l.id, client_id: l.client_id, session_id: l.session_id, local_date: l.local_date, session_name: (l.programme_sessions as unknown as { name: string } | null)?.name ?? null })), today),
-    ...checkinItems(scoped.map((c) => ({ id: c.id, name: c.display_name, joined: localDate(new Date(c.created_at), workspace.time_zone) })), sent.data ?? [], skips.data ?? [], from, to, today),
+    ...checkinItems(scoped.map((c) => ({ id: c.id, name: c.display_name, joined: localDate(new Date(c.created_at), workspace.time_zone), day: c.checkin_day })), sent.data ?? [], skips.data ?? [], from, to, today),
   ].filter((i) => show.has(i.kind) && names.has(i.client_id)).sort(byTime)
   const on = (day: string) => items.filter((i) => i.date === day)
 
@@ -143,7 +143,7 @@ export default async function Calendar({ params, searchParams }: { params: Promi
           </ul>
         </>
       )}
-      <p className="small muted">Times are in {workspace.time_zone.replace('_', ' ')}. Check-ins are due the Monday after the week they cover.</p>
+      <p className="small muted">Times are in {workspace.time_zone.replace('_', ' ')}. Check-ins show on each client’s check-in day, which you set when you invite them or on their Account tab.</p>
     </div>
   )
 }
