@@ -60,7 +60,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
     for (const x of items) { const k = cap(x.muscle_group || 'other'); if (!g.has(k)) g.set(k, []); g.get(k)!.push(x) }
     return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]))
   }
-  const optLabel = (x: LibraryItem) => `${x.name}${x.animated ? ' · animation' : ''}${x.archived_at ? ' (archived)' : ''}`
+  const optLabel = (x: LibraryItem) => `${x.name}${x.archived_at ? ' (archived)' : ''}`
   const n = (v: string) => (v.trim() === '' ? NaN : Number(v))
   // Totals from the usual numbers: with a schedule, the ones used in most weeks.
   const stats = (s: Sess) => {

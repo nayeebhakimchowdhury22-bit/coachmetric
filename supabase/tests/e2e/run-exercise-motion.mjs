@@ -183,11 +183,11 @@ ok('no Demonstration filter', (await coach.locator('#ex-v').count()) === 0)
 const mopts = await coach.locator('#ex-m option').allInnerTexts()
 ok('biceps and triceps replace arms', mopts.includes('Biceps') && mopts.includes('Triceps') && !mopts.includes('Arms'))
 
-// 9. The programme builder offers approved animated exercises, marked, and not unapproved catalogue ones.
+// 9. The programme builder offers approved animated exercises by plain name, and not unapproved catalogue ones.
 await coach.goto(`${B}/coach/${ws}/programmes/new`, { waitUntil: 'networkidle' })
 await coach.getByRole('button', { name: /add exercise/i }).first().click().catch(() => {})
 const opts = await coach.locator('select option').allInnerTexts()
-ok('builder offers the approved animated exercise, marked', opts.some((t) => t.startsWith('3/4 Sit-Up') && t.includes('· animation')))
+ok('builder offers the approved animated exercise by its plain name', opts.some((t) => t.startsWith('3/4 Sit-Up')) && !opts.some((t) => /animation/i.test(t)))
 ok('builder leaves out unapproved catalogue exercises', !opts.some((t) => t.startsWith('Ab Wheel Plank')))
 
 // 10. The workout still saves as before.
