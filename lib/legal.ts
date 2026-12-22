@@ -2,8 +2,8 @@
 // adviser fills in; while any remain, the pages show a "Draft for review" banner (see components/LegalPage.tsx).
 export const CONTACT = 'info@coachmetric.com' // Set by the founder 21 Dec 2026
 export const LEGAL = {
-  entity: '[legal name of the business]',
-  address: '[registered address]',
+  entity: 'Choudhury Group Ltd', // trading as CoachMetric; set by the founder 22 Dec 2026
+  address: '4 Burdett Road, Croydon, CR0 2HH',
   ico: '[number]',
   updated: '[date of approval]',
 }
