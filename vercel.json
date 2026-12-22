@@ -7,7 +7,7 @@
     { "path": "/api/jobs/email?run=evening-europe", "schedule": "0 18 * * *" },
     { "path": "/api/jobs/email?run=evening-americas", "schedule": "0 1 * * *" },
     { "path": "/api/jobs/retention", "schedule": "30 3 * * *" },
-    { "path": "/api/jobs/wearables", "schedule": "15 5 * * *" },
-    { "path": "/api/jobs/ai", "schedule": "45 5 * * *" }
+    { "path": "/api/jobs/wearables", "schedule": "15 * * * *" },
+    { "path": "/api/jobs/ai", "schedule": "45 * * * *" }
   ]
 }

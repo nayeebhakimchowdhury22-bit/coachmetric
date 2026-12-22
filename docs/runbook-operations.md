@@ -47,8 +47,9 @@ set its workspace to `suspended` (`update public.workspaces set status = 'suspen
 
 ## 2. Reminder emails
 
-- Runs once a day at 08:00 UTC (Vercel Cron, `/api/jobs/email`). On the Hobby plan Vercel may start it any
-  time within that hour.
+- Runs at 08:00, 18:00 and 01:00 UTC (Vercel Cron, `/api/jobs/email`). These stay fixed on Vercel Pro on purpose:
+  the database picks who is due by each business's local day and hour, so an hourly run would send Monday
+  reminders just after midnight and evening reminders from 4 pm.
 - Clients: one email on Monday or Tuesday (business time zone) if last week's check-in is not done.
 - Coaches: one email on Wednesday or Thursday if any active client has not done last week's check-in.
 - Wording is generic ("You have an update in CoachMetric"); it names no client and no measurement.

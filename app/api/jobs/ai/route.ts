@@ -6,7 +6,7 @@ import { buildSummary, SIGNAL_KINDS } from '@/lib/ai/server'
 import { signalsFor, hrefsFor, type RuleSettings } from '@/lib/ai/rules'
 import { addDays } from '@/lib/domain/dates'
 
-// Nightly AI run (Vercel Cron, see vercel.json), authenticated like the other jobs. For every client in a workspace
+// Hourly AI run (Vercel Cron, see vercel.json; it only does work once a week per client), authenticated like the other jobs. For every client in a workspace
 // with AI assistance on, it writes last week's summary once (a stored summary is never redone here) and refreshes
 // the adherence, plateau, engagement and concern flags. Rules do the work; a provider, if configured, only words
 // the summary, under the same daily cap as the coach's own requests. Logs counts only, never client data.
