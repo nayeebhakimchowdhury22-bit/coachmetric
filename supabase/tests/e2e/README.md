@@ -36,3 +36,4 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
   440px, light and dark, three brand colours, long names and larger text. `phone.mjs` holds the shared phone steps and
   `seed-mobile.mjs` the invented data. `SHOTS=<dir>` saves screenshots. Emulated Chromium, not a real phone.
 - `run-emails.mjs`: emails about new messages, sent soon after and not while the conversation is open (setup in its header).
+- `run-meal-plan.mjs`: Nutrition Planning, from the coach's meals to the client's daily answer and the weekly review.

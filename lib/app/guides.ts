@@ -37,5 +37,14 @@ export const coachGuides = (ws: string): { id: string; title: string; intro: str
       { title: 'Send to client', body: 'Press "Send to client". It goes once, even if you press it twice or the connection drops. Your client sees your feedback and their dated actions on Today.' },
     ],
   },
+  {
+    id: 'nutrition', title: 'Plan a client\'s meals', intro: 'Set their meals once, then see each week whether they stuck to them.',
+    steps: [
+      { title: 'Open Nutrition Planning', body: 'Choose a client. Each has two lists: training days and non-training days.', href: `/coach/${ws}/nutrition`, link: 'Open Nutrition Planning' },
+      { title: 'Add their meals', body: 'Meal 1, Meal 2 and so on, each with protein, carbs and fat. Calories fill in for you, or type your own. Copy one kind of day to the other and adjust it.' },
+      { title: 'They answer every day', body: 'Your client sees the meals in their daily log and says Yes or No to sticking to them, with a comment if they want.' },
+      { title: 'Read it in their check-in', body: 'The weekly review shows how many days they said Yes, and each day\'s comment.', href: `/coach/${ws}/checkins`, link: 'Open Check-ins' },
+    ],
+  },
   { id: 'install', title: 'Install the app on your phone', intro: 'Add CoachMetric to your home screen so it opens like an app.', steps: installSteps(`/coach/${ws}`), install: true },
 ]

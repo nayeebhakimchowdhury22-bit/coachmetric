@@ -51,6 +51,7 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', key: 'p' },
       { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity', key: 'e' },
       { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame', key: 'h' },
+      { href: `/coach/${ws}/nutrition`, label: 'Nutrition Planning', short: 'Nutrition', icon: 'utensils', key: 'n' },
       { href: `/coach/${ws}/wearables`, label: 'Wearable insights', short: 'Wearables', icon: 'watch', key: 'w' },
       { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check', key: 'f' },
       { href: `/coach/${ws}/board`, label: 'Noticeboard', short: 'Board', icon: 'megaphone', key: 'b' },

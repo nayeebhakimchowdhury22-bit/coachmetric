@@ -3,6 +3,8 @@ import { PROVIDER, isProvider } from '@/lib/wearables/catalogue'
 import { useMetricLog, type MetricLog, type MetricRow } from './use-metric-log'
 import { usePhone } from '@/components/client/use-phone'
 import { DailyLog, type DailyExtras } from '@/components/client/DailyLog'
+import { useMealLog, type MealLogState } from '@/components/client/use-meal-log'
+import { MealAnswerForm } from '@/components/client/MealAnswer'
 import { Autofill } from '@/components/wearables/Autofill'
 
 export type { MetricRow } from './use-metric-log'
@@ -14,22 +16,23 @@ const METRIC_TONE: Record<string, string> = { steps: 'core', sleep_hours: 'equip
 // from the same state and the same save (useMetricLog), and only the one that fits the screen stays mounted.
 export function MetricDay({ ws, date, rows, readOnly, extras }: { ws: string; date: string; rows: MetricRow[]; readOnly: boolean; extras: DailyExtras }) {
   const phone = usePhone()
-  const log = useMetricLog(ws, date, rows)
+  const meals = useMealLog(ws, date, extras.meals)
+  const log = useMetricLog(ws, date, rows, meals.done)
   return (
     <>
       {phone === true ? null : (
         <div className="dk-only">
           {extras.autofill ? <Autofill ws={ws} date={date} data={extras.autofill} stepTarget={rows.find((r) => r.key === 'steps')?.target ?? null} readOnly={readOnly} devicesHref={`/c/${ws}/devices`} /> : null}
-          <MetricForm rows={rows} log={log} readOnly={readOnly} />
+          <MetricForm rows={rows} log={log} meals={meals} readOnly={readOnly} />
         </div>
       )}
-      {phone === false ? null : <div className="ph-only"><DailyLog ws={ws} date={date} rows={rows} log={log} readOnly={readOnly} extras={extras} /></div>}
+      {phone === false ? null : <div className="ph-only"><DailyLog ws={ws} date={date} rows={rows} log={log} meals={meals} readOnly={readOnly} extras={extras} /></div>}
     </>
   )
 }
 
 // The open form: each field saves on its own when you leave it.
-function MetricForm({ rows, log, readOnly }: { rows: MetricRow[]; log: MetricLog; readOnly: boolean }) {
+function MetricForm({ rows, log, meals, readOnly }: { rows: MetricRow[]; log: MetricLog; meals: MealLogState; readOnly: boolean }) {
   const { state, setState, status, setStatus, send } = log
   const commit = (r: MetricRow, text: string) => {
     const cur = state[r.key]!
@@ -42,15 +45,15 @@ function MetricForm({ rows, log, readOnly }: { rows: MetricRow[]; log: MetricLog
     void send(r.key, value, cur.version)
   }
 
-  if (!rows.length) return <p className="empty">All measurements are switched off. You can turn them on in Settings.</p>
+  if (!rows.length && !meals.day) return <p className="empty">All measurements are switched off. You can turn them on in Settings.</p>
 
-  const done = rows.filter((r) => state[r.key]?.saved !== null).length
+  const done = rows.filter((r) => state[r.key]?.saved !== null).length + meals.done, of = rows.length + meals.of
   return (
     <div className="dci">
       <div className="dcihead" aria-live="polite">
-        <span className="dcicount"><b>{done}</b> of {rows.length} logged</span>
-        <span className="dcibar" aria-hidden="true"><i style={{ width: `${Math.round((done / rows.length) * 100)}%` }} /></span>
-        {done === rows.length ? <span className="sbadge reviewed">Done</span> : null}
+        <span className="dcicount"><b>{done}</b> of {of} logged</span>
+        <span className="dcibar" aria-hidden="true"><i style={{ width: `${of ? Math.round((done / of) * 100) : 0}%` }} /></span>
+        {of && done >= of ? <span className="sbadge reviewed">Done</span> : null}
       </div>
       {rows.map((r) => {
         const s = state[r.key]!
@@ -98,6 +101,7 @@ function MetricForm({ rows, log, readOnly }: { rows: MetricRow[]; log: MetricLog
           </div>
         )
       })}
+      {meals.day ? <MealAnswerForm log={meals} readOnly={readOnly} title="Meals from your coach" /> : null}
     </div>
   )
 }

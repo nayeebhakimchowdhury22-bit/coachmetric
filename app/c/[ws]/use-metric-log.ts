@@ -21,7 +21,8 @@ const entryOf = (r: MetricRow): Entry => ({ text: r.value === null ? '' : String
 // when you leave it, the phone's editors when you press Save. If the phone is offline, the change waits on this
 // device and is sent again when it is back online. Sending the same value twice is harmless: the database answers
 // "unchanged".
-export function useMetricLog(ws: string, date: string, rows: MetricRow[]) {
+// `also` is what else counts as logged that day (the question about the coach's meals).
+export function useMetricLog(ws: string, date: string, rows: MetricRow[], also = 0) {
   const [state, setState] = useState<Record<string, Entry>>(() => Object.fromEntries(rows.map((r) => [r.key, entryOf(r)])))
   const [status, setStatus] = useState<Record<string, string>>({})
   const [waiting, setWaiting] = useState<Record<string, number | null>>({})
@@ -55,7 +56,7 @@ export function useMetricLog(ws: string, date: string, rows: MetricRow[]) {
   }, [rows])
 
   const logged = rows.filter((r) => (state[r.key]?.saved ?? null) !== null).length
-  useEffect(() => { report(date, logged) }, [report, date, logged])
+  useEffect(() => { report(date, logged + also) }, [report, date, logged, also])
 
   const send = useCallback(async (key: string, value: number | null, version: number | null): Promise<SendResult> => {
     setStatus((s) => ({ ...s, [key]: 'Saving…' }))
