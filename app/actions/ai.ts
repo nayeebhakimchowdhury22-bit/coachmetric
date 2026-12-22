@@ -14,7 +14,7 @@ import { makeProvider, parseJsonObject, GUARD } from '@/lib/ai/provider'
 import { env } from '@/lib/env'
 
 // Coach actions for AI-assisted coaching. Each one checks, on the server: a valid id, the workspace switch is on,
-// and (in the database) that the caller owns the workspace with a second factor. Nothing here sends anything to a
+// and (in the database) that the caller owns the workspace. Nothing here sends anything to a
 // client, changes a programme or sets a target.
 const uuid = z.uuid()
 const OFF = 'AI assistance is switched off for this workspace.'

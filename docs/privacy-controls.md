@@ -9,7 +9,7 @@ choices marked "needs approval" must be confirmed by a UK privacy specialist bef
 | --- | --- | --- |
 | Choice history | `consent_events` | Notice version, purpose, granted or withdrawn, timestamp. Weight and reminder emails are off/on switches in client Settings, as easy to withdraw as to give. |
 | Download my data | Client Settings > Your data | JSON file of everything held about the client in that business. Built in the database (`export_my_data`), so it matches the coach's copy exactly. |
-| Download their data | Coach > client page > Their data | Owner only, with MFA (`export_client_data`). The export is written to the audit log; that entry is the evidence an access request needs. |
+| Download their data | Coach > client page > Their data | Owner only (`export_client_data`). The export is written to the audit log; that entry is the evidence an access request needs. |
 | Requests | Client Settings > Your data | Delete, correct, object. The requester is the signed-in client, so identity is verified by sign-in. Withdraw any time. |
 | Request queue | Coach > Today (notice) > Data requests | Due date is one month from receipt. A request is not the action: an access request can only be marked done after a download made after it arrived; an erasure request is only completed by the erasure. |
 | Erasure | Coach > client page > Their data | Client must be archived first; the owner retypes the client's name. Deletes measurements, check-ins, feedback, workouts, targets, choices, notifications, their invitation and reminder emails, and removes their access. Writes a deletion ledger row (ids only). |

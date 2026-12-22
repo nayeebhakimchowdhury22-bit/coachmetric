@@ -6,7 +6,7 @@ import { friendlyError } from '@/lib/validation'
 import { LOGO_MAX_BYTES } from '@/lib/app/logo-check'
 import { processLogo } from '@/lib/app/logo-image'
 
-// CM19 settings. The database checks ownership, second factor, values and the branding revision again.
+// CM19 settings. The database checks ownership, values and the branding revision again.
 const uuid = z.uuid()
 const hex = z.string().regex(/^#[0-9a-f]{6}$/)
 type R = { ok: true } | { ok: false; error: string }

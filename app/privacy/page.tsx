@@ -21,7 +21,7 @@ export default function Privacy() {
       <h2>If you are a coach</h2>
       <p>
         For your own account we are the controller. We hold your name, email address, business name and logo, your
-        settings, your password (stored only as a scrambled hash), your two-step sign-in set-up and your billing records. We use them to run your account, take payment
+        settings, your password (stored only as a scrambled hash) and your billing records. We use them to run your account, take payment
         through Stripe, keep the service secure and contact you about your account.
       </p>
       <table>
@@ -80,8 +80,8 @@ export default function Privacy() {
 
       <h2>Keeping it safe</h2>
       <p>
-        Every workspace is kept separate in the database, so a coach sees only their own clients. Coaches use two-step
-        sign-in. Data is encrypted in transit and at rest, and wearable connection keys are sealed with an extra layer of
+        Every workspace is kept separate in the database, so a coach sees only their own clients. Passwords are
+        stored only as scrambled hashes. Data is encrypted in transit and at rest, and wearable connection keys are sealed with an extra layer of
         encryption.
       </p>
 

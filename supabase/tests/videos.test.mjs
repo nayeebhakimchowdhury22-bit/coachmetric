@@ -62,10 +62,9 @@ test('the bucket is private, 50 MB, MP4 or WebM only', async () => {
   assert.deepEqual([b.public, Number(b.file_size_limit), b.allowed_mime_types], [false, 52428800, ['video/mp4', 'video/webm']])
 })
 
-test('only the owner, with a second factor, starts a video, and only with sensible details', async () => {
+test('only the owner starts a video, and only with sensible details', async () => {
   await assert.rejects(begin(U.c1, K.c1), /forbidden/)
   await assert.rejects(begin(U.other, K.c1), /forbidden/)
-  await assert.rejects(as(U.coach, 'select public.begin_checkin_video($1, $2, $3, $4, $5)', [K.c1, 'video/mp4', 2e6, 60, 'camera'], 'aal1'), /forbidden/)
   for (const bad of [{ mime: 'video/quicktime' }, { size: 60_000_000 }, { size: 10 }, { duration: 0 }, { duration: 601 }, { kind: 'phone' }])
     await assert.rejects(begin(U.coach, K.c1, bad), /video_invalid/)
   assert.equal((await rows(U.coach)).length, 0)

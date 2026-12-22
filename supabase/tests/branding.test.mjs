@@ -44,7 +44,6 @@ test('the owner saves name, business name and a real time zone; others cannot', 
   await assert.rejects(as(U.coach, 'select public.save_profile($1, $2, $3, $4)', [WS, 'Sam', '', 'Mars/Olympus']), /time_zone_invalid/)
   await assert.rejects(as(U.coach, 'select public.save_profile($1, $2, $3, $4)', [WS, '  ', '', 'Europe/London']), /display_name_invalid/)
   await assert.rejects(as(U.client, 'select public.save_profile($1, $2, $3, $4)', [WS, 'Rae', 'Mine now', 'Europe/London']), /forbidden/)
-  await assert.rejects(as(U.coach, 'select public.save_profile($1, $2, $3, $4)', [WS, 'Sam', 'x', 'Europe/London'], 'aal1'), /forbidden/)
   await assert.rejects(as(U.other, 'select public.save_profile($1, $2, $3, $4)', [WS, 'Sam', 'x', 'Europe/London']), /forbidden/)
   // A blank business name clears it, so clients see the workspace name again.
   await as(U.coach, 'select public.save_profile($1, $2, $3, $4)', [WS, 'Sam Carter', '   ', 'Europe/London'])

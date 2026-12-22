@@ -38,7 +38,7 @@ const FEATS: { icon: IconName; h: string; p: string }[] = [
   { icon: 'mail', h: 'Invite in seconds', p: 'Send an email invitation. They join from their phone in a couple of minutes.' },
   { icon: 'bell', h: 'Alerts that matter', p: 'New check-ins, skip requests and quiet clients, in one place.' },
   { icon: 'megaphone', h: 'Noticeboard', p: 'Updates, guides, events and polls for every client or a few.' },
-  { icon: 'shield', h: 'Private by design', p: 'Invite-only sign-in, two-step login for coaches, data stored in the EU.' },
+  { icon: 'shield', h: 'Private by design', p: 'Clients join by invitation, every coach’s workspace is kept apart, and data is stored in the EU.' },
 ]
 
 // Written for CoachMetric. Answers describe only what the app does today.
@@ -51,7 +51,7 @@ const FAQS: [string, string][] = [
   ['Can it look like my own brand?', 'Yes. Add your business name, colours and logo, and they appear on your clients’ app and on the invitation emails they get from you.'],
   ['Can I bring my current clients across?', 'Yes. Send each client an email invitation and they join from their phone in a couple of minutes. Their check-in history starts from the day they join.'],
   ['Does it work with wearables?', 'Clients can connect a WHOOP and choose what to share with you, such as sleep, recovery and steps. More devices are on the way.'],
-  ['Where is my data kept?', 'In the EU, in Ireland. Every coach’s workspace is kept apart, clients only ever see their own records, and coaches sign in with a second step for extra security.'],
+  ['Where is my data kept?', 'In the EU, in Ireland. Every coach’s workspace is kept apart, and clients only ever see their own records.'],
   ['Can I leave whenever I want?', 'Yes. There is no contract. You can export each client’s data before you go and ask us to delete your workspace.'],
   ['Can I coach under-18s?', 'Not at the moment. CoachMetric is for coaching adults only.'],
   ['Is CoachMetric medical advice?', 'No. It is a coaching tool. It doesn’t diagnose anything or give medical advice, and wearable prompts are conversation starters, not health warnings.'],

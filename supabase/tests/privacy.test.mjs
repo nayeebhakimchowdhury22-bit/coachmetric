@@ -72,10 +72,9 @@ test('a client exports their own data, and nobody else can', async () => {
   const y = (await as(U.p2, 'select public.export_my_data($1) x', [WS]))[0].x
   assert.equal(y.profile.display_name, 'Blair Example')
   assert.deepEqual([y.measurements.length, y.checkins.length], [0, 0])
-  // Wrong workspace, coach of another workspace, owner without MFA, anonymous.
+  // Wrong workspace, coach of another workspace, anonymous.
   await assert.rejects(as(U.p1, 'select public.export_my_data($1)', [WX]), /forbidden/)
   await assert.rejects(as(U.otherCoach, 'select public.export_client_data($1)', [C.p1]), /forbidden/)
-  await assert.rejects(as(U.coach, 'select public.export_client_data($1)', [C.p1], 'aal1'), /forbidden/)
   await assert.rejects(as(U.p2, 'select public.export_client_data($1)', [C.p1]), /forbidden/)
   await assert.rejects(anon('select public.export_my_data($1)', [WS]), /permission denied/)
   const o = (await as(U.coach, 'select public.export_client_data($1) x', [C.p1]))[0].x

@@ -43,10 +43,9 @@ test('import is off until the founder switches it on', async () => {
   await su('update public.app_controls set imports = true')
 })
 
-test('only the owner with MFA can stage, and only for their own business', async () => {
+test('only the owner can stage, and only for their own business', async () => {
   await assert.rejects(stage(U.otherCoach, WS, [p(1)]), /forbidden/)
   await assert.rejects(stage(U.existing, WS, [p(1)]), /forbidden/)
-  await assert.rejects(as(U.coach, 'select public.import_stage($1, $2, 10)', [WS, JSON.stringify([p(1)])], 'aal1'), /forbidden/)
 })
 
 test('size and row limits', async () => {

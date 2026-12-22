@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { exportResponse } from '@/lib/app/export'
 
-// One client's record, for the business owner (with a second factor, checked in the database).
+// One client's record, for the business owner (checked in the database).
 export async function GET(_req: Request, { params }: { params: Promise<{ ws: string; id: string }> }) {
   const { ws, id } = await params
   if (!z.uuid().safeParse(ws).success || !z.uuid().safeParse(id).success) return new NextResponse(null, { status: 404 })

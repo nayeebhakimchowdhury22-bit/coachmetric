@@ -378,7 +378,7 @@ test('platform admin gets aggregate counts only, and nobody else gets them', asy
   await assert.rejects(as(U.ownerA, 'select * from public.platform_overview()'), /forbidden/)
 })
 
-// ---------- P04: sign-up gate, coach approval, MFA ----------
+// ---------- P04: sign-up gate, coach approval, sign-in ----------
 const hook = async (email) => (await su('select public.hook_before_user_created($1) r', [{ user: { email }, metadata: { name: 'before-user-created' } }])).rows[0].r
 
 test('sign-up is refused unless the email has an open invitation or a coach approval', async () => {
@@ -417,32 +417,21 @@ test('an approved coach claims exactly one workspace and becomes its owner', asy
   assert.equal(seen.length, 0)
 })
 
-test('owners without a second factor (aal1) have no owner access', async () => {
-  assert.equal((await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')).length, 0)
-  await denied(as(U.ownerA, 'select * from public.create_invitation($1,$2)', [W.A, 'z@example.com'], 'aal1'))
+test('a password session (aal1, no authenticator) gives owners and admins their own access and no more', async () => {
+  const owner = await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')
+  assert.ok(owner.length > 0)
+  assert.deepEqual(owner, await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal2'))
   const [m] = await rows(U.ownerA, 'select * from public.my_memberships()', [], 'aal1')
-  assert.equal(m.needs_mfa, true)
-  await assert.rejects(as(U.admin, 'select * from public.platform_overview()', [], 'aal1'), /forbidden/)
-  // Clients do not need MFA in the pilot.
-  assert.ok((await rows(U.clientA1, 'select id from public.client_profiles', [], 'aal1')).length === 1)
+  assert.equal(m.needs_mfa, false)
+  assert.equal((await rows(U.admin, 'select * from public.platform_overview()', [], 'aal1')).length, 1)
+  // The rest of each rule still holds: another business, a client, an outsider, nobody at all.
+  await denied(as(U.ownerB, 'select * from public.create_invitation($1,$2)', [W.A, 'z@example.com'], 'aal1'))
+  await denied(as(U.clientA1, 'select * from public.create_invitation($1,$2)', [W.A, 'z@example.com'], 'aal1'))
+  await assert.rejects(as(U.ownerA, 'select * from public.platform_overview()', [], 'aal1'), /forbidden/)
+  assert.equal((await rows(id(), 'select id from public.client_profiles', [], 'aal1')).length, 0)
+  assert.equal((await rows(U.clientA1, 'select id from public.client_profiles', [], 'aal1')).length, 1)
 })
 
-test('an authenticator set up once gives owner and admin access without a code at each sign-in', async () => {
-  const before = (await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal2')).length
-  // An unfinished set-up (unverified factor) still counts for nothing.
-  await su("insert into auth.mfa_factors (user_id, status) values ($1, 'unverified'), ($2, 'unverified')", [U.ownerA, U.admin])
-  assert.equal((await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')).length, 0)
-  await assert.rejects(as(U.admin, 'select * from public.platform_overview()', [], 'aal1'), /forbidden/)
-  // Once verified, an aal1 session (email code only) sees what an aal2 session sees.
-  await su("update auth.mfa_factors set status = 'verified' where user_id = any($1)", [[U.ownerA, U.admin]])
-  try {
-    assert.equal((await rows(U.ownerA, 'select id from public.client_profiles', [], 'aal1')).length, before)
-    const [m] = await rows(U.ownerA, 'select * from public.my_memberships()', [], 'aal1')
-    assert.equal(m.needs_mfa, false)
-    assert.equal((await rows(U.admin, 'select * from public.platform_overview()', [], 'aal1')).length, 1)
-    // Another person's authenticator does not count for this owner.
-    assert.equal((await rows(U.ownerB, 'select id from public.client_profiles', [], 'aal1')).length, 0)
-  } finally {
-    await su('delete from auth.mfa_factors where user_id = any($1)', [[U.ownerA, U.admin]])
-  }
+test('no authenticator set-ups are left to block a password change', async () => {
+  assert.equal((await su('select count(*)::int n from auth.mfa_factors')).rows[0].n, 0)
 })

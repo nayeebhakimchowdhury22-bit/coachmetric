@@ -12,7 +12,7 @@ How the Motion-420 animation pack and the 1,500-movement catalogue are wired in 
 - Matching is by exact `catalogue_id` only. Unknown ids are reported back and left unresolved; nothing is matched
   by name. Manifest rows without an asset (unrendered) are counted and skipped.
 - Every new or changed animation is a new version with status `pending_review`, whatever the manifest says.
-  Platform admins (with MFA) approve or reject each version on `/admin/motion`; rejections need a reason.
+  Platform admins approve or reject each version on `/admin/motion`; rejections need a reason.
   Decisions are kept on the version and in `motion_reviews`.
 - Clients and coaches get only the newest approved version (`app.motion_live`). A coach can hide one for their own
   clients (`workspace_motion_hidden`) and still preview it. A coach's copy of a catalogue exercise uses the
@@ -32,7 +32,7 @@ How the Motion-420 animation pack and the 1,500-movement catalogue are wired in 
 
 ## Importing (staging)
 1. Run paste file 23 in the Supabase SQL editor.
-2. Make sure your account is in `platform_admins` and signed in with MFA.
+2. Make sure your account is in `platform_admins`.
 3. Open `/admin/motion/import` and choose, from the unzipped packs: `exercises.json` (catalogue pack),
    `source/vector.js`, `source/press.js` and `manifest.json` (motion pack). Expected first result:
    1,500 added; renderer version 1; 420 waiting for review, 1,080 without a clip, 0 unmatched.

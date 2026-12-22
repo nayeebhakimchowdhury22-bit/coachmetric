@@ -149,8 +149,6 @@ test('another workspace sees and changes none of it', async () => {
   assert.equal((await as(U.otherCoach, 'select * from public.checkin_review_items')).length, 0)
   await assert.rejects(save(U.otherCoach, K.c2, 1, [T[0]]), /forbidden/)
   await assert.rejects(send(U.otherCoach, K.c2, id(), 1), /forbidden/)
-  // Without MFA the owner can't act either.
-  await assert.rejects(as(U.coach, 'select public.save_review_draft($1, 1, $2::uuid[], $3::jsonb, null)', [K.c2, [T[0]], '[]'], 'aal1'), /forbidden/)
   // Direct writes are closed to everyone.
   await assert.rejects(as(U.coach, 'insert into public.client_actions (workspace_id, client_id, checkin_id, template_id, body_snapshot, due_on) values ($1,$2,$3,$4,$5,$6)', [WS, C.c2, K.c2, A[0], 'x', today]), /permission denied/)
   await assert.rejects(as(U.coach, 'update public.review_drafts set revision = 9'), /permission denied/)

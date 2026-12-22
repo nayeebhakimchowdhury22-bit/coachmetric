@@ -46,10 +46,9 @@ test('the owner saves a logo set; the workspace records its fingerprint and shap
   assert.equal((await su("select count(*)::int n from public.audit_log where workspace_id = $1 and action = 'logo_saved'", [WS])).rows[0].n, 1)
 })
 
-test('only the owner, with a second factor, can change the logo', async () => {
+test('only the owner can change the logo', async () => {
   await assert.rejects(save(U.client), /forbidden/)
   await assert.rejects(save(U.other), /forbidden/)
-  await assert.rejects(save(U.coach, SET, WS, 'aal1'), /forbidden/)
   await assert.rejects(as(U.client, 'select public.remove_logo($1)', [WS]), /forbidden/)
   await assert.rejects(as(null, 'select public.save_logo($1, $2, $3, $4, $5)', [WS, SET.logo, SET.i192, SET.i512, SET.i180], 'aal1', 'anon'), /permission denied/)
 })

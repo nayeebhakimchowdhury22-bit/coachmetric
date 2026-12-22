@@ -7,7 +7,7 @@ import { hasPaidPlan, isPaidPlan, planPrices, planState, tooManyClients, type Pa
 import { manageConfiguration, switchConfiguration } from '@/lib/billing/portal'
 
 // Every action here acts as the signed-in coach. Row-level security only shows the subscription row to the
-// business owner (with a second factor), so reading it is the permission check.
+// business owner, so reading it is the permission check.
 type Result = { ok: true; url: string } | { ok: false; error: string }
 const uuid = z.uuid()
 

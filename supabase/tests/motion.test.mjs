@@ -48,9 +48,8 @@ before(async () => {
 })
 after(() => pool.end())
 
-test('only a platform admin with MFA can import', async () => {
+test('only a platform admin can import', async () => {
   await assert.rejects(as(U.coach, 'select public.import_exercise_catalogue($1::jsonb)', [JSON.stringify(cat())]), /forbidden/)
-  await assert.rejects(as(U.admin, 'select public.import_exercise_catalogue($1::jsonb)', [JSON.stringify(cat())], 'aal1'), /forbidden/)
   await assert.rejects(as(U.client, 'select public.upload_motion_renderer($1, $2)', [VEC, PRESS]), /forbidden/)
   await assert.rejects(as(U.coach, 'select public.review_motion($1, $2, $3)', [id(), 'approved', null]), /forbidden/)
 })

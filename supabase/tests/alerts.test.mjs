@@ -81,8 +81,6 @@ test('nobody else can read an alert', async () => {
   assert.equal((await mine(U.c2)).filter((n) => n.kind !== 'feedback_sent' && n.kind !== 'programme_assigned').length, 0)
   assert.equal((await mine(U.other)).length, 0)
   assert.equal((await mine(U.x1, WS)).length, 0)
-  // Without the second factor the owner reads nothing either.
-  assert.equal((await as(U.coach, 'select * from public.notifications', [], 'aal1')).length, 0)
   // A client whose place is removed loses their alerts with it.
   await su("update public.memberships set status = 'removed', removed_at = now() where id = $1", [M.c1])
   assert.equal((await mine(U.c1)).length, 0)
