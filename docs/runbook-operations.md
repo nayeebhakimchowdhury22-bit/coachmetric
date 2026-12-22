@@ -148,8 +148,11 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
   clients than Pro holds can't switch down until they archive some. The app makes the two
   customer portal set-ups it needs (switching, and "Manage billing") the first time each is used, so nothing has
   to be set in Stripe's portal settings.
-- The sandbox prices include VAT, so a coach pays exactly £25 or £50. Whether live prices include VAT is still to
-  be decided; it can't be changed on a price once made.
+- No VAT is charged: the business isn't VAT registered (22 Dec 2026), so coaches pay exactly £25 or £50. Checkout
+  switches off Stripe's Managed Payments and automatic tax for each sale. When making the live prices, leave the
+  tax setting unset (it can be chosen once later), add no tax rates and keep Managed Payments off. If the business
+  registers for VAT, change `startCheckout`, the terms page and the prices together. Subscriptions started before
+  this change stay on Managed Payments until cancelled.
 - Coaches subscribe and manage cards on Stripe's own pages (Billing tab). CoachMetric never sees card
   details and sends Stripe only the business id, the coach's email and the price.
 - Access follows Stripe, never the "payment complete" page: Stripe calls `/api/stripe/webhook`, the
