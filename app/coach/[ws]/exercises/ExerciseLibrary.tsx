@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { setFavourites } from '@/app/actions/exercises'
-import { VIEWS, MUSCLES, EQUIPMENT, cap, toneOf, counts, groupAZ, inView, matches, type CatalogueRow, type Filters, type View } from '@/lib/app/exercises'
+import { VIEWS, MUSCLES, EQUIPMENT, cap, counts, groupAZ, inView, matches, type CatalogueRow, type Filters, type View } from '@/lib/app/exercises'
 
 // A–Z list with search, filters, views with live counts and selection for bulk favourites.
 // Every control is a button or checkbox, so nothing depends on hover.
@@ -57,22 +57,15 @@ export function ExerciseLibrary({ ws, rows }: { ws: string; rows: CatalogueRow[]
           <h2 id={`az-${letter}`} className="azhead">{letter}</h2>
           <ul className="exlist">{items.map((r) => (
             <li key={r.id}>
-              <div className="exhead">
-                <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
+              <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
+              <span className="exname">
                 <Link href={`/coach/${ws}/exercises/${r.id}`}>{r.name}</Link>
-                <button type="button" className="star" aria-pressed={r.favourite} disabled={pending} onClick={() => fav([r.id], !r.favourite)}
-                  aria-label={r.favourite ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}>{r.favourite ? '★' : '☆'}</button>
-              </div>
-              <div className="exinfo">
-                <span className="small muted exmeta"><span className={`mtag sm tn-${toneOf(r.muscle_group)}`}>{cap(r.muscle_group)}</span> {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
-                <span className="exbadges">
-                  {r.source === 'workspace' ? <span className="pill">Yours</span> : <span className="pill grey">Built-in</span>}
-                  {r.review_status === 'needs_review' ? <span className="pill warn">Needs review</span> : null}
-                  {r.in_plan ? <span className="pill grey">In a plan</span> : null}
-                  {r.video_url ? <span className="pill grey">Link</span> : null}
-                  {r.animated ? <span className="pill">Animation</span> : null}
-                </span>
-              </div>
+                {r.source === 'workspace' ? <span className="pill">Yours</span> : null}
+                {r.review_status === 'needs_review' ? <span className="pill warn">Needs review</span> : null}
+              </span>
+              <span className="exsub">{cap(r.muscle_group)} · {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
+              <button type="button" className="star" aria-pressed={r.favourite} disabled={pending} onClick={() => fav([r.id], !r.favourite)}
+                aria-label={r.favourite ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}>{r.favourite ? '★' : '☆'}</button>
             </li>
           ))}</ul>
         </section>
