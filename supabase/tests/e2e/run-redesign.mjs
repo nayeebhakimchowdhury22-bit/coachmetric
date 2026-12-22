@@ -35,6 +35,8 @@ const ck = async (name, weeksAgo, hoursAgo, state) => {
     [id, ws, owner, hoursAgo - 9, state === 'read' ? new Date().toISOString() : null])
   return id
 }
+// Everyone has been with the coach for a while, so last week's check-in was expected from all of them.
+await db.query("update public.client_profiles set created_at = now() - interval '40 days' where workspace_id = $1", [ws])
 const C = {}
 C.avery = await ck('Avery Example', 1, 6, 'pending')
 C.casey = await ck('Casey Example', 1, 20, 'pending')
