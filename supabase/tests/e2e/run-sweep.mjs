@@ -49,7 +49,7 @@ const exId = (await one("select id from public.exercises where workspace_id is n
 const asset = await one('select id from public.motion_assets limit 1').catch(() => null)
 
 const pages = [
-  ['public', '/'], ['public', '/sign-in'], ['public', '/start'], ['public', '/join'], ['public', '/privacy'], ['public', '/terms'],
+  ['public', '/'], ['public', '/sign-in'], ['public', '/reset'], ['public', '/start'], ['public', '/join'], ['public', '/privacy'], ['public', '/terms'],
   ...['', '?view=feedback', '/checkins', `/review/${waiting?.id}`, '/clients', '/clients?layout=cards', `/clients?preview=${client.id}`,
     ...['overview', 'progress', 'checkins', 'training', 'nutrition', 'habits', 'goals', 'account'].map((t) => `/clients/${client.id}?tab=${t}`),
     `/clients/${client.id}/report`, '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/programmes/templates', '/programmes/templates/big-three', `/programmes/${prog.id}/preview`, '/exercises', `/exercises/${exId}`, '/exercises/new',

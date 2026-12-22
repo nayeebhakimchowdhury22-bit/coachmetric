@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { emailSchema, codeSchema, tokenFromHash, friendlyError } from './validation.ts'
+import { emailSchema, codeSchema, passwordSchema, tokenFromHash, friendlyError } from './validation.ts'
 
 test('emails are trimmed and lower-cased', () => {
   assert.equal(emailSchema.parse('  Jo.Park@Example.COM '), 'jo.park@example.com')
@@ -14,6 +14,17 @@ test('codes must be six digits', () => {
   // Supabase can be set to send 6 to 10 digits; staging sends 8.
   assert.equal(codeSchema.safeParse('12345678').success, true)
   assert.equal(codeSchema.safeParse('12345678901').success, false)
+})
+
+test('passwords need length, not symbols, and the obvious ones are refused', () => {
+  const ok = (p: string) => passwordSchema.safeParse(p).success
+  assert.equal(ok('kettle river lamp'), true)
+  assert.equal(ok('  spaces kept  '), true)
+  assert.equal(ok('short1!'), false)
+  assert.equal(ok('Password123!'), false)
+  assert.equal(ok('coachmetric2026'), false)
+  assert.equal(ok('aaaaaaaaaaaa'), false)
+  assert.equal(ok('é'.repeat(20) + 'abcdefgh' + 'é'.repeat(20)), false) // over 72 bytes
 })
 
 test('invitation tokens come only from a well-formed fragment', () => {

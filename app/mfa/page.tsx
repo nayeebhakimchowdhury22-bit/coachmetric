@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { browserClient } from '@/lib/supabase/browser'
+import { verifyAuthenticator } from '@/app/actions/auth'
 import { AuthFrame } from '@/components/AuthFrame'
 
 // Coach owners set up an authenticator app once, at registration. Until they do, the database gives them no
@@ -35,8 +36,9 @@ export default function Mfa() {
   const verify = async (e: React.FormEvent) => {
     e.preventDefault()
     setMsg(null)
-    const { error } = await browserClient().auth.mfa.challengeAndVerify({ factorId, code: code.trim() })
-    if (error) return setMsg('That code did not work. Check your authenticator app and try again.')
+    // Verified on the server, so the session cookie it sets lasts (Safari drops cookies set by scripts after 7 days).
+    const r = await verifyAuthenticator(factorId, code)
+    if (!r.ok) return setMsg(r.error)
     router.replace('/home')
   }
 
@@ -44,7 +46,7 @@ export default function Mfa() {
     <AuthFrame mood="coach" eyebrow="Keeping client records safe" title="Set up two-step sign-in">
       {state === 'enrol' ? (
         <div className="card">
-          <p>Coach accounts protect client records, so they need an authenticator app such as Google Authenticator or 1Password. You only do this once: after today we won't ask for the code when you sign in.</p>
+          <p>Coach accounts protect client records, so they need an authenticator app such as Google Authenticator or 1Password. You only do this once: after today we only ask for its code if you reset your password.</p>
           {/* The QR code is an SVG data URL returned by Supabase. */}
           {qr ? <img src={qr} alt="QR code to add CoachMetric to your authenticator app" width={180} height={180} /> : null}
           <p className="small">Can't scan? Enter this key: <code>{secret}</code></p>

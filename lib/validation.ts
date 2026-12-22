@@ -11,6 +11,21 @@ export const emailSchema = z
 
 export const codeSchema = z.string().trim().regex(/^\d{6,10}$/, 'Enter the code from your email.')
 
+// Length matters more than symbols, so that is the rule. Supabase hashes with bcrypt, which reads 72 bytes at most.
+export const PASSWORD_MIN = 10
+const EASY = ['password', 'qwerty', 'coachmetric', 'letmein', 'iloveyou', 'welcome', '1234567890', '0123456789', 'abcdefghij']
+export const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
+  .refine((p) => new TextEncoder().encode(p).length <= 72, 'Use 72 characters or fewer.')
+  .refine((p) => {
+    // What is left once the well-known words, digits and punctuation are taken out must not be nothing or one repeated letter.
+    if (new Set(p).size < 4) return false
+    const low = p.toLowerCase()
+    const word = EASY.find((w) => low.includes(w))
+    return !word || low.replace(word, '').replace(/[^a-z]/g, '').length >= 3
+  }, 'That password is too easy to guess. Try three or four unrelated words.')
+
 export const nameSchema = z.string().trim().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.')
 
 // Invitation tokens are 64 hex characters, carried in the URL fragment so they never reach server logs.

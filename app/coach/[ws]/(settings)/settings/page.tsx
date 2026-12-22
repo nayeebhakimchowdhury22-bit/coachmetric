@@ -52,6 +52,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
       </section>
 
       <div className="stack">
+        <section className="card" aria-labelledby="s-signin">
+          <h2 id="s-signin" className="sechead">Sign-in</h2>
+          <p className="small muted">{user.data.user?.email ? <>You sign in as {user.data.user.email}. </> : null}Changing your password signs out your other devices.</p>
+          <Link className="btn small secondary" href="/reset">Change password</Link>
+        </section>
         <section className="card" aria-labelledby="s-prefs">
           <h2 id="s-prefs" className="sechead">Preferences</h2>
           <PreferencesForm ws={ws} units={workspace.units} />

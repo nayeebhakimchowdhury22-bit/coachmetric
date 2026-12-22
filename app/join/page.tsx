@@ -6,13 +6,15 @@ import { CodeSignIn } from '@/components/CodeSignIn'
 import { redeemInvitation } from '@/app/actions/invitations'
 import { tokenFromHash } from '@/lib/validation'
 import { AuthFrame } from '@/components/AuthFrame'
+import { PasswordForm } from '@/components/PasswordForm'
 
 // Opening this page does nothing on its own, so a mail scanner that follows the link
 // cannot use up the invitation. Joining needs a code from the invited inbox and a POST.
 export default function Join() {
   const router = useRouter()
   const [token, setToken] = useState<string | null | undefined>(undefined)
-  const [step, setStep] = useState<'sign-in' | 'details'>('sign-in')
+  const [step, setStep] = useState<'sign-in' | 'password' | 'details'>('sign-in')
+  const [account, setAccount] = useState({ email: '', totp: false })
   const [name, setName] = useState('')
   const [adult, setAdult] = useState(false)
   const [notice, setNotice] = useState(false)
@@ -44,13 +46,16 @@ export default function Join() {
   }
 
   return (
-    <AuthFrame mood="client" eyebrow={step === 'sign-in' ? "You're invited · Step 1 of 2" : 'Almost there · Step 2 of 2'} title="Join your coach on CoachMetric">
-      <div className="progress2" aria-hidden="true"><i className="on" /><i className={step === 'details' ? 'on' : ''} /></div>
+    <AuthFrame mood="client" eyebrow={step === 'details' ? 'Almost there · Step 3 of 3' : "You're invited"} title="Join your coach on CoachMetric">
+      <div className="progress2" aria-hidden="true"><i className="on" /><i className={step !== 'sign-in' ? 'on' : ''} /><i className={step === 'details' ? 'on' : ''} /></div>
       {step === 'sign-in' ? (
         <>
           <p>Use the email address your coach invited.</p>
-          <CodeSignIn purpose="join" onSignedIn={() => setStep('details')} />
+          {/* Someone who already has a password (coached here before) skips that step. */}
+          <CodeSignIn onSignedIn={(email, r) => { setAccount({ email, totp: r.needsAuthenticator }); setStep(r.needsPassword ? 'password' : 'details') }} />
         </>
+      ) : step === 'password' ? (
+        <PasswordForm email={account.email} needsAuthenticator={account.totp} submitLabel="Save and continue" onDone={() => setStep('details')} />
       ) : (
         <form className="card" onSubmit={submit} noValidate>
           <label htmlFor="name">Your name</label>
