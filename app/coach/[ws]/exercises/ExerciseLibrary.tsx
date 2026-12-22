@@ -53,24 +53,26 @@ export function ExerciseLibrary({ ws, rows }: { ws: string; rows: CatalogueRow[]
         <span role="status" className="small">{msg}</span>
       </div>
       {!shown.length ? <p className="empty">No exercises match.</p> : groups.map(([letter, items]) => (
-        <section key={letter} aria-labelledby={`az-${letter}`}>
+        <section key={letter} className="azgroup" aria-labelledby={`az-${letter}`}>
           <h2 id={`az-${letter}`} className="azhead">{letter}</h2>
           <ul className="exlist">{items.map((r) => (
             <li key={r.id}>
-              <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
-              <div className="exmain">
+              <div className="exhead">
+                <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
                 <Link href={`/coach/${ws}/exercises/${r.id}`}>{r.name}</Link>
-                <span className="small muted exmeta"><span className={`mtag sm tn-${toneOf(r.muscle_group)}`}>{cap(r.muscle_group)}</span> {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
+                <button type="button" className="star" aria-pressed={r.favourite} disabled={pending} onClick={() => fav([r.id], !r.favourite)}
+                  aria-label={r.favourite ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}>{r.favourite ? '★' : '☆'}</button>
               </div>
-              <span className="exbadges">
-                {r.source === 'workspace' ? <span className="pill">Yours</span> : <span className="pill grey">Built-in</span>}
-                {r.review_status === 'needs_review' ? <span className="pill warn">Needs review</span> : null}
-                {r.in_plan ? <span className="pill grey">In a plan</span> : null}
-                {r.video_url ? <span className="pill grey">Link</span> : null}
-                {r.animated ? <span className="pill">Animation</span> : null}
-              </span>
-              <button type="button" className="star" aria-pressed={r.favourite} disabled={pending} onClick={() => fav([r.id], !r.favourite)}
-                aria-label={r.favourite ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}>{r.favourite ? '★' : '☆'}</button>
+              <div className="exinfo">
+                <span className="small muted exmeta"><span className={`mtag sm tn-${toneOf(r.muscle_group)}`}>{cap(r.muscle_group)}</span> {r.equipment_detail ?? cap(r.equipment)}{r.aliases.length ? ` · also ${r.aliases.join(', ')}` : ''}</span>
+                <span className="exbadges">
+                  {r.source === 'workspace' ? <span className="pill">Yours</span> : <span className="pill grey">Built-in</span>}
+                  {r.review_status === 'needs_review' ? <span className="pill warn">Needs review</span> : null}
+                  {r.in_plan ? <span className="pill grey">In a plan</span> : null}
+                  {r.video_url ? <span className="pill grey">Link</span> : null}
+                  {r.animated ? <span className="pill">Animation</span> : null}
+                </span>
+              </div>
             </li>
           ))}</ul>
         </section>
