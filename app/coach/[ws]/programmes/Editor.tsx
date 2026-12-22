@@ -145,6 +145,44 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
   const restChoices = (cur: string) => [...new Set([...REST_OPTIONS.map(String), ...(cur ? [cur] : [])])].map(Number).sort((a, b) => a - b)
     .map((r) => <option key={r} value={String(r)}>{r === 0 ? 'No rest' : restText(r)}</option>)
 
+  // Below the sessions until the programme is planned by week, then above them.
+  const weekCard = (
+    <section className="card pgb-weeks" aria-labelledby="wk-h">
+      <header><h2 id="wk-h">Weekly schedule</h2>
+        {weeks ? <button type="button" className="link small" onClick={sameEveryWeek}>Use the same week every time</button> : <button type="button" className="btn small secondary" onClick={() => { planByWeek(); requestAnimationFrame(() => document.getElementById('wk-h')?.scrollIntoView({ block: 'center' })) }}>Plan week by week</button>}
+      </header>
+      {weeks ? (
+        <>
+          <p className="small muted">Pick the session for each day. A session with more than one set of numbers lists each as P1, P2 and so on; edit them under the session.</p>
+          <div className="pgb-wkscroll" role="group" aria-label="Schedule by week" tabIndex={0}>
+            <table>
+              <thead><tr><th scope="col">Week</th><th scope="col">Phase</th>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <th key={d} scope="col">{d}</th>)}<th scope="col">Sets</th><th scope="col"><span className="sr">Remove</span></th></tr></thead>
+              <tbody>
+                {weeks.map((w, i) => (
+                  <tr key={w.uid}>
+                    <th scope="row">{i + 1}</th>
+                    <td><select aria-label={`Phase of week ${i + 1}`} value={w.phase} onChange={(e) => setWeeks(weeks.map((x, j) => (j === i ? { ...x, phase: e.target.value as Phase } : x)))}>{PHASES.map((p) => <option key={p} value={p}>{PHASE_LABEL[p]}</option>)}</select></td>
+                    {w.cells.map((c, d) => (
+                      <td key={d}><select className={c ? undefined : 'rest'} aria-label={`Week ${i + 1} ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d]}`} value={c ? `${c.sess}:${c.rx}` : ''} onChange={(e) => setCell(i, d, e.target.value)}>
+                        <option value="">Rest</option>
+                        {sessions.flatMap((s, k) => Array.from({ length: countOf(s) }, (_, r) => <option key={`${s.uid}:${r + 1}`} value={`${s.uid}:${r + 1}`}>{`${k + 1}${countOf(s) > 1 ? ` P${r + 1}` : ''} · ${s.name || `Session ${k + 1}`}`}</option>))}
+                      </select></td>
+                    ))}
+                    <td className="tnum">{weekSets[i]}</td>
+                    <td>{weeks.length > 1 ? <button type="button" className="iconbtn pgb-del" aria-label={`Remove week ${i + 1}`} title="Remove week" onClick={() => setWeeks(weeks.filter((_, j) => j !== i))}>✕</button> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {weeks.length < 52 ? <button type="button" className="link small" onClick={() => setWeeks([...weeks, { ...weeks[weeks.length - 1]!, uid: uid(), cells: [...weeks[weeks.length - 1]!.cells] }])}>Add a week</button> : null}
+          <label htmlFor="wk-prog">Progression rule for the client</label>
+          <textarea id="wk-prog" rows={3} maxLength={1000} value={progression} placeholder="When to add reps or weight" onChange={(e) => setProgression(e.target.value)} />
+        </>
+      ) : <p className="small muted">The same sessions repeat each week. Plan week by week to set phases, change sets and reps over time, and put every session on the client&apos;s calendar.</p>}
+    </section>
+  )
+
   return (
     <div className="planner pgb">
       {liveVersion ? <p className="card notice small">Version {liveVersion} is live. Publishing creates version {liveVersion + 1}; workouts already logged keep the version they used.</p> : null}
@@ -168,40 +206,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
           ))}
         </nav>
       ) : null}
-      <section className="card pgb-weeks" aria-labelledby="wk-h">
-        <header><h2 id="wk-h">Weekly schedule</h2>
-          {weeks ? <button type="button" className="link small" onClick={sameEveryWeek}>Use the same week every time</button> : <button type="button" className="btn small secondary" onClick={planByWeek}>Plan week by week</button>}
-        </header>
-        {weeks ? (
-          <>
-            <p className="small muted">Pick the session for each day. A session with more than one set of numbers lists each as P1, P2 and so on; edit them under the session.</p>
-            <div className="pgb-wkscroll" role="group" aria-label="Schedule by week" tabIndex={0}>
-              <table>
-                <thead><tr><th scope="col">Week</th><th scope="col">Phase</th>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <th key={d} scope="col">{d}</th>)}<th scope="col">Sets</th><th scope="col"><span className="sr">Remove</span></th></tr></thead>
-                <tbody>
-                  {weeks.map((w, i) => (
-                    <tr key={w.uid}>
-                      <th scope="row">{i + 1}</th>
-                      <td><select aria-label={`Phase of week ${i + 1}`} value={w.phase} onChange={(e) => setWeeks(weeks.map((x, j) => (j === i ? { ...x, phase: e.target.value as Phase } : x)))}>{PHASES.map((p) => <option key={p} value={p}>{PHASE_LABEL[p]}</option>)}</select></td>
-                      {w.cells.map((c, d) => (
-                        <td key={d}><select className={c ? undefined : 'rest'} aria-label={`Week ${i + 1} ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d]}`} value={c ? `${c.sess}:${c.rx}` : ''} onChange={(e) => setCell(i, d, e.target.value)}>
-                          <option value="">Rest</option>
-                          {sessions.flatMap((s, k) => Array.from({ length: countOf(s) }, (_, r) => <option key={`${s.uid}:${r + 1}`} value={`${s.uid}:${r + 1}`}>{`${k + 1}${countOf(s) > 1 ? ` P${r + 1}` : ''} · ${s.name || `Session ${k + 1}`}`}</option>))}
-                        </select></td>
-                      ))}
-                      <td className="tnum">{weekSets[i]}</td>
-                      <td>{weeks.length > 1 ? <button type="button" className="iconbtn pgb-del" aria-label={`Remove week ${i + 1}`} title="Remove week" onClick={() => setWeeks(weeks.filter((_, j) => j !== i))}>✕</button> : null}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {weeks.length < 52 ? <button type="button" className="link small" onClick={() => setWeeks([...weeks, { ...weeks[weeks.length - 1]!, uid: uid(), cells: [...weeks[weeks.length - 1]!.cells] }])}>Add a week</button> : null}
-            <label htmlFor="wk-prog">Progression rule for the client</label>
-            <textarea id="wk-prog" rows={3} maxLength={1000} value={progression} placeholder="When to add reps or weight" onChange={(e) => setProgression(e.target.value)} />
-          </>
-        ) : <p className="small muted">The same sessions repeat each week. Plan week by week to set phases, change sets and reps over time, and put every session on the client&apos;s calendar.</p>}
-      </section>
+      {weeks ? weekCard : null}
       {sessions.map((s, i) => {
         const st = stats(s)
         const closed = folded.has(s.uid)
@@ -367,6 +372,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
         )
       })}
       {sessions.length < 7 ? <button type="button" className="pgb-add pgb-addsess" onClick={() => setSessions((a) => [...a, { uid: uid(), name: `Day ${a.length + 1}`, exercises: [blankEx(weeks ? 1 : 0)] }])}><span aria-hidden="true">+</span> Add session</button> : null}
+      {weeks ? null : weekCard}
       <div className="pgb-save">
         <div className="pgb-savemsg small">
           <p role="status" aria-live="polite">{msg}</p>

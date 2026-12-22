@@ -149,6 +149,14 @@ ok('both show under Your programmes', (await q.locator('.pg-card', { hasText: 'B
 await clean(q, 'your programmes')
 await shot(q, 'your-programmes-desktop', true)
 
+// A programme of the coach's own can be planned by week too.
+await go(q, `${coach}/programmes/new`)
+await q.getByRole('button', { name: 'Plan week by week' }).click()
+await q.getByRole('button', { name: 'Use the same week every time' }).waitFor()
+ok('a blank programme can be planned week by week', (await q.getByLabel(/^Phase of week/).count()) >= 1 && await q.getByRole('heading', { name: 'Weekly schedule' }).isVisible())
+await q.getByRole('button', { name: 'Use the same week every time' }).click()
+ok('and put back to the same week every time', await q.getByRole('button', { name: 'Plan week by week' }).isVisible())
+
 // ---- 4. Assign from the preview ----
 const assign = async (slug, name) => {
   await go(q, `${lib}/${slug}`)
