@@ -5,6 +5,16 @@ export type Part = { text: string } | { text: string; href: string }
 
 export const MESSAGE_MAX = 2000
 
+// A client the coach can start a conversation with: whether messages are on for them, and when anyone last wrote.
+export type Person = { id: string; name: string; on: boolean; last: string | null }
+
+// The "New message" search: every typed word has to appear somewhere in the name, ignoring case and accents.
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export function findPeople<T extends { name: string }>(people: T[], q: string): T[] {
+  const words = plain(q).split(/\s+/).filter(Boolean)
+  return words.length ? people.filter((p) => { const n = plain(p.name); return words.every((w) => n.includes(w)) }) : people
+}
+
 // Plain text with web links turned into links. Only http(s) addresses are linked, and the text shown is
 // exactly what was typed, so a message can't dress one address up as another.
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi

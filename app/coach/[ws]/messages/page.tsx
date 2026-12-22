@@ -3,6 +3,7 @@ import { loadThreadList } from '@/lib/app/message-list'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { ThreadList } from '@/components/messages/ThreadList'
 import { MessagingBulk } from '@/components/messages/MessagingControls'
+import { Icon } from '@/components/Icon'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
@@ -17,7 +18,8 @@ export default async function CoachMessages({ params, searchParams }: { params: 
   const shown = view === 'unread' ? unread : items
   return (
     <>
-      <PageHeader title="Messages" sub={<>Your hours and usual reply time are shown to clients. Set them in <Link className="link" href={`/coach/${ws}/settings#s-msg`}>Settings</Link>.</>} />
+      <PageHeader title="Messages" sub={<>Your hours and usual reply time are shown to clients. Set them in <Link className="link" href={`/coach/${ws}/settings#s-msg`}>Settings</Link>.</>}
+        actions={activeIds.length ? <Link className="btn" href={`/coach/${ws}/messages/new`}><Icon name="edit" size={16} /> New message</Link> : null} />
       <section className="card panel">
         <div className="panelbar">
           <h2>Conversations</h2>
@@ -28,7 +30,7 @@ export default async function CoachMessages({ params, searchParams }: { params: 
         </div>
         {shown.length ? <ThreadList ws={ws} items={shown} tz={workspace.time_zone} today={today} />
           : <EmptyState icon="message" title={view === 'unread' ? 'All caught up' : 'No conversations yet'}>
-              {view === 'unread' ? 'Every message has been read.' : 'Turn messages on for a client below, then either of you can write.'}
+              {view === 'unread' ? 'Every message has been read.' : activeIds.length ? 'Choose New message to write to a client. They can reply straight away.' : 'Once a client joins, you can write to them here.'}
             </EmptyState>}
       </section>
       <section className="card panel">

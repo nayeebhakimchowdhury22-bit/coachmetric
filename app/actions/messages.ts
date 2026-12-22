@@ -23,6 +23,28 @@ export async function sendMessage(ws: string, client: string, body: string): Pro
   try { return { ok: true, msgs: await messagesSince(supabase, ws, client, before) } } catch { return { ok: true, msgs: [] } }
 }
 
+// Coach: "New message". Turns messages on for the client if they are off, then sends, so one tap starts a
+// conversation. If the message can't be sent, a conversation this call turned on is turned off again.
+export async function startConversation(ws: string, client: string, body: string): Promise<R> {
+  const p = z.object({ ws: uuid, client: uuid, body: z.string().trim().min(1).max(MESSAGE_MAX) }).safeParse({ ws, client, body })
+  if (!p.success) return { ok: false, error: friendlyError('message_invalid') }
+  const supabase = await userClient()
+  const t = await supabase.from('message_threads').select('enabled').eq('workspace_id', ws).eq('client_id', client).maybeSingle()
+  if (t.error) return { ok: false, error: friendlyError(t.error.message) }
+  const turnOn = !t.data?.enabled
+  if (turnOn) {
+    const { error } = await supabase.rpc('set_messaging', { ws, clients: [client], p_on: true })
+    if (error) return { ok: false, error: error.message.includes('messaging_clients_invalid') ? 'That client can’t be messaged. They may have been archived.' : friendlyError(error.message) }
+  }
+  const { error } = await supabase.rpc('send_message', { ws, client, p_body: p.data.body })
+  if (error) {
+    if (turnOn) await supabase.rpc('set_messaging', { ws, clients: [client], p_on: false })
+    return { ok: false, error: friendlyError(error.message) }
+  }
+  paths(ws)
+  return { ok: true }
+}
+
 // The open conversation asks for anything new every few seconds while it is on screen. New messages from
 // the other side are marked read, since the reader is looking at them.
 export async function refreshMessages(ws: string, client: string, since: string | null, coach: boolean): Promise<{ ok: true; msgs: Msg[]; enabled: boolean } | { ok: false }> {

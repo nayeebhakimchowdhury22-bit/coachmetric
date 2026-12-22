@@ -1,6 +1,6 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { preview } from './messages'
+import { preview, type Person } from './messages'
 
 export type ThreadItem = { id: string; name: string; enabled: boolean; archived: boolean; unread: boolean; last: string | null; preview: string | null; fromCoach: boolean | null }
 
@@ -27,5 +27,8 @@ export async function loadThreadList(supabase: SupabaseClient, ws: string) {
     .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || a.name.localeCompare(b.name))
   const on = new Set(items.filter((i) => i.enabled).map((i) => i.id))
   const active = (clients.data ?? []).filter((c) => !c.archived_at) as { id: string; display_name: string }[]
-  return { items, activeIds: active.map((c) => c.id), off: active.filter((c) => !on.has(c.id)).map((c) => ({ id: c.id, name: c.display_name })).sort((a, b) => a.name.localeCompare(b.name)) }
+  const lastOf = new Map(items.map((i) => [i.id, i.last]))
+  // Everyone the coach can write to, for "New message".
+  const people: Person[] = active.map((c) => ({ id: c.id, name: c.display_name, on: on.has(c.id), last: lastOf.get(c.id) ?? null })).sort((a, b) => a.name.localeCompare(b.name))
+  return { items, people, activeIds: active.map((c) => c.id), off: active.filter((c) => !on.has(c.id)).map((c) => ({ id: c.id, name: c.display_name })).sort((a, b) => a.name.localeCompare(b.name)) }
 }

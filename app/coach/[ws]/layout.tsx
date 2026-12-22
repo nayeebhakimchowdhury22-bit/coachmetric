@@ -38,6 +38,7 @@ export default async function CoachLayout({ children, params }: { children: Reac
   const t = jar.get('cm-theme')?.value
   const theme = t === 'light' || t === 'dark' ? t : 'system'
   const newItems = [
+    { label: 'New message', href: `/coach/${ws}/messages/new`, icon: 'message' as const },
     { label: 'Invite a client', href: `/coach/${ws}/invite`, icon: 'userPlus' as const },
     { label: 'New programme', href: `/coach/${ws}/programmes/new`, icon: 'dumbbell' as const },
     { label: 'New exercise', href: `/coach/${ws}/exercises/new`, icon: 'activity' as const },
