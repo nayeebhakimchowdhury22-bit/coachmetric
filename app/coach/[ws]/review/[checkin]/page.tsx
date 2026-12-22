@@ -17,7 +17,6 @@ import { statusOf } from '@/lib/app/queue'
 import { DeviceWeek } from '@/components/wearables/DeviceWeek'
 import '@/app/wearables.css'
 import '@/app/ai.css'
-import { aiOn } from '@/lib/ai/server'
 import { VideoPlayer } from '@/components/video/VideoPlayer'
 import { clock } from '@/lib/app/video'
 
@@ -36,13 +35,11 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name, created_at), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
-  // AI assistance (off unless switched on for the workspace): the personal note, read separately so the page is
-  // unchanged when the feature is off.
-  const ai = await aiOn(supabase, ws)
-  const [noteDraft, noteSent] = ai ? await Promise.all([
+  // The coach's personal message on the reply (the draft's, or the one sent).
+  const [noteDraft, noteSent] = await Promise.all([
     supabase.from('review_drafts').select('note').eq('checkin_id', c.id).maybeSingle(),
     supabase.from('checkin_reviews').select('note').eq('checkin_id', c.id).maybeSingle(),
-  ]) : [null, null]
+  ])
   // The reply's video, if the coach recorded one (a draft until the reply is sent).
   const { data: vid } = await supabase.from('checkin_videos').select('id, duration_s, size_bytes, status, viewed_at').eq('checkin_id', c.id).maybeSingle()
   const video = vid?.status === 'ready' ? vid : null
@@ -418,7 +415,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               draft={(draft.data ? { ...draft.data, note: noteDraft?.data?.note ?? null } : null) as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
               currentSteps={steps.data ? Number(steps.data.target) : null}
               next={nextUp ? { href: reviewHref(nextUp.checkin_id), name: nextUp.display_name } : null}
-              ai={ai ? { clientId: c.client_id } : undefined} video={video ? { id: video.id, duration_s: video.duration_s, size_bytes: Number(video.size_bytes) } : null} />
+              video={video ? { id: video.id, duration_s: video.duration_s, size_bytes: Number(video.size_bytes) } : null} />
           )}
         </div>
       </div>

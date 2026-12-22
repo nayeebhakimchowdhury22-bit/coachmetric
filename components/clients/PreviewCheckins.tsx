@@ -14,8 +14,8 @@ type Checkin = {
 // The client's last two check-ins side by side (answers and the reply each got), and, when one is
 // waiting, the reply composer, so a coach can work through "Awaiting feedback" from the list without
 // losing their place. Sending moves on to the next client in the same filtered list.
-export async function PreviewCheckins({ supabase, ws, clientId, clientName, today, waitingId, next, doneHref, ai = false }: {
-  supabase: SupabaseClient; ws: string; clientId: string; clientName: string; today: string; ai?: boolean
+export async function PreviewCheckins({ supabase, ws, clientId, clientName, today, waitingId, next, doneHref }: {
+  supabase: SupabaseClient; ws: string; clientId: string; clientName: string; today: string
   waitingId: string | null // the oldest check-in waiting for a reply
   next: { href: string; name: string } | null; doneHref: string
 }) {
@@ -32,7 +32,7 @@ export async function PreviewCheckins({ supabase, ws, clientId, clientName, toda
       supabase.from('action_templates').select('id, body').eq('active', true).order('position'),
       supabase.from('review_drafts').select('revision, template_ids, actions, steps_target, updated_at').eq('checkin_id', waitingId).maybeSingle(),
       supabase.from('client_targets').select('target').eq('client_id', clientId).eq('metric_key', 'steps').is('ends_on', null).maybeSingle(),
-      ai ? supabase.from('review_drafts').select('note').eq('checkin_id', waitingId).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from('review_drafts').select('note').eq('checkin_id', waitingId).maybeSingle(),
       supabase.from('checkin_videos').select('id, duration_s, size_bytes, status').eq('checkin_id', waitingId).maybeSingle(),
     ]) : Promise.resolve(null),
   ])
@@ -80,7 +80,7 @@ export async function PreviewCheckins({ supabase, ws, clientId, clientName, toda
           <ReviewWorkspace ws={ws} checkinId={waitingId} clientName={clientName} templates={composer[0].data ?? []} actionTemplates={composer[1].data ?? []}
             draft={(composer[2].data ? { ...composer[2].data, note: (composer[4].data as { note: string | null } | null)?.note ?? null } : null) as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
             currentSteps={composer[3].data ? Number(composer[3].data.target) : null} next={next} key={waitingId} doneHref={doneHref} nextLabel="client"
-            ai={ai ? { clientId } : undefined} video={(() => {
+            video={(() => {
               const v = composer[5].data as { id: string; duration_s: number; size_bytes: number; status: string } | null
               return v?.status === 'ready' ? { id: v.id, duration_s: v.duration_s, size_bytes: Number(v.size_bytes) } : null
             })()} />
