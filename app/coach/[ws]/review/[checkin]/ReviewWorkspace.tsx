@@ -150,7 +150,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
 
       <div className="composerbody">
         <section className="cmpsec" aria-labelledby="msg-h">
-          <div className="cmphead"><h3 id="msg-h">Messages</h3><span className="small muted">{picked.length} of 3{video ? ', optional with a video' : ''}</span></div>
+          <div className="cmphead"><h3 id="msg-h"><Icon name="list" size={16} />Messages</h3><span className="small muted">{picked.length} of 3{video ? ', optional with a video' : ''}</span></div>
           {picked.length ? (
             <div className="replyprev">
               <span className="small muted">{first} will read</span>
@@ -185,7 +185,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
           onChange={(v) => { setVideo(v); setMsg(null) }} onBusy={setVideoBusy} />
 
         <section className="cmpsec" aria-labelledby="note-h">
-          <div className="cmphead"><h3 id="note-h">Personal message</h3><span className="small muted">optional, shown above your messages</span></div>
+          <div className="cmphead"><h3 id="note-h"><Icon name="edit" size={16} />Personal message</h3><span className="small muted">optional, shown above your messages</span></div>
           <label className="field">
             <span className="sr">Your message to {first}</span>
             <textarea value={note} maxLength={1200} rows={4} style={{ width: '100%' }} onChange={(e) => { touch(); setNoteDirty(true); setNote(e.target.value) }}
@@ -195,7 +195,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         </section>
 
         <section className="cmpsec" aria-labelledby="act-h">
-          <div className="cmphead"><h3 id="act-h">Actions for this week</h3><span className="small muted">{actions.length} of 5, optional</span></div>
+          <div className="cmphead"><h3 id="act-h"><Icon name="target" size={16} />Actions for this week</h3><span className="small muted">{actions.length} of 5, optional</span></div>
           <ul className="actpick">
             {actionTemplates.map((t) => {
               const a = actions.find((x) => x.template_id === t.id)
@@ -218,7 +218,7 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         </section>
 
         <section className="cmpsec" aria-labelledby="plan-h">
-          <div className="cmphead"><h3 id="plan-h">Plan change</h3><span className="small muted">optional</span></div>
+          <div className="cmphead"><h3 id="plan-h"><Icon name="clipboard" size={16} />Plan change</h3><span className="small muted">optional</span></div>
           <label className="field">
             <span>New daily steps target, from today</span>
             <input inputMode="numeric" placeholder={currentSteps ? `Now ${currentSteps.toLocaleString('en-GB')}` : 'No target yet'} value={steps}
