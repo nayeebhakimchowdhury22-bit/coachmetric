@@ -36,7 +36,7 @@ export function splitQueue(rows: QueueCheckin[]) {
 }
 
 // Active clients whose check-in day has come and who have sent nothing for that week, with no approved skip.
-// Clients who joined after that week ended had nothing to send. A pending skip is shown beside them. Longest overdue first.
+// Clients who joined after that week ended had nothing to send, unless they asked to skip it. A pending skip is shown beside them. Longest overdue first.
 export function missingFor(today: string, clients: { id: string; name: string; day?: number; joined?: string }[], rows: { client_id: string; week_start: string }[], skips: SkipRow[]) {
   const sent = new Set(rows.map((r) => `${r.client_id}|${r.week_start}`))
   const skip = new Map(skips.filter((s) => s.status === 'approved' || s.status === 'pending').map((s) => [`${s.client_id}|${s.week_start}`, s.status]))
@@ -45,7 +45,7 @@ export function missingFor(today: string, clients: { id: string; name: string; d
       const day = c.day ?? DEFAULT_DAY, week = openWeek(today, day), key = `${c.id}|${week}`
       return { id: c.id, name: c.name, joined: c.joined ?? '', week, due: dueDate(week, day), key, skipPending: skip.get(key) === 'pending' }
     })
-    .filter((c) => c.due <= today && c.joined <= addDays(c.week, 6) && !sent.has(c.key) && skip.get(c.key) !== 'approved')
+    .filter((c) => c.due <= today && (c.joined <= addDays(c.week, 6) || c.skipPending) && !sent.has(c.key) && skip.get(c.key) !== 'approved')
     .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))
 }
 
