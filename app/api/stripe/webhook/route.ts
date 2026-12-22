@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   const result = await handleStripeEvent(event, {
     rpc: async (fn, args) => await db.rpc(fn, args),
     token: e.CRON_SECRET,
+    live: e.STRIPE_MODE === 'live',
     planForPrice: (price) => planForPrice(e, price),
     retrieveSubscription: (id) => client.subscriptions.retrieve(id),
   })

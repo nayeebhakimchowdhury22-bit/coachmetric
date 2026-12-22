@@ -78,6 +78,16 @@ test('live-mode events are refused outright', async () => {
   assert.equal(db.calls.length, 0)
 })
 
+test('in live mode live events are handled and test events are refused', async () => {
+  const db = fakeDb()
+  const live = { ...deps(db), live: true }
+  assert.equal((await handleStripeEvent(ev('invoice.paid', { subscription: 'sub_Test123456' }), live)).status, 400)
+  assert.equal(db.calls.length, 0)
+  const r = await handleStripeEvent(ev('invoice.paid', { subscription: 'sub_Test123456' }, { livemode: true }), live)
+  assert.equal(r.status, 200)
+  assert.ok(db.calls.some(([f]) => f === 'billing_sync_plan'))
+})
+
 test('irrelevant events are recorded and ignored', async () => {
   const db = fakeDb()
   const r = await handleStripeEvent(ev('product.created', {}), deps(db))

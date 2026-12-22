@@ -129,7 +129,7 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
    72-hour ICO clock starts when you become aware.
 5. Fix, then turn switches back on one at a time.
 
-## 6. Billing (Stripe test mode)
+## 6. Billing (Stripe)
 
 - Plans (table `public.plans`; every plan has every feature):
 
@@ -166,6 +166,22 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
 | Payment failed (`past_due`) | Existing clients keep working; adding clients pauses; 7 days to fix the card |
 | Cancelled at period end | Everything until the period ends |
 | Ended | Moves to free Starter. Clients over 5 stay and keep working; adding more waits for room |
+
+**Going live** (founder's decision; real money). Test mode is the default everywhere.
+
+1. Live Stripe account: payments enabled, two GBP monthly prices (£25, £50) on two products, no tax setting.
+2. Live webhook to `https://app.coachmetric.app/api/stripe/webhook` with the six checkout/subscription events and
+   the three invoice events listed in `lib/billing/sync.ts` (`HANDLED`).
+3. Clear the test billing references first. Live Stripe doesn't know test customers, and a business still holding
+   one couldn't subscribe.
+4. In Vercel, for **Production only**: `STRIPE_MODE=live`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+   `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`. Keep the test values on Preview. Then redeploy.
+   A live key without `STRIPE_MODE=live`, or the reverse, takes the whole app down, so set all five together
+   before redeploying. Vercel Instant Rollback undoes it.
+5. Make one real subscription, check the plan changes, then refund and cancel it in Stripe.
+
+To stop new subscriptions at once: `update public.app_controls set checkout = false`. To go back to test mode,
+restore the five test values and redeploy; live subscriptions keep billing in Stripe until cancelled there.
 
 Check recent webhook outcomes (no personal data):
 

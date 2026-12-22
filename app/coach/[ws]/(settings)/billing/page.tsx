@@ -37,7 +37,7 @@ export default async function Billing({ params, searchParams }: {
   return (
     <>
       <h2 className="sechead">Billing</h2>
-      <p className="card notice">Test mode: no real payments are taken. Use Stripe’s test card 4242 4242 4242 4242.</p>
+      {e.STRIPE_MODE === 'test' && <p className="card notice">Test mode: no real payments are taken. Use Stripe’s test card 4242 4242 4242 4242.</p>}
       {chosen && (
         <p className="card notice" role="status">{arrived
           ? `You’re on ${chosen.name}, with places for ${chosen.client_places} clients.`
