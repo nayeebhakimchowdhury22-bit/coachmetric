@@ -33,6 +33,8 @@ const one = (sql, params) => db.query(sql, params).then((r) => r.rows[0])
 const avery = (await one("select id from public.client_profiles where workspace_id = $1 and display_name = 'Avery Example'", [ws])).id
 const blake = (await one("select id from public.client_profiles where workspace_id = $1 and display_name = 'Blake Example'", [ws])).id
 const checkin = (await one('select id from public.weekly_checkins where client_id = $1 order by week_start desc limit 1', [avery])).id
+// The summary covers the last full Monday to Sunday week.
+const lastWeek = (await one("select to_char(date_trunc('week', app.local_today($1)::timestamp) - interval '7 days', 'FMDD Mon') || ' to ' || to_char(date_trunc('week', app.local_today($1)::timestamp) - interval '1 day', 'FMDD Mon') as t", [ws])).t
 const URLS = { today: `/coach/${ws}`, clients: `/coach/${ws}/clients`, overview: `/coach/${ws}/clients/${avery}`, training: `/coach/${ws}/clients/${avery}?tab=training`, review: `/coach/${ws}/review/${checkin}` }
 const go = async (p, path) => { await p.goto(B + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(150) }
 async function shots(tag) {
@@ -115,7 +117,7 @@ await sum.getByRole('button', { name: /Summarise|Refresh/ }).click()
 await sum.locator('.aimeta').waitFor({ timeout: 15000 })
 let t = await sum.innerText()
 ok('summary: worded by the provider, with model and source', /Worded by AI \(claude-opus-5-5\)/.test(t) && /Last updated/.test(t), t.slice(0, 160))
-ok('summary: date range, win, change, ask, next', /Week:\s*14 Dec to 20 Dec/.test(t) && /Win:/.test(t) && /Change:/.test(t) && /Ask them:/.test(t) && /Next:/.test(t))
+ok('summary: date range, win, change, ask, next', t.replace(/\s+/g, ' ').includes(`Week: ${lastWeek}`) && /Win:/.test(t) && /Change:/.test(t) && /Ask them:/.test(t) && /Next:/.test(t))
 ok('summary: based on facts with links', (await sum.locator('details.aisrc a').count()) >= 1)
 ok('summary: at most the word limit', (await one('select body from public.ai_summaries where client_id = $1', [avery])).body.split(/\s+/).length <= 120)
 for (const [mode, re] of [['badnumber', /figure that is not in your records/], ['malformed', /not in the expected form/], ['ratelimit', /busy/], ['timeout', /too long/]]) {
@@ -181,6 +183,7 @@ ok('client sees the note as the coach’s reply', (await pc.locator('.fnote').in
 
 // 8. Nightly job.
 const cron = process.env.CRON_SECRET
+await db.query("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8'))) on conflict (name) do update set digest = excluded.digest", [cron])
 const bad = await fetch(`${B}/api/jobs/ai`, { headers: { authorization: 'Bearer wrong-' + 'x'.repeat(40) } })
 ok('job: wrong token refused', bad.status === 401)
 const j = await fetch(`${B}/api/jobs/ai`, { headers: { authorization: `Bearer ${cron}` } }).then((r) => r.json())

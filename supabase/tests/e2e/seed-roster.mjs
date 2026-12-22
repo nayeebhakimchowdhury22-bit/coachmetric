@@ -124,7 +124,10 @@ export async function seedRoster(db, ws, n = 150) {
     for (let wk = monday(joined) === joined ? joined : addDays(monday(joined), 7); wk < thisWeek; wk = addDays(wk, 7)) {
       if (rnd() > Math.max(level, 0.15) + 0.1) continue
       const last = wk === addDays(thisWeek, -7)
-      const hoursAgo = last ? 4 + Math.floor(rnd() * 110) : (Date.parse(thisWeek) - Date.parse(wk)) / 3600000 - 150
+      // A drafted reply belongs to a recent check-in, so the longest-waiting one never has a draft.
+      const drafted = last && i % 5 !== 0 && i % 11 === 0
+      const roll = last ? rnd() : 0
+      const hoursAgo = last ? (drafted ? 3 : 4 + Math.floor(roll * 110)) : (Date.parse(thisWeek) - Date.parse(wk)) / 3600000 - 150
       const ck = (await q('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start, submitted_at) values ($1, $2, $3, $4, now() - make_interval(hours => $5)) returning id', [ws, id, form, wk, Math.round(hoursAgo)])).rows[0].id
       // Answers move a step at a time from week to week, so "what changed" has something to say.
       const keys = [...opts.keys()], picks = keys.map((k) => {
