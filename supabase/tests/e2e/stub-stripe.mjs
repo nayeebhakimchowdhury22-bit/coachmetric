@@ -52,7 +52,7 @@ http.createServer(async (req, res) => {
   }
   if (p === '/v1/billing_portal/configurations' && req.method === 'GET') return json(res, { object: 'list', data: configs, has_more: false })
   if (p === '/v1/billing_portal/configurations') {
-    const c = { id: `bpc_stub${configs.length + 1}`, object: 'billing_portal.configuration', metadata: { coachmetric_switch: f.get('metadata[coachmetric_switch]') } }
+    const c = { id: `bpc_stub${configs.length + 1}`, object: 'billing_portal.configuration', metadata: Object.fromEntries(['coachmetric_switch', 'coachmetric_manage'].filter((k) => f.has(`metadata[${k}]`)).map((k) => [k, f.get(`metadata[${k}]`)])) }
     configs.push(c); return json(res, c)
   }
   if (p.startsWith('/v1/prices/')) return json(res, { id: p.slice(11), object: 'price', product: `prod_${p.slice(17)}` })
