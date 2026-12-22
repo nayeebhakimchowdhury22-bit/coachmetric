@@ -87,8 +87,8 @@ export function FormBuilder({ ws, purpose = 'checkin', initialName, initial, has
           <ol className="qlist">
             {rows.map((d, i) => (
               <li key={d.id} className="qcard">
-                <div className="spread">
-                  <strong className="small muted">Question {i + 1}</strong>
+                <div className="qhead">
+                  <strong className="qnum">Question {i + 1}</strong>
                   <span className="row" style={{ gap: 4 }}>
                     <button type="button" className="iconbtn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move question ${i + 1} up`}>↑</button>
                     <button type="button" className="iconbtn" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`Move question ${i + 1} down`}>↓</button>

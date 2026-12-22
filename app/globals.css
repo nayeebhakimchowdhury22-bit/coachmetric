@@ -531,8 +531,11 @@ a.qrow:hover .qmain strong { color: var(--em); }
 .builder .segtabs button { flex: 1; border: 0; background: none; padding: 8px 14px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; color: inherit; }
 .builder .segtabs button[aria-selected=true] { background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12); color: var(--em); }
 .builder .field { display: grid; gap: 6px; margin: 8px 0; }
-.qlist { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; counter-reset: none; }
-.qcard { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; background: color-mix(in srgb, var(--mut) 4%, transparent); }
+.qlist { list-style: none; padding: 12px; margin: 12px 0; border-radius: var(--r-md); background: var(--raise); display: grid; gap: 16px; counter-reset: none; }
+.qcard { border: 1px solid var(--line2); border-radius: var(--r-md); padding: 0 14px 14px; background: var(--card); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+.qcard:focus-within { border-color: var(--em); }
+.qhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -14px 12px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; background: color-mix(in srgb, var(--em) 8%, var(--card)); }
+.qnum { padding: 3px 10px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; background: var(--btn, var(--em)); color: var(--onbtn, var(--onem)); font-variant-numeric: tabular-nums; }
 .qcard .row .field { flex: 1 1 120px; }
 .opts { display: grid; gap: 6px; margin-top: 6px; }
 .opts input { flex: 1; }
@@ -602,15 +605,20 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 .bulkbar label.inline { display: inline-flex; gap: 8px; align-items: center; margin: 0; font-weight: 500; white-space: nowrap; }
 .bulkbar label.inline input { width: 20px; height: 20px; min-height: 0; margin: 0; }
 .azhead { font-size: 13px; color: var(--mut); margin: 14px 0 4px; }
-.exlist { list-style: none; margin: 0; padding: 0; }
-.exlist li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 44px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.exlist li input[type=checkbox] { width: 20px; height: 20px; min-height: 0; }
-.exmain { display: grid; min-width: 0; }
-.exmain a { font-weight: 600; }
-.exbadges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+/* Each exercise is its own card on a recessed tray, one tray a letter, with a tinted title bar. */
+.azgroup { margin: 14px 0 0; padding: 12px; border-radius: var(--r-md); background: var(--raise); }
+.exlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.exlist li { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+.exlist li:hover, .exlist li:focus-within { border-color: var(--em); }
+.exlist li:has(input:checked) { border-color: var(--em); box-shadow: 0 0 0 1px var(--em); }
+.exhead { display: flex; align-items: center; gap: 10px; padding: 0 2px 0 12px; border-bottom: 1px solid var(--line2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; background: color-mix(in srgb, var(--em) 8%, var(--card)); }
+.exhead input[type=checkbox] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
+.exhead a { flex: 1; min-width: 0; padding: 10px 0; font-weight: 600; overflow-wrap: anywhere; }
+.exinfo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 10px 12px; }
+.exmeta { min-width: 0; overflow-wrap: anywhere; }
+.exbadges { display: flex; gap: 4px; flex-wrap: wrap; }
 .star { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 22px; color: var(--t-amber, #b35c00); cursor: pointer; border-radius: 10px; }
 .star:focus-visible { outline: 2px solid var(--em); }
-@media (max-width: 560px) { .exlist li { grid-template-columns: 28px minmax(0, 1fr) 44px; } .exbadges { grid-column: 2; justify-content: flex-start; } .star { grid-row: 1; grid-column: 3; } }
 
 /* CM11 plan builder and workout screen */
 .row.tight { gap: 8px; }
@@ -834,8 +842,8 @@ tr.hl td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
 @media (min-width: 900px) { .app.wide .calday { min-height: 240px; } }
 .app.wide .twopane .list li { margin-bottom: 8px; }
 :where(.app.wide .content) a { color: var(--em); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.app.wide .exmain a, .app.wide .list li a:not(.btn):not(.link) { text-decoration: none; }
-.app.wide .exmain a:hover, .app.wide .list li a:not(.btn):not(.link):hover { text-decoration: underline; }
+.app.wide .exhead a, .app.wide .list li a:not(.btn):not(.link) { text-decoration: none; }
+.app.wide .exhead a:hover, .app.wide .list li a:not(.btn):not(.link):hover { text-decoration: underline; }
 @media (min-width: 768px) { .segtabs { flex-wrap: wrap; overflow: visible; } }
 .app.wide .list li { padding: 12px 16px; }
 
