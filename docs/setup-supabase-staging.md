@@ -20,6 +20,9 @@ This is what makes CoachMetric invitation-only: Supabase refuses to create any a
 Authentication → Sign In / Providers:
 
 - **Email:** enabled. **Confirm email:** on.
+- **Minimum password length:** 10, with no required characters. The app asks for 10; this makes Supabase insist on it too.
+- **Secure password change** and **Require current password:** leave off. The app already sends an emailed code before any change, and coaches also need their authenticator code.
+- Leave the session time limits off (Authentication → Sessions), so people stay signed in on each device.
 - Leave **Allow new users to sign up** on. The hook above does the gating; switching this off would also block invited clients.
 - Turn off every other provider (phone, Google and so on) for the pilot.
 
@@ -32,11 +35,14 @@ Authentication → URL Configuration:
 
 ## 4. Email template: send a code, not a link
 
+People sign in with their email and a password. The emailed code is used once to set up an account, and again only to
+create, change or reset a password (`/reset`).
+
 Authentication → Emails → **Magic Link** template. Replace the link with the code so mail scanners can't use it:
 
 ```
-<h2>Your CoachMetric sign-in code</h2>
-<p>Enter this code to sign in: <strong>{{ .Token }}</strong></p>
+<h2>Your CoachMetric code</h2>
+<p>Enter this code to carry on: <strong>{{ .Token }}</strong></p>
 <p>It expires shortly. If you didn't ask for it, ignore this email.</p>
 ```
 
@@ -54,7 +60,7 @@ In SQL Editor, with a test email you control:
 select public.approve_coach('you+coach@yourdomain.example', 'CoachMetric Test Coaching');
 ```
 
-Then sign in at `/sign-in` with that email, set up your authenticator app, and invite a second test address of yours as a client.
+Then open `/reset` with that email to create your password, set up your authenticator app, and invite a second test address of yours as a client.
 
 ## 7. Keys for the app
 

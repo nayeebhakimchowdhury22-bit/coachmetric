@@ -41,7 +41,7 @@ export function inviteModel(look: InviteLook): InviteModel {
     title: `${name} invited you to CoachMetric`,
     preheader: `Join ${name} for your check-ins and training. Getting set up takes a couple of minutes.`,
     steps: [
-      { title: 'Open the link on your phone', text: 'Enter this email address and we’ll send you a code. There’s no password to remember.' },
+      { title: 'Open the link on your phone', text: 'Enter this email address and we’ll send you a code, once. Then choose a password and you’ll stay signed in.' },
       { title: 'Save it to your Home Screen', text: 'It then opens like an app, one tap away whenever it’s time to log.' },
       { title: 'Send your first check-in', text: `${name} tells you when it’s due, and we’ll email you a reminder.` },
     ],

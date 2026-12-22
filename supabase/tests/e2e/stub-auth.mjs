@@ -139,10 +139,20 @@ async function storage(req, res, url) {
 }
 
 const readBody = (req) => new Promise((r) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => r(Buffer.concat(b))) })
-const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
+// The real service names its API version, and the client reads `code` from an error only when it does.
+const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' }); res.end(JSON.stringify(body)) }
 // Email codes: the stub accepts the fixed test code 123456 for any invented address and makes the user
-// if needed. The real invite-or-approval rule lives in the database and is tested separately.
+// if needed, as Supabase does: with a random password, then confirmed. The real invite-or-approval rule lives in the database and is tested separately.
 const TEST_CODE = '123456'
+const TOTP_CODE = '654321'
+// Passwords are kept as "e2e:<password>" in the disposable test database; nothing here is a real credential.
+const userOf = async (id, email) => ({ id, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString(),
+  factors: (await db.query("select id, factor_type, status::text, now() created_at, now() updated_at from auth.mfa_factors where user_id = $1", [id])).rows })
+async function session(id, email, aal = 'aal1') {
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const access_token = sign({ sub: id, email, role: 'authenticated', aud: 'authenticated', aal, exp, iat: exp - 3600, session_id: crypto.randomUUID() })
+  return { access_token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'e2e-not-used', user: await userOf(id, email) }
+}
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
@@ -152,16 +162,43 @@ http.createServer(async (req, res) => {
     if (b.token !== TEST_CODE || !/@example\.com$/.test(b.email || '')) return json(res, 403, { code: 'otp_expired', message: 'Token has expired or is invalid' })
     const email = b.email.toLowerCase()
     const found = await db.query('select id from auth.users where email = $1', [email])
-    const id = found.rows[0]?.id ?? (await db.query('insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), $1, now()) returning id', [email])).rows[0].id
-    const exp = Math.floor(Date.now() / 1000) + 3600
-    const user = { id, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }
-    const access_token = sign({ sub: id, email, role: 'authenticated', aud: 'authenticated', aal: 'aal1', exp, iat: exp - 3600, session_id: crypto.randomUUID() })
-    return json(res, 200, { access_token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'e2e-not-used', user })
+    let id = found.rows[0]?.id
+    if (!id) {
+      id = (await db.query("insert into auth.users (id, email, encrypted_password) values (gen_random_uuid(), $1, 'e2e:' || gen_random_uuid()) returning id", [email])).rows[0].id
+      await db.query('update auth.users set email_confirmed_at = now() where id = $1', [id])
+    }
+    return json(res, 200, await session(id, email))
+  }
+  if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+    const b = JSON.parse((await readBody(req)).toString() || '{}')
+    const u = (await db.query('select id, email from auth.users where email = $1 and encrypted_password = $2 and email_confirmed_at is not null', [String(b.email).toLowerCase(), `e2e:${b.password}`])).rows[0]
+    return u ? json(res, 200, await session(u.id, u.email)) : json(res, 400, { code: 'invalid_credentials', message: 'Invalid login credentials' })
+  }
+  const factor = /^\/auth\/v1\/factors\/([0-9a-f-]+)\/(challenge|verify)$/.exec(url.pathname)
+  if (factor && req.method === 'POST') {
+    const c = verify((req.headers.authorization || '').replace(/^Bearer /, ''))
+    const b = JSON.parse((await readBody(req)).toString() || '{}')
+    const own = c && (await db.query('select 1 from auth.mfa_factors where id = $1 and user_id = $2', [factor[1], c.sub])).rowCount
+    if (!own) return json(res, 404, { code: 'mfa_factor_not_found', message: 'Factor not found' })
+    if (factor[2] === 'challenge') return json(res, 200, { id: crypto.randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 })
+    if (b.code !== TOTP_CODE) return json(res, 422, { code: 'mfa_verification_failed', message: 'Invalid TOTP code entered' })
+    await db.query("update auth.mfa_factors set status = 'verified' where id = $1", [factor[1]])
+    return json(res, 200, await session(c.sub, c.email, 'aal2'))
+  }
+  if (url.pathname === '/auth/v1/user' && req.method === 'PUT') {
+    const c = verify((req.headers.authorization || '').replace(/^Bearer /, ''))
+    if (!c) return json(res, 401, { message: 'invalid' })
+    const b = JSON.parse((await readBody(req)).toString() || '{}')
+    const locked = c.aal !== 'aal2' && (await db.query("select 1 from auth.mfa_factors where user_id = $1 and status = 'verified'", [c.sub])).rowCount
+    if (locked) return json(res, 401, { code: 'insufficient_aal', message: 'AAL2 session is required to update email or password when MFA is enabled.' })
+    const same = (await db.query('select 1 from auth.users where id = $1 and encrypted_password = $2', [c.sub, `e2e:${b.password}`])).rowCount
+    if (same) return json(res, 422, { code: 'same_password', message: 'New password should be different from the old password.' })
+    await db.query('update auth.users set encrypted_password = $2 where id = $1', [c.sub, `e2e:${b.password}`])
+    return json(res, 200, await userOf(c.sub, c.email))
   }
   if (url.pathname === '/auth/v1/user') {
     const c = verify((req.headers.authorization || '').replace(/^Bearer /, ''))
-    res.writeHead(c ? 200 : 401, { 'content-type': 'application/json' })
-    return res.end(JSON.stringify(c ? { id: c.sub, aud: 'authenticated', role: 'authenticated', email: c.email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } : { message: 'invalid' }))
+    return c ? json(res, 200, await userOf(c.sub, c.email)) : json(res, 401, { message: 'invalid' })
   }
   if (url.pathname.startsWith('/storage/v1/object/')) return storage(req, res, url).catch((e) => sjson(res, 500, { message: String(e.message) }))
   if (url.pathname.startsWith('/rest/v1/')) {

@@ -6,12 +6,12 @@ private window) so the coach and the client are separate sessions.
 Before: paste `2-checkins-and-training.sql` into the Supabase SQL editor once (after the first setup file).
 
 ## Coach (browser 1)
-1. Sign in with your approved coach email, enter the code, finish authenticator setup.
+1. Open `/reset`, enter your approved coach email and the code, choose a password, finish authenticator setup.
 2. Invite: create an invitation for a second email you control. Copy the link.
 3. Programmes → New programme → name it, add two sessions, Publish. Check "Version 1 is live".
 
 ## Client (browser 2)
-4. Open the invitation link, sign in with the code, enter an invented name, confirm 18+ and the notice.
+4. Open the invitation link, enter the emailed code, choose a password, enter an invented name, confirm 18+ and the notice.
 5. Today: enter steps and sleep. Check "Saved" appears under each. Body weight is not shown.
 6. Previous day: change a number. Check it saves.
 7. Settings: switch on Body weight. Today now shows it.
