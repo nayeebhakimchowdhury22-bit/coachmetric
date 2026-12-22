@@ -11,7 +11,8 @@ export default function Terms() {
   return (
     <LegalPage title="Terms of service" current="terms">
       <p>
-        These terms are between you, the coach, and {LEGAL.entity}, trading as CoachMetric, of {LEGAL.address} (“we”). By creating a coach account you agree to them.
+        These terms are between you, the coach, and {LEGAL.entity}, trading as CoachMetric, a company registered in England and Wales
+        (company number {LEGAL.company}), of {LEGAL.address} (“we”). By creating a coach account you agree to them.
         Clients who join through a coach’s invitation use CoachMetric under their coach’s arrangement and never pay us.
       </p>
 
