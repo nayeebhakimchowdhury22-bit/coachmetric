@@ -13,18 +13,22 @@ export const codeSchema = z.string().trim().regex(/^\d{6,10}$/, 'Enter the code 
 
 // Length matters more than symbols, so that is the rule. Supabase hashes with bcrypt, which reads 72 bytes at most.
 export const PASSWORD_MIN = 10
-const EASY = ['password', 'qwerty', 'coachmetric', 'letmein', 'iloveyou', 'welcome', '1234567890', '0123456789', 'abcdefghij']
+const EASY = ['password', 'qwerty', 'coachmetric', 'letmein', 'iloveyou', 'welcome', 'abcdefghij']
 export const passwordSchema = z
   .string()
   .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
   .refine((p) => new TextEncoder().encode(p).length <= 72, 'Use 72 characters or fewer.')
-  .refine((p) => {
-    // What is left once the well-known words, digits and punctuation are taken out must not be nothing or one repeated letter.
-    if (new Set(p).size < 4) return false
+  .superRefine((p, ctx) => {
+    const no = (message: string) => ctx.addIssue({ code: 'custom', message })
+    if (new Set(p).size < 4) return no('Use a wider mix of characters.')
+    // A well-known word is fine with something of its own beside it, but not with only a year, a run of digits or punctuation.
     const low = p.toLowerCase()
     const word = EASY.find((w) => low.includes(w))
-    return !word || low.replace(word, '').replace(/[^a-z]/g, '').length >= 3
-  }, 'That password is too easy to guess. Try three or four unrelated words.')
+    const own = low.replace(word ?? '', '').replace(/0?123\d*|(19|20)\d\d|[^\p{L}\d]/gu, '')
+    if (own.length < 4) no(word
+      ? `Passwords built around “${word}” are the first ones people guess. Add another word or two.`
+      : 'Runs of numbers are the first thing people guess. Add a word or two.')
+  })
 
 export const nameSchema = z.string().trim().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.')
 

@@ -11,7 +11,7 @@ export default function Welcome() {
   const [pending, start] = useTransition()
   return (
     <AuthFrame mood="setup" eyebrow="Almost there" title="Set up your coaching business"
-      intro={<p>Confirm your time zone to create your workspace. Next you'll add an authenticator app, which keeps your clients' records safe.</p>}>
+      intro={<p>Confirm your time zone to create your workspace.</p>}>
       <form className="card" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await claimWorkspace(tz); if (r && !r.ok) setMsg(r.error) }) }}>
         <label htmlFor="tz">Time zone</label>
         <select id="tz" value={tz} onChange={(e) => setTz(e.target.value)}>

@@ -52,8 +52,6 @@ test('a client adds a photo; only they and the owner can see it', async () => {
   assert.equal((await list(U.c2)).length, 0)
   assert.equal((await list(U.other)).length, 0)
   assert.equal((await list(U.coach, WS)).length, 1)
-  // An owner without a second factor sees nothing.
-  assert.equal((await as(U.coach, 'select id from public.progress_photos where workspace_id = $1', [WS], 'aal1')).length, 0)
 })
 
 test('image bytes only come through the checked function', async () => {

@@ -23,7 +23,13 @@ test('passwords need length, not symbols, and the obvious ones are refused', () 
   assert.equal(ok('short1!'), false)
   assert.equal(ok('Password123!'), false)
   assert.equal(ok('coachmetric2026'), false)
+  assert.equal(ok('Coachmetric12345!'), false)
+  assert.equal(ok('1234567890'), false)
   assert.equal(ok('aaaaaaaaaaaa'), false)
+  // A well-known word is fine once something of its own is added, and the refusal says what to change.
+  assert.equal(ok('coachmetric839274'), true)
+  assert.equal(ok('welcome tangerine'), true)
+  assert.match(passwordSchema.safeParse('Coachmetric12345!').error!.issues[0].message, /coachmetric.*Add another word/)
   assert.equal(ok('é'.repeat(20) + 'abcdefgh' + 'é'.repeat(20)), false) // over 72 bytes
 })
 

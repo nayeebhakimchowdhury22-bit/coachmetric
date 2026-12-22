@@ -55,7 +55,6 @@ test('a client logs a meal with or without numbers; only they and the owner can 
   assert.deepEqual((await meals(U.coach)).map((r) => r.id), [a, b])
   assert.equal((await meals(U.c2)).length, 0)
   assert.equal((await meals(U.other)).length, 0)
-  assert.equal((await as(U.coach, 'select id from public.meals where workspace_id = $1', [WS], 'aal1')).length, 0)
 })
 
 test('editing keeps the meal; dates, names and numbers are checked', async () => {

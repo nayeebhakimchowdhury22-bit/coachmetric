@@ -1,4 +1,4 @@
-// Founder page data (migration 0035): platform admins with a second factor see every coach workspace with its
+// Founder page data (migration 0035): platform admins see every coach workspace with its
 // plan and places used; nobody else can call it. Invented addresses only.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -33,6 +33,5 @@ test('founder sees each coach with plan and places used; others are refused', as
   assert.equal(Number(r.open_invites), 3); assert.equal(Number(r.active_clients), 0)
   assert.equal(r.source, 'self')
   await assert.rejects(as(coach, 'select * from public.founder_coaches()'), /forbidden/)
-  await assert.rejects(as(admin, 'select * from public.founder_coaches()', 'aal1'), /forbidden/)
   await assert.rejects(as(null, 'select * from public.founder_coaches()'), /permission denied/)
 })

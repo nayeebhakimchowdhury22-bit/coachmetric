@@ -21,12 +21,12 @@ Authentication → Sign In / Providers:
 
 - **Email:** enabled. **Confirm email:** on.
 - **Minimum password length:** 10, with no required characters. The app asks for 10; this makes Supabase insist on it too.
-- **Secure password change** and **Require current password:** leave off. The app already sends an emailed code before any change, and coaches also need their authenticator code.
+- **Secure password change** and **Require current password:** leave off. The app already sends an emailed code before any change.
 - Leave the session time limits off (Authentication → Sessions), so people stay signed in on each device.
 - Leave **Allow new users to sign up** on. The hook above does the gating; switching this off would also block invited clients.
 - Turn off every other provider (phone, Google and so on) for the pilot.
 
-Authentication → Multi-Factor: enable **TOTP (authenticator app)**.
+Authentication → Multi-Factor: turn **TOTP (authenticator app)** off. CoachMetric no longer uses one.
 
 Authentication → URL Configuration:
 
@@ -60,7 +60,7 @@ In SQL Editor, with a test email you control:
 select public.approve_coach('you+coach@yourdomain.example', 'CoachMetric Test Coaching');
 ```
 
-Then open `/reset` with that email to create your password, set up your authenticator app, and invite a second test address of yours as a client.
+Then open `/reset` with that email to create your password, create your workspace, and invite a second test address of yours as a client.
 
 ## 7. Keys for the app
 
@@ -70,4 +70,4 @@ Settings → API Keys. The app needs the **project URL** and the **publishable k
 
 - Custom SMTP, sending domain, SPF, DKIM and DMARC (P10).
 - Hosting the staging app on a protected address (P11).
-- Confirming in a real Supabase project that the hook and MFA behave as the local tests expect. Those tests use a stand-in for Supabase Auth.
+- Confirming in a real Supabase project that the hook behaves as the local tests expect. Those tests use a stand-in for Supabase Auth.

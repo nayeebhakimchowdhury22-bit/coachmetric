@@ -14,7 +14,7 @@ export default function Join() {
   const router = useRouter()
   const [token, setToken] = useState<string | null | undefined>(undefined)
   const [step, setStep] = useState<'sign-in' | 'password' | 'details'>('sign-in')
-  const [account, setAccount] = useState({ email: '', totp: false })
+  const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [adult, setAdult] = useState(false)
   const [notice, setNotice] = useState(false)
@@ -52,10 +52,10 @@ export default function Join() {
         <>
           <p>Use the email address your coach invited.</p>
           {/* Someone who already has a password (coached here before) skips that step. */}
-          <CodeSignIn onSignedIn={(email, r) => { setAccount({ email, totp: r.needsAuthenticator }); setStep(r.needsPassword ? 'password' : 'details') }} />
+          <CodeSignIn onSignedIn={(email, r) => { setEmail(email); setStep(r.needsPassword ? 'password' : 'details') }} />
         </>
       ) : step === 'password' ? (
-        <PasswordForm email={account.email} needsAuthenticator={account.totp} submitLabel="Save and continue" onDone={() => setStep('details')} />
+        <PasswordForm email={email} submitLabel="Save and continue" onDone={() => setStep('details')} />
       ) : (
         <form className="card" onSubmit={submit} noValidate>
           <label htmlFor="name">Your name</label>

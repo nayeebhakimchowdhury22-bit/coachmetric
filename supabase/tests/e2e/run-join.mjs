@@ -1,5 +1,5 @@
 // "Join now" in a real browser: landing and pricing buttons lead to /start, a new coach gives a business name and
-// email, enters the emailed code, chooses a password, creates the workspace on the free Starter plan and lands on authenticator set-up.
+// email, enters the emailed code, chooses a password, creates the workspace on the free Starter plan and lands in it.
 // Run after reset.sh. Invented addresses only (the local auth stub accepts code 123456 for @example.com).
 import { chromium } from 'playwright'
 import pg from 'pg'
@@ -41,8 +41,8 @@ await p.fill('#new-password', 'kettle river lamp'); await p.locator('button[type
 await p.waitForURL('**/welcome')
 ok('code and password lead to workspace set-up', p.url().endsWith('/welcome'))
 await p.getByRole('button', { name: /create workspace/i }).click()
-await p.waitForURL('**/mfa')
-ok('workspace created, then authenticator set-up', p.url().endsWith('/mfa'))
+await p.waitForURL(/\/coach\/[0-9a-f-]{36}$/)
+ok('workspace created and opened, with no authenticator step', true)
 const s = (await db.query(`select w.name, s.plan, s.status from public.coach_approvals a join public.workspaces w on w.id = a.workspace_id
   join public.workspace_subscriptions s on s.workspace_id = w.id where a.email = $1`, [email])).rows[0]
 ok('new workspace is on the free Starter plan', s?.name === 'Joiner Strength Co' && s?.plan === 'starter' && s?.status === 'active', JSON.stringify(s))

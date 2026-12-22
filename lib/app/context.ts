@@ -47,14 +47,13 @@ export const loadMyClient = cache(async (ws: string) => {
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const uuid = z.uuid()
 
-// Coach pages: the caller must own this workspace with a second factor. Without MFA they go to /mfa.
+// Coach pages: the caller must own this workspace.
 export async function loadCoach(ws: string) {
   if (!z.uuid().safeParse(ws).success) notFound()
   if (!(await currentUserId())) redirect('/sign-in')
   const supabase = await userClient()
   const { data } = await supabase.rpc('my_memberships')
-  const me = (data as { workspace_id: string; role: string; needs_mfa: boolean }[] | null)?.find((m) => m.workspace_id === ws && m.role === 'owner')
+  const me = (data as { workspace_id: string; role: string }[] | null)?.find((m) => m.workspace_id === ws && m.role === 'owner')
   if (!me) notFound()
-  if (me.needs_mfa) redirect('/mfa')
   return loadWorkspace(ws)
 }

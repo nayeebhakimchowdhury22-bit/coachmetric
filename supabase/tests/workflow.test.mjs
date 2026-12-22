@@ -263,6 +263,4 @@ test('client list pages by name, is capped, and shows nothing to other coaches o
   assert.ok(avery.days_logged_7 >= 1)
   assert.equal((await as(U.otherCoach, 'select * from public.coach_client_list($1, true, null, null, 50)', [WS])).length, 0)
   assert.equal((await as(U.c1, 'select * from public.coach_client_list($1, true, null, null, 50)', [WS])).length, 0)
-  // Without a second factor the coach gets nothing either.
-  assert.equal((await as(U.coach, 'select * from public.coach_client_list($1, true, null, null, 50)', [WS], 'aal1')).length, 0)
 })

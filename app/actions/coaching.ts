@@ -5,7 +5,7 @@ import { userClient } from '@/lib/supabase/server'
 import { friendlyError, COACH_PLAN_FULL } from '@/lib/validation'
 import { withUsual, MAX_SECONDS } from '@/lib/app/weekly'
 
-// Coach actions. Each one is checked again in the database: owner of this workspace, with MFA.
+// Coach actions. Each one is checked again in the database: owner of this workspace.
 const uuid = z.uuid()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)

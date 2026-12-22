@@ -20,7 +20,7 @@ export async function createInvitation(workspaceId: string, rawEmail: string, re
   const day = z.number().int().min(1).max(7).safeParse(checkinDay)
   if (!day.success) return { ok: false, error: friendlyError('checkin_day_invalid') }
   const supabase = await userClient()
-  // The database checks that the caller owns this workspace, has MFA and has a free place.
+  // The database checks that the caller owns this workspace and has a free place.
   const { data, error } = await supabase.rpc('create_invitation', { ws: ws.data, invitee_email: email.data })
   if (error || !data?.[0]) return { ok: false, error: error?.message?.includes('plan_capacity') ? COACH_PLAN_FULL : friendlyError(error?.message) }
   // Reminder emails and the check-in day the coach chose; copied onto the client when they join.

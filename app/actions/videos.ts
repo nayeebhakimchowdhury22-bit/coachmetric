@@ -7,7 +7,7 @@ import { env } from '@/lib/env'
 import { VIDEO_BUCKET, VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS, signedUploadUrl } from '@/lib/app/video'
 import { drainVideoPurge } from '@/lib/app/video-server'
 
-// Video check-in replies. Every step is checked again in the database (owner of the workspace, with MFA, and
+// Video check-in replies. Every step is checked again in the database (owner of the workspace, and
 // the check-in has no reply yet). The video itself never passes through this server: the browser uploads it
 // straight to the private Storage bucket with a one-off link that only works for this video's address.
 const uuid = z.uuid()

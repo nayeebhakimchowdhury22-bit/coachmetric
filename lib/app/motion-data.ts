@@ -20,7 +20,7 @@ export async function isMotionAdmin(supabase: Client): Promise<boolean> {
   return data === true
 }
 
-// Platform admins only (with MFA); anyone else gets the ordinary Not found page.
+// Platform admins only; anyone else gets the ordinary Not found page.
 export async function requireMotionAdmin() {
   const supabase = await userClient()
   if (!(await isMotionAdmin(supabase))) notFound()

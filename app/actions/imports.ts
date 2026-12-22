@@ -6,7 +6,7 @@ import { friendlyError } from '@/lib/validation'
 import { parseClientList, MAX_BYTES } from '@/lib/import/csv'
 import { FILE_ERROR } from '@/lib/app/import-labels'
 
-// Client list import (P08). The database checks owner, MFA, the import switch and every row.
+// Client list import (P08). The database checks owner, the import switch and every row.
 type R = { ok: true } | { ok: false; error: string }
 const uuid = z.uuid()
 
