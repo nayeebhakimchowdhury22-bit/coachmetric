@@ -82,6 +82,10 @@ await confirm('Subscribe to Elite')
 s = await stats()
 ok('resubscribing keeps the same billing account', s.checkout[1].customer === 'cus_StubCoach1' && (await row()).plan === 'business')
 
+await p.getByRole('button', { name: 'Manage billing' }).click(); await p.waitForURL(/\/page\//)
+s = await stats()
+ok('Manage billing uses its own set-up, not the switching one', s.portal.at(-1).configuration === 'bpc_stub2' && s.configs[1].metadata.coachmetric_manage === '1')
+
 const phone = await as('coach', { width: 390, height: 844 })
 await phone.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' })
 ok('no sideways scrolling on a phone', await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
