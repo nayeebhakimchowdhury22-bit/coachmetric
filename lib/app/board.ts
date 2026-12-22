@@ -48,7 +48,8 @@ export function eventWhen(item: Pick<BoardItem, 'starts_at' | 'ends_at' | 'time_
   const tz = item.time_zone ?? 'UTC'
   const day = (d: Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz })
     .formatToParts(d).filter((p) => p.type !== 'literal').map((p) => p.value).join(' ')
-  const time = (d: Date, zone = false) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz, ...(zone ? { timeZoneName: 'short' } : {}) }).format(d)
+  // Newer browsers write winter time in London as "GMT+0" where the server writes "GMT"; both must match.
+  const time = (d: Date, zone = false) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz, ...(zone ? { timeZoneName: 'short' } : {}) }).format(d).replace(/GMT\+0$/, 'GMT')
   const s = new Date(item.starts_at)
   if (!item.ends_at) return `${day(s)}, ${time(s, true)}`
   const e = new Date(item.ends_at)
