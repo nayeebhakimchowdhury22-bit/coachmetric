@@ -64,6 +64,12 @@ const PATHS = {
   link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   watch: 'M8 7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2zM9.5 5l.5-2h4l.5 2M9.5 19l.5 2h4l.5-2M12 10v2l1.5 1',
   refresh: 'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4',
+  // The client's Daily log: weighing scales, energy, a stopwatch for the rest timer.
+  bodyScale: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM7.5 9.5a6.5 6.5 0 0 1 9 0M12 10l1.5-2.5',
+  bolt: 'M13 2 4 14h7l-1 8 9-12h-7z',
+  stopwatch: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4M9 2h6',
+  play: 'M7 4.5v15l12-7.5z',
+  tick: 'M5 12.5l4.5 4.5L19 7.5',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
 } as const
 

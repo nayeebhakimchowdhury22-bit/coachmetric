@@ -4,6 +4,7 @@
 // Run after reset.sh. Invented people only. SHOTS=<dir> saves screenshots there.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
+import { logRow, startCheckin } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
@@ -54,36 +55,37 @@ ok('account menu offers light and dark', await p.locator('#cm-account').getByRol
 await p.keyboard.press('Escape')
 
 // 2. Daily log on Today.
-ok('Today opens with a quiet date control and one main action', await p.locator('header.hdate h1').innerText() === 'Today' && (await p.locator('.hero .btn, .hero a.btn').count()) === 1)
-ok('the daily log is on Today', await p.getByRole('heading', { name: 'Log today' }).isVisible())
+ok('Today opens with a quiet date control and one main action', await p.locator('header.hdate h1').innerText() === 'Today' && await p.locator('.datebtn').isVisible() && !(await p.locator('.hero').isVisible()))
+ok('the daily log is on Today', await p.getByRole('heading', { name: 'Daily log' }).isVisible())
 const strip = p.locator('nav.daypick a')
 ok('seven days in the strip, today chosen', (await strip.count()) === 7 && (await strip.last().getAttribute('aria-current')) === 'date')
 ok('a fully logged day says so', /everything logged/.test(await strip.nth(5).textContent()))
-const sizes = await p.locator('.scalebtns span, .numfield input, .taskrow, nav.daypick a').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
+const sizes = await p.locator('.dlog-row, .dlog-all, .taskrow:not(.dk-only), nav.daypick a, .datebtn, .topbar .iconbtn:not(.tb-new), .nav a.m, .navmore').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
 ok('tap targets are at least 44 px tall', sizes.every((h) => h >= 44), `smallest ${Math.min(...sizes).toFixed(0)}`)
-const before = await p.locator('.dcicount b').innerText()
-await p.locator('fieldset', { hasText: 'Energy' }).getByText('3', { exact: true }).click()
-await p.getByText('Saved').first().waitFor()
-await p.fill('#m-steps', '8421'); await p.locator('#m-steps').blur(); await p.waitForFunction(() => document.querySelectorAll('.dmetric .status span').length && [...document.querySelectorAll('.dmetric .status span')].filter((s) => s.textContent === 'Saved').length >= 2)
-ok('the count goes up as fields save', Number(await p.locator('.dcicount b').innerText()) === Number(before) + 2, `${before} -> ${await p.locator('.dcicount b').innerText()}`)
+const count = async () => Number((await p.locator('.dcicount').innerText()).split(' ')[0])
+const before = await count()
+await logRow(p, 'energy', 3)
+await logRow(p, 'steps', 8421)
+ok('the count and the day mark go up as rows are saved', (await count()) === before + 2 && /2 of 4 logged/.test(await strip.last().textContent()), `${before} -> ${await count()}`)
 const saved = (await db.query("select metric_key, value from public.metric_observations where client_id = $1 and local_date = current_date order by metric_key", [avery])).rows
 ok('both entries are stored for today', saved.length === 2 && saved.some((r) => r.metric_key === 'steps' && Number(r.value) === 8421))
 await shot(p, 'c2-today')
 await strip.nth(4).click(); await p.waitForURL(/date=/); await p.waitForLoadState('networkidle')
-ok('tapping a day opens that day', (await p.locator('nav.daypick a[aria-current=date]').count()) === 1 && (await p.inputValue('#m-steps')) !== '' && await p.getByText(/You can fill in or fix the last 30 days/).isVisible())
+ok('tapping a day opens that day', (await p.locator('nav.daypick a[aria-current=date]').count()) === 1 && /\d/.test(await p.locator('#dl-steps .dlog-v').innerText()) && !(await p.locator('.wk').count()))
 ok('Today has no sideways scroll', await noOverflow(p))
 
 // 3. Check-in page shows today's daily status above the weekly form.
 await go(p, '/checkin')
 ok('Check-in shows the daily status', await p.locator('.taskrow', { hasText: 'Daily log' }).getByText('2 of 4 logged today').isVisible())
+await startCheckin(p)
 ok('the weekly form is still here', await p.getByRole('button', { name: 'Send to my coach' }).isVisible())
 await shot(p, 'c3-checkin')
 
 // 4. Progress: one card per measure, a period switch, the weekly tables kept underneath.
 await go(p, '/progress')
-const cards = await p.locator('.pgrid .pcard').allInnerTexts()
+const cards = await p.locator('.plead h2:first-child, .prows a').allInnerTexts()
 ok('progress cards for steps, sleep, energy and hunger', ['Steps', 'Sleep', 'Energy', 'Hunger'].every((t) => cards.some((c) => c.startsWith(t))), cards.map((c) => c.split('\n')[0]).join(', '))
-ok('cards show a figure and a sparkline', (await p.locator('.pgrid .pcard svg').count()) >= 4)
+ok('the leading measure has its figure and chart; the rest have a figure', await p.locator('.plead .mchart-plot svg').isVisible() && (await p.locator('.prows .prow-v strong').allInnerTexts()).every((t) => t.length > 0))
 await p.getByRole('link', { name: 'last 90 days' }).click(); await p.waitForURL(/p=90/); await p.waitForLoadState('networkidle')
 ok('period switch', (await p.getByRole('link', { name: 'last 90 days' }).getAttribute('aria-current')) === 'page')
 ok('the old range links still work', (await (await p.goto(`${B}/c/${ws}/progress?range=12`)).status()) === 200)

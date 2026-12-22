@@ -17,7 +17,13 @@ import { Icon } from '@/components/Icon'
 import { ActionTicks } from '@/components/ActionTicks'
 import '@/app/wearables.css'
 import { loadAutofill } from '@/lib/wearables/autofill'
-import { Autofill } from '@/components/wearables/Autofill'
+import { DayCounts } from '@/components/client/DayCounts'
+import { DateSheet } from '@/components/client/DateSheet'
+import { WorkoutCard, type SessionInfo, type WorkoutState } from '@/components/client/WorkoutCard'
+import { RX_COLS, toEditorExercise, type ExerciseRow } from '@/lib/app/plan-rows'
+import { loadDays } from '@/lib/app/plan-data'
+import { applyRx, rxNumberOn } from '@/lib/app/weekly'
+import { splitSessionName } from '@/lib/app/session-name'
 import { HeroAction, type Hero } from '@/components/client/HeroAction'
 import { detailForDaily, hm } from '@/lib/app/metric-detail'
 
@@ -25,9 +31,9 @@ export const dynamic = 'force-dynamic'
 
 const fmt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
-export default async function ClientToday({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ date?: string }> }) {
+export default async function ClientToday({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ date?: string; log?: string }> }) {
   const { ws } = await params
-  const { date: asked } = await searchParams
+  const { date: asked, log: openLog } = await searchParams
   const { supabase, workspace, today, client } = await loadMyClient(ws)
   const earliest = addDays(today, -30)
   const date = asked && isoDate.safeParse(asked).success && asked <= today && asked >= earliest ? asked : today
@@ -48,9 +54,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     supabase.from('intake_submissions').select('id').eq('client_id', client.id).maybeSingle(),
     loadHabits(supabase, client.id, today),
     // Today's programme, so Home can open the next session directly.
-    supabase.from('programme_assignments').select('version_id, programme_versions(programme_sessions(id, name, position, session_exercises(count)))')
+    supabase.from('programme_assignments').select(`version_id, starts_on, programme_versions(weeks, programme_sessions(id, name, position, session_exercises(${RX_COLS})))`)
       .eq('client_id', client.id).lte('starts_on', today).or(`ends_on.is.null,ends_on.gte.${today}`).order('starts_on', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('workout_logs').select('session_id, version_id, local_date').eq('client_id', client.id)
+    supabase.from('workout_logs').select('id, session_id, version_id, local_date').eq('client_id', client.id)
       .order('local_date', { ascending: false }).order('completed_at', { ascending: false }).limit(1).maybeSingle(),
     // A session the coach planned for today on the calendar comes first.
     supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: thisWeek, to_d: addDays(thisWeek, 6) }),
@@ -61,11 +67,12 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   // Connected devices: what they recorded for this day, offered for the client to confirm.
   const autofill = await loadAutofill(supabase, ws, client.id, date, workspace.units, rows).catch(() => null)
 
-  type PlanSessions = { programme_sessions: { id: string; name: string; position: number; session_exercises: { count: number }[] }[] } | null
-  const planSessions = [...((plan.data?.programme_versions as unknown as PlanSessions)?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
+  type PlanSessions = { weeks: number | null; programme_sessions: { id: string; name: string; position: number; session_exercises: ExerciseRow[] }[] } | null
+  const version = (plan.data?.programme_versions ?? null) as unknown as PlanSessions
+  const planSessions = [...(version?.programme_sessions ?? [])].sort((a, b) => a.position - b.position)
   const last = lastWorkout.data
   const doneToday = last && last.local_date === today ? planSessions.find((x) => x.id === last.session_id) ?? null : null
-  const weekPlan = (todayPlan.data ?? []) as { session_id: string; local_time: string; local_date?: string }[]
+  const weekPlan = (todayPlan.data ?? []) as { session_id: string; local_time: string; local_date?: string; original_date?: string }[]
   const plannedToday = weekPlan.filter((p) => !p.local_date || p.local_date === today)
     .map((p) => ({ s: planSessions.find((x) => x.id === p.session_id), time: p.local_time.slice(0, 5) }))
     .find((p) => p.s && p.s.id !== doneToday?.id) ?? null
@@ -79,7 +86,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const unreadIds = (unread.data ?? []).map((r) => r.checkin_id)
   const hasVideo = unreadIds.length ? !!(await supabase.from('checkin_videos').select('id').in('checkin_id', unreadIds).limit(1)).data?.length : false
   // The one thing to do now. Order: today's planned session, unread feedback, the weekly check-in, then the plan.
-  const exCount = (x: { session_exercises: { count: number }[] }) => x.session_exercises[0]?.count ?? 0
+  const exCount = (x: { session_exercises: unknown[] }) => x.session_exercises.length
   const laterThisWeek = weekPlan.filter((p) => p.local_date && p.local_date > today).sort((a, b) => a.local_date!.localeCompare(b.local_date!))[0]
   const laterName = laterThisWeek ? planSessions.find((x) => x.id === laterThisWeek.session_id)?.name : null
   const usesCalendar = weekPlan.length > 0
@@ -93,6 +100,26 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     : usesCalendar && !plannedToday ? { kind: 'rest', eyebrow: 'Rest day', title: 'Nothing planned today', sub: laterThisWeek && laterName ? `Next: ${laterName} on ${new Date(laterThisWeek.local_date! + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}.` : 'Recover well. Your next session will show here.', href: null, cta: null, icon: 'moon' }
     : next ? { kind: 'next', eyebrow: 'Next session', title: next.name, sub: `${exCount(next)} exercises. Open it when you're ready.`, href: `/c/${ws}/train?session=${next.id}`, cta: 'Start workout', icon: 'dumbbell' }
     : { kind: 'none', eyebrow: 'Today', title: 'Log how your day went', sub: 'Fill in what you measured. Skip anything you didn’t.', href: '#daily', cta: 'Log today', icon: 'activity' }
+  // Phones: the workout surface answers only "what am I training today". Feedback and the weekly check-in keep their
+  // own rows below the Daily log. Nothing planned today, or no programme, leaves the Daily log first. A plan that
+  // failed to load says so; it is never read as a rest day.
+  const days = version?.weeks && plan.data ? await loadDays(supabase, plan.data.version_id) : []
+  const sessionInfo: SessionInfo = Object.fromEntries(planSessions.map((x) => {
+    const planned = weekPlan.find((p) => p.session_id === x.id && (!p.local_date || p.local_date === today))
+    const n = plan.data ? rxNumberOn(days, x.id, plan.data.starts_on, version?.weeks, today, planned?.original_date) : 0
+    return [x.id, { name: x.name, exercises: x.session_exercises.length, sets: x.session_exercises.reduce((a, e) => a + applyRx(toEditorExercise(e), n).sets, 0) }]
+  }))
+  const workout: WorkoutState = archived ? { kind: 'quiet' }
+    : plan.error || todayPlan.error || lastWorkout.error ? { kind: 'error' }
+    : plannedToday?.s ? { kind: 'planned', session: plannedToday.s.id, when: `Today, ${plannedToday.time}`, href: `/c/${ws}/train?session=${plannedToday.s.id}` }
+    : doneToday ? { kind: 'done', session: doneToday.id, when: 'Done today', href: `/c/${ws}/train?summary=${last!.id}#w-${last!.id}`, after: next && next.id !== doneToday.id ? `Next: ${splitSessionName(next.name).title}` : null }
+    : usesCalendar || !next ? { kind: 'quiet' }
+    : { kind: 'next', session: next.id, when: 'Next session', href: `/c/${ws}/train?session=${next.id}` }
+  const planLine = !isToday || archived || workout.kind !== 'quiet' ? null
+    : usesCalendar && next ? (laterThisWeek && laterName ? `Nothing planned today. ${splitSessionName(laterName).title} is on ${new Date(laterThisWeek.local_date! + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}.` : 'Nothing planned today. See your plan.')
+    : 'No programme yet. Your coach will add one here.'
+  const short = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' }).replace(',', '')
+  const habitsLeft = habits.filter((h) => h.starts_on <= today && !h.paused && !h.locked && !h.linked && h.todayValue === null).length
   // Food: a tile only when the client logs meals or the coach set targets. Unlogged meals never count as zero.
   const [{ data: foodRows }, { data: foodTarget }] = await Promise.all([
     supabase.from('meals').select('kcal').eq('client_id', client.id).eq('local_date', date),
@@ -112,14 +139,15 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   }
 
   return (
-    <div className="ctoday">
+    <DayCounts><div className="ctoday">
       <header className="hdate">
         <div className="hdate-row">
-          <div>
-            <p className="cdate">{fmt(date)}</p>
-            <h1>{isToday ? 'Today' : dayName}</h1>
+          <div className="hdate-t">
+            <p className="cdate dk-only">{fmt(date)}</p>
+            <h1>{isToday ? 'Today' : <><span className="dk-only">{dayName}</span><span className="ph-only">{short(date, { weekday: 'long' })}</span></>}</h1>
+            <div className="ph-only"><DateSheet base={`/c/${ws}`} selected={date} today={today} earliest={earliest} label={short(date, isToday ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' })} /></div>
           </div>
-          <nav className="hdate-step" aria-label="Change day">
+          <nav className="hdate-step dk-only" aria-label="Change day">
             {date > earliest ? <Link className="iconbtn" href={`/c/${ws}?date=${addDays(date, -1)}`} aria-label="Previous day"><Icon name="arrowLeft" size={18} /></Link> : <span />}
             {date < today ? <Link className="iconbtn" href={date === addDays(today, -1) ? `/c/${ws}` : `/c/${ws}?date=${addDays(date, 1)}`} aria-label="Next day"><Icon name="arrowRight" size={18} /></Link> : null}
           </nav>
@@ -127,8 +155,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
         <DayPicker base={`/c/${ws}`} days={daily.strip} selected={date} today={today} />
       </header>
       {isToday ? <HeroAction ws={ws} hero={hero} sessions={sessionNames} /> : null}
+      {isToday ? <WorkoutCard ws={ws} state={workout} sessions={sessionInfo} /> : null}
       {rows.length || food ? (
-        <section aria-labelledby="sum-h" className="dsum">
+        <section aria-labelledby="sum-h" className="dsum dk-only">
           <h2 id="sum-h" className="sr">{isToday ? 'Today so far' : `${dayName} summary`}</h2>
           <ul className="dsum-grid" role="list">
             {rows.map(tile).map((t) => (
@@ -158,24 +187,28 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
       ) : null}
       {archived ? <p className="card notice">Your coach has paused your account. You can still see your history.</p> : null}
 
-      {/* Desktop: the daily check-in on the left, to-dos and the rest beside it. Phones: one column, to-dos first. */}
+      {/* Desktop: the daily check-in on the left, to-dos and the rest beside it. Phones: one column, the Daily log first, then what is due. */}
       <div className="cgrid">
         <div className="cmain">
-          <section className="card dailycard" id="daily" aria-labelledby="daily-h">
-            <div className="dailytop">
-              <div>
-                <h2 id="daily-h">{isToday ? "Log today" : `Log ${dayName}`}</h2>
-                <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
+          <div className="card dailycard">
+            <section id="daily" aria-label={isToday ? 'Daily log' : `Daily log, ${dayName}`} tabIndex={-1}>
+              <div className="dailytop dk-only">
+                <div>
+                  <h2>{isToday ? 'Log today' : `Log ${dayName}`}</h2>
+                  <p className="small muted">{isToday ? 'Fill in what you have. Leave anything you didn\'t measure empty.' : `${dayName}. You can fill in or fix the last 30 days.`}</p>
+                </div>
               </div>
-            </div>
-            {autofill ? <Autofill key={`af-${date}`} ws={ws} date={date} data={autofill} stepTarget={rows.find((r) => r.key === 'steps')?.target ?? null} readOnly={archived} devicesHref={`/c/${ws}/devices`} /> : null}
-            <MetricDay key={`${date}:${rows.map((r) => (r.source ? `${r.source}${r.version}` : '')).join(',')}`} ws={ws} date={date} rows={rows} readOnly={archived} />
+              <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} extras={{
+                dateText: short(date, { weekday: 'short', day: 'numeric', month: 'short' }), autofill, openAll: openLog === 'all',
+                food: food ? { text: food.sum !== null ? `${food.sum.toLocaleString('en-GB')} kcal` : food.meals ? `${food.meals} meal${food.meals === 1 ? '' : 's'}` : null, href: isToday ? `/c/${ws}/nutrition` : `/c/${ws}/nutrition?date=${date}` } : null,
+              }} />
+            </section>
             <div className="dayphotos">
               <div className="spread"><h3>Progress photos <span className="small muted">optional</span></h3><Link className="link small" href={`/c/${ws}/photos`}>All photos</Link></div>
               <p className="small muted" style={{ margin: '0 0 8px' }}>Only you and your coach can see them. Same light and spot each time makes changes easier to see.</p>
               <PhotoPicker key={date} ws={ws} date={date} photos={(dayPhotos.data ?? []) as DayPhoto[]} readOnly={archived} />
             </div>
-          </section>
+          </div>
 
         </div>
         <div className="cside">
@@ -183,16 +216,17 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
             <div className="tasklist" aria-label="To do">
               {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
               {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
-              {unread.data?.length && hero.kind !== 'feedback' ? <TaskRow href={`/c/${ws}/checkin`} icon={hasVideo ? 'video' : 'mail'} tone="em" title={hasVideo ? 'Your coach sent you a video.' : 'Your coach sent feedback.'} sub={hasVideo ? 'Tap to watch it.' : 'Tap to read it.'} /> : null}
-              {!lastCheckin.data && !archived && hero.kind !== 'checkin' ? <TaskRow href={`/c/${ws}/checkin`} icon="clipboard" title="Last week's check-in is ready." sub="It takes about a minute." /> : null}
+              {unread.data?.length ? <TaskRow className={hero.kind === 'feedback' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon={hasVideo ? 'video' : 'mail'} tone="em" title={hasVideo ? 'Your coach sent you a video.' : 'Your coach sent feedback.'} sub={hasVideo ? 'Tap to watch it.' : 'Tap to read it.'} /> : null}
+              {!lastCheckin.data && !archived ? <TaskRow className={hero.kind === 'checkin' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon="clipboard" title={hero.kind === 'checkin' ? 'Your weekly check-in is ready.' : "Last week's check-in is ready."} sub={hero.kind === 'checkin' ? `${ckDue === today ? 'Due today.' : ckDue > today ? `Due on ${weekdayName(ckDay)}.` : `Was due on ${weekdayName(ckDay)}.`}` : 'It takes about a minute.'} /> : null}
             </div>
           ) : null}
 
+          {planLine ? <Link href={`/c/${ws}/train`} className="planline ph-only"><span>{planLine}</span><Icon name="chevron" size={18} /></Link> : null}
           {next && !archived && hero.kind !== 'next' && hero.kind !== 'start' ? (
-            <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession">
+            <Link href={`/c/${ws}/train?session=${next.id}`} className="card nextsession dk-only">
               <span className="eyebrow">{plannedToday ? `Planned for today at ${plannedToday.time}` : doneToday ? `Done today: ${doneToday.name}` : 'Next session'}</span>
               <strong>{doneToday && !plannedToday ? `Up next: ${next.name}` : next.name}</strong>{' '}
-              <span className="muted">{next.session_exercises[0]?.count ?? 0} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
+              <span className="muted">{exCount(next)} exercises · {doneToday && !plannedToday ? 'open when you are ready' : 'tap to start'}</span>
               <span className="nsgo" aria-hidden="true"><Icon name="chevron" size={18} /></span>
             </Link>
           ) : null}
@@ -206,7 +240,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
 
           {habits.length ? (
             <section className="card">
-              <h2 style={{ marginTop: 0 }}>Your habits</h2>
+              <div className="spread"><h2 style={{ marginTop: 0 }}>Your habits</h2>{habitsLeft ? <span className="small muted ph-only">{habitsLeft} to log</span> : null}</div>
               <div className="habitlist">{habits.map((h) => (
                 <div key={h.id} className="habitrow">
                   <span><strong>{h.name}</strong> <span className="small muted">{TIERS.find((t) => t.k === h.tier)?.label}</span></span>
@@ -224,6 +258,6 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
           ) : null}
         </div>
       </div>
-    </div>
+    </div></DayCounts>
   )
 }

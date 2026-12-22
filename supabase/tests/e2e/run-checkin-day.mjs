@@ -103,7 +103,7 @@ await clean(c, 'calendar'); await shot(c, '3-calendar')
 
 // 4. The client is told their day.
 await r.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
-ok('the client sees their check-in day', await r.getByText(/Your check-in day is Thursday\./).isVisible())
+ok('the client sees their check-in day', await r.locator('.cklead .wk').getByText(/Your check-in day is Thursday\./).isVisible())
 await clean(r, 'client check-in'); await shot(r, '4-client-phone')
 
 // 5. The coach changes it to Sunday on the Account tab; By day and the calendar follow.
@@ -122,7 +122,7 @@ ok('By day moves Robin to Sunday', (await onDays(c)).startsWith('Sunday') && !(a
 // 6. The client answers; the coach sees it as sent on the day it was due.
 const wk = openWeek(today, 7)
 await r.reload({ waitUntil: 'networkidle' })
-ok('the client sees the changed day', await r.getByText(/Your check-in day is Sunday\./).isVisible())
+ok('the client sees the changed day', await r.locator('.cklead .wk').getByText(/Your check-in day is Sunday\./).isVisible())
 await db.query('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start) values ($1, $2, app.active_form($1), $3)', [ws, robin.id, wk])
 await r.reload({ waitUntil: 'networkidle' })
 ok('once sent, the client sees when the next is due', await r.getByText(new RegExp(`The next one is due on ${long(dueDate(addDays(wk, 7), 7)).split(' ').slice(0, 2).join(',? ')}`)).isVisible())

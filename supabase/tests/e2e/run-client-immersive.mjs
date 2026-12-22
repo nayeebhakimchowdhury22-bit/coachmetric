@@ -46,8 +46,9 @@ const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth 
 const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }) }
 const go = (p, path) => p.goto(`${B}/c/${ws}${path}`, { waitUntil: 'networkidle' })
 
+// Tablet width: the wide layout. Phones have their own Today and workout screen (run-mobile.mjs).
 // 1. Home: a quiet date control, one main action, a compact summary that opens each measure's history.
-const p = await page()
+const p = await page({ width: 820, height: 1100 })
 await go(p, '')
 ok('Home opens with the date and "Today"', (await p.locator('header.hdate h1').innerText()) === 'Today')
 ok('one dominant action', (await p.locator('.hero').count()) === 1 && (await p.locator('.hero a.btn, .hero .btn').count()) === 1, await p.locator('.hero').innerText().catch(() => ''))
@@ -133,7 +134,7 @@ await go(p, '/train')
 const bar = p.locator('.lxbar')
 ok('the set bar shows the first set', /Set 1 of \d/.test(await bar.innerText()))
 const barBox = await bar.boundingBox()
-ok('the set bar sits in thumb reach above the tab bar', barBox.y + barBox.height <= 844 - 60 && barBox.y > 844 / 2, `${Math.round(barBox.y)}-${Math.round(barBox.y + barBox.height)}`)
+ok('the set bar stays in reach at the foot of the screen', barBox.y + barBox.height <= 1100 && barBox.y > 1100 / 2, `${Math.round(barBox.y)}-${Math.round(barBox.y + barBox.height)}`)
 await bar.getByRole('button', { name: 'One more rep' }).click()
 const reps = await bar.locator('input[inputmode=numeric]').inputValue()
 await shot(p, 'ci-06-train-bar')

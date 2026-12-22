@@ -15,7 +15,7 @@ const dLong = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-G
 
 // One measure in full: current value, change, period, interactive chart, sources. The period carries over when
 // switching measure, so comparing steps and sleep over 90 days is two taps.
-export default async function MetricDetail({ params, searchParams }: { params: Promise<{ ws: string; metric: string }>; searchParams: Promise<{ p?: string; d?: string }> }) {
+export default async function MetricDetail({ params, searchParams }: { params: Promise<{ ws: string; metric: string }>; searchParams: Promise<{ p?: string; d?: string; from?: string }> }) {
   const { ws, metric } = await params
   const sp = await searchParams
   const def = detailOf(metric)
@@ -43,18 +43,20 @@ export default async function MetricDetail({ params, searchParams }: { params: P
   const periods = PERIODS.filter((x) => x.days <= 90 || older <= addDays(today, -(x.days / 2)))
   // Measures this client can open: their daily-log ones that are switched on, plus device ones with data.
   const avail = DETAILS.filter((d) => (d.daily && !off.has(d.daily)) || d.key === def.key || (!d.daily && !!d.wearable && (devices.count ?? 0) > 0))
-  const q = (per.k === '30' ? '' : `?p=${per.k}`)
   const chg = s.change === null ? null : signed(s.change, def.dp, isSleep ? 'h' : unit)
   const initial = sp.d && isoDate.safeParse(sp.d).success ? sp.d : undefined
+  // Opened from a Daily log editor: the way back is that day's log, and the day stays chosen while periods change.
+  const fromLog = sp.from === 'log'
+  const keep = (k: string) => { const x = new URLSearchParams(); if (k !== '30') x.set('p', k); if (fromLog) { if (initial) x.set('d', initial); x.set('from', 'log') } const t = x.toString(); return t ? `?${t}` : '' }
 
   return (
     <div className="mdetail">
-      <PageHeader crumbs={[{ href: `/c/${ws}/progress${per.k === '30' ? '' : `?p=${per.k}`}`, label: 'Progress' }]} title={def.label} />
+      <PageHeader crumbs={fromLog ? [{ href: `/c/${ws}${initial && initial !== today ? `?date=${initial}` : ''}#daily`, label: 'Daily log' }] : [{ href: `/c/${ws}/progress${per.k === '30' ? '' : `?p=${per.k}`}`, label: 'Progress' }]} title={def.label} />
       <nav className="mswitch" aria-label="Measures">
-        {avail.map((d) => <Link key={d.key} href={`/c/${ws}/progress/${d.key}${q}`} aria-current={d.key === def.key ? 'page' : undefined}>{d.label}</Link>)}
+        {avail.map((d) => <Link key={d.key} href={`/c/${ws}/progress/${d.key}${keep(per.k)}`} aria-current={d.key === def.key ? 'page' : undefined}>{d.label}</Link>)}
       </nav>
       <nav className="mperiod" aria-label="Period">
-        {periods.map((x) => <Link key={x.k} href={`/c/${ws}/progress/${def.key}${x.k === '30' ? '' : `?p=${x.k}`}`} aria-current={x.k === per.k ? 'page' : undefined}>{x.label}<span className="sr">, {x.long}</span></Link>)}
+        {periods.map((x) => <Link key={x.k} href={`/c/${ws}/progress/${def.key}${keep(x.k)}`} aria-current={x.k === per.k ? 'page' : undefined}>{x.label}<span className="sr">, {x.long}</span></Link>)}
       </nav>
 
       {isSleep ? (

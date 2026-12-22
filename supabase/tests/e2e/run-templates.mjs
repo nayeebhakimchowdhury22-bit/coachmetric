@@ -179,7 +179,8 @@ const cur = async (c) => one('select a.id, a.version_id, a.starts_on::text s fro
 
 // ---- 5. The client trains on it ----
 const big = T['big-three'], rxOf = (t, week, i) => t.prescriptions[t.calendar[week - 1].schedule[i].prescription]
-const c = await page('avery', PHONE)
+const TABLET = { width: 1280, height: 900 } // the all-on-one-page logger; the phone's workout screen is checked below and in run-mobile.mjs
+const c = await page('avery', TABLET)
 await go(c, `/c/${ws}`)
 const hero = flat(await c.locator('.hero').innerText())
 ok("Home opens with today's session", hero.includes('18:30') && hero.includes(rxOf(big, 1, 0).name), hero)
@@ -226,7 +227,7 @@ ok('last time is shown against the lift', flat(await c.locator('section.logex', 
 await db.query('update public.programme_assignments set starts_on = $2 where id = $1', [a.id, a.s])
 
 // Cardio in minutes and work on each side, for a second client on the shared copy.
-const hy = T['hybrid-base'], b = await page('blake', PHONE, 'dark')
+const hy = T['hybrid-base'], b = await page('blake', TABLET, 'dark')
 const isCardio = (e) => e.unit === 'seconds' && e.minimum >= 120
 const ci = hy.calendar[0].schedule.findIndex((d) => hy.prescriptions[d.prescription].exercises.some(isCardio)), cd = rxOf(hy, 1, ci), run = cd.exercises.find(isCardio)
 const bv = await cur(id.blake)
@@ -234,6 +235,15 @@ const cs = (await one('select session_id from public.programme_days where versio
 await go(b, `/c/${ws}/train?session=${cs}`)
 ok('a cardio day reads in minutes', JSON.stringify(await facts(b)) === JSON.stringify(expFacts(cd)), JSON.stringify(await facts(b)))
 await clean(b, 'client Train, dark')
+{
+  const ph = await page('blake', PHONE, 'dark')
+  await go(ph, `/c/${ws}/train?session=${cs}`)
+  const at = cd.exercises.indexOf(run)
+  await ph.locator('#aw-list').click(); await ph.locator('.aw-ex button').nth(at).click()
+  ok('phone: cardio is entered in minutes, with no weight', (await ph.locator('.aw-hd').innerText()).includes('Minutes') && (await ph.getByLabel(/set 1 kg$/).count()) === 0, await ph.locator('.aw-rx').innerText())
+  await clean(ph, 'phone workout, dark')
+  await ph.context().close()
+}
 await b.getByLabel(`${LIBRARY.exercise_index[run.exercise_id].name} set 1 minutes`).fill('22.5')
 await shot(b, 'client-cardio-phone-dark', true)
 await b.getByRole('button', { name: 'Save workout' }).click()

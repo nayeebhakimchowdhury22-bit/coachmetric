@@ -1,74 +1,38 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
-import { saveMetric } from '@/app/actions/client'
 import { PROVIDER, isProvider } from '@/lib/wearables/catalogue'
+import { useMetricLog, type MetricLog, type MetricRow } from './use-metric-log'
+import { usePhone } from '@/components/client/use-phone'
+import { DailyLog, type DailyExtras } from '@/components/client/DailyLog'
+import { Autofill } from '@/components/wearables/Autofill'
+
+export type { MetricRow } from './use-metric-log'
 
 // Each metric keeps one colour, matching the coach's coloured tiles (the word is always shown too).
 const METRIC_TONE: Record<string, string> = { steps: 'core', sleep_hours: 'equip', energy: 'cat', hunger: 'chest', body_weight: 'used', weight: 'used' }
 
-export type MetricRow = {
-  key: string; label: string; unit: string; min: number; max: number; step: number
-  value: number | null; version: number | null; target: number | null
-  source?: string | null // the device it was confirmed from, when it came from one
+// Daily measurements for one date: one list of tappable rows on a phone, the open form on wider screens. Both work
+// from the same state and the same save (useMetricLog), and only the one that fits the screen stays mounted.
+export function MetricDay({ ws, date, rows, readOnly, extras }: { ws: string; date: string; rows: MetricRow[]; readOnly: boolean; extras: DailyExtras }) {
+  const phone = usePhone()
+  const log = useMetricLog(ws, date, rows)
+  return (
+    <>
+      {phone === true ? null : (
+        <div className="dk-only">
+          {extras.autofill ? <Autofill ws={ws} date={date} data={extras.autofill} stepTarget={rows.find((r) => r.key === 'steps')?.target ?? null} readOnly={readOnly} devicesHref={`/c/${ws}/devices`} /> : null}
+          <MetricForm rows={rows} log={log} readOnly={readOnly} />
+        </div>
+      )}
+      {phone === false ? null : <div className="ph-only"><DailyLog ws={ws} date={date} rows={rows} log={log} readOnly={readOnly} extras={extras} /></div>}
+    </>
+  )
 }
 
-type Pending = { value: number | null; version: number | null }
-const storeKey = (ws: string, date: string) => `cm-pending:${ws}:${date}`
-
-// Daily measurements for one date. Each field saves on its own when you leave it.
-// If the phone is offline, the change waits on this device and is sent again when it is back
-// online. Sending the same value twice is harmless: the database answers "unchanged".
-export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: string; rows: MetricRow[]; readOnly: boolean }) {
-  const [state, setState] = useState(() => Object.fromEntries(rows.map((r) => [r.key, { text: r.value === null ? '' : String(r.value), version: r.version, saved: r.value }])))
-  const [status, setStatus] = useState<Record<string, string>>({})
-  const router = useRouter()
-  const [, startRefresh] = useTransition()
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // The rest of the page (day strip, week figures) catches up once the taps stop, in the background.
-  const refreshSoon = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => startRefresh(() => router.refresh()), 1200)
-  }, [router])
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-
-  const send = useCallback(async (key: string, value: number | null, version: number | null) => {
-    setStatus((s) => ({ ...s, [key]: 'Saving…' }))
-    try {
-      const r = await saveMetric(ws, key, date, value, version)
-      const pending = JSON.parse(localStorage.getItem(storeKey(ws, date)) || '{}') as Record<string, Pending>
-      delete pending[key]
-      localStorage.setItem(storeKey(ws, date), JSON.stringify(pending))
-      if (r.ok) {
-        setState((s) => ({ ...s, [key]: { text: value === null ? '' : String(value), version: r.version, saved: value } }))
-        setStatus((s) => ({ ...s, [key]: r.outcome === 'cleared' ? 'Cleared' : 'Saved' }))
-        if (r.outcome !== 'unchanged') refreshSoon()
-      } else {
-        if (r.latest) setState((s) => ({ ...s, [key]: { text: r.latest!.value === null ? '' : String(r.latest!.value), version: r.latest!.version, saved: r.latest!.value } }))
-        setStatus((s) => ({ ...s, [key]: r.error }))
-      }
-    } catch {
-      // Network failure: keep it on this device and try again later.
-      const pending = JSON.parse(localStorage.getItem(storeKey(ws, date)) || '{}') as Record<string, Pending>
-      pending[key] = { value, version }
-      localStorage.setItem(storeKey(ws, date), JSON.stringify(pending))
-      setStatus((s) => ({ ...s, [key]: 'Not sent yet. We will try again when you are back online.' }))
-    }
-  }, [ws, date, refreshSoon])
-
-  const flush = useCallback(() => {
-    const pending = JSON.parse(localStorage.getItem(storeKey(ws, date)) || '{}') as Record<string, Pending>
-    for (const [k, p] of Object.entries(pending)) void send(k, p.value, p.version)
-  }, [ws, date, send])
-
-  useEffect(() => {
-    flush()
-    window.addEventListener('online', flush)
-    return () => window.removeEventListener('online', flush)
-  }, [flush])
-
+// The open form: each field saves on its own when you leave it.
+function MetricForm({ rows, log, readOnly }: { rows: MetricRow[]; log: MetricLog; readOnly: boolean }) {
+  const { state, setState, status, setStatus, send } = log
   const commit = (r: MetricRow, text: string) => {
-    const cur = state[r.key]
+    const cur = state[r.key]!
     const value = text.trim() === '' ? null : Number(text)
     if (value !== null && (!Number.isFinite(value) || value < r.min || value > r.max)) {
       setStatus((s) => ({ ...s, [r.key]: `Enter a number from ${r.min} to ${r.max}.` }))
@@ -89,7 +53,7 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
         {done === rows.length ? <span className="sbadge reviewed">Done</span> : null}
       </div>
       {rows.map((r) => {
-        const s = state[r.key]
+        const s = state[r.key]!
         const scale = r.min === 1 && r.max === 5
         const msg = status[r.key] ?? (s.saved === null ? 'Not recorded' : '')
         const bad = !!status[r.key] && !/^(Saving…|Saved|Cleared)$/.test(status[r.key]!)
@@ -97,12 +61,12 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
           <div className={`dmetric tn-${METRIC_TONE[r.key] ?? 'full'}${s.saved !== null ? ' filled' : ''}`} key={r.key}>
             {scale ? (
               <fieldset className="scale5" disabled={readOnly}>
-                <legend>{r.label}{r.source && isProvider(r.source) && s.saved === r.value ? <span className="srcbadge">From {PROVIDER[r.source].label}</span> : null}</legend>
+                <legend>{r.label}{s.source && isProvider(s.source) ? <span className="srcbadge">From {PROVIDER[s.source].label}</span> : null}</legend>
                 <div className="scalebtns">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <label key={n}>
                       <input type="radio" name={r.key} value={n} checked={s.text === String(n)}
-                        onChange={() => { setState((st) => ({ ...st, [r.key]: { ...st[r.key], text: String(n) } })); commit(r, String(n)) }} />
+                        onChange={() => { setState((st) => ({ ...st, [r.key]: { ...st[r.key]!, text: String(n) } })); commit(r, String(n)) }} />
                       <span>{n}</span>
                     </label>
                   ))}
@@ -113,12 +77,12 @@ export function MetricDay({ ws, date, rows, readOnly }: { ws: string; date: stri
               <div className="numrow">
                 <label htmlFor={`m-${r.key}`}>
                   {r.label}
-                  {r.source && isProvider(r.source) && s.saved === r.value ? <span className="srcbadge">From {PROVIDER[r.source].label}</span> : null}
+                  {s.source && isProvider(s.source) ? <span className="srcbadge">From {PROVIDER[s.source].label}</span> : null}
                   {r.target !== null ? <span className="small muted mtarget">Target {r.target.toLocaleString('en-GB')}{r.unit ? ` ${r.unit}` : ''}</span> : null}
                 </label>
                 <span className="numfield">
                   <input id={`m-${r.key}`} inputMode="decimal" type="number" step={r.step} min={r.min} max={r.max} disabled={readOnly} placeholder="–"
-                    enterKeyHint="next" value={s.text} onChange={(e) => setState((st) => ({ ...st, [r.key]: { ...st[r.key], text: e.target.value } }))}
+                    enterKeyHint="next" value={s.text} onChange={(e) => setState((st) => ({ ...st, [r.key]: { ...st[r.key]!, text: e.target.value } }))}
                     onBlur={(e) => commit(r, e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
                   {r.unit ? <span className="numunit" aria-hidden="true">{r.unit}</span> : null}

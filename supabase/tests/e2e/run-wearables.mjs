@@ -107,6 +107,7 @@ await shot(a, 'w05-manage', true)
 
 // 4. Check-in autofill on Today for yesterday (WHOOP sleep lands on the wake date).
 const yest = (await q1("select (app.local_today($1::uuid) - 1)::text as d", [ws])).d
+await a.setViewportSize({ width: 820, height: 1000 }) // the tablet and desktop form; the phone's review is in run-mobile.mjs
 await a.goto(`${B}/c/${ws}?date=${yest}`, { waitUntil: 'networkidle' })
 const af = a.locator('.autofill')
 ok('autofill appears above the daily check-in', await af.isVisible())

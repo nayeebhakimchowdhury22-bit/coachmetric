@@ -1,6 +1,7 @@
 // CM18 in-app alerts in a real browser. Run after reset.sh. Invented people only.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
+import { startCheckin } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const B = 'http://localhost:3000'
@@ -32,10 +33,11 @@ ok('bell badge shows the unread count', Number(badge) === await unreadFor('e2e-c
 // 2. Avery sends a check-in on a phone; the coach gets one alert for it, at the end of the unread list.
 const c = await open('avery', 390, 2)
 await c.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+await startCheckin(c)
 const cf = c.locator('form', { has: c.getByRole('button', { name: 'Send to my coach' }) }).locator('fieldset')
 for (let i = 0, n = await cf.count(); i < n; i++) await cf.nth(i).locator('label').first().click()
 await c.getByRole('button', { name: 'Send to my coach' }).click()
-await c.getByText(/Your check-in is with your coach|check-in is done/).first().waitFor()
+await c.getByText(/Your check-in is with your coach|check-in (for .+ )?is done/).first().waitFor()
 const cid = (await db.query("select k.id, k.week_start::text w from public.weekly_checkins k join public.client_profiles c on c.id = k.client_id where c.display_name = 'Avery Example' order by k.submitted_at desc limit 1")).rows[0]
 const n = (await db.query("select count(*)::int n from public.notifications where kind = 'checkin_submitted' and subject_id = $1", [cid.id])).rows[0].n
 ok('one alert per check-in, even though the older function also tried to write one', n === 1, String(n))

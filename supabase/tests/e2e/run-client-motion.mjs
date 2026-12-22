@@ -81,13 +81,13 @@ const cols = await p.locator('.cols2 > div').evaluateAll((els) => els.map((e) =>
 ok('Check-in: form and past check-ins side by side', cols.length === 2 && cols[1] > cols[0] + 400, cols.join(','))
 ok('desktop client pages have no serious accessibility issues', !(await axe(p)).length)
 
-// 9. Phone: one column, no cursor, to-dos above the daily check-in.
+// 9. Phone: one column, no cursor, the Daily log first, then the to-dos.
 const ph = await page({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 await ph.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-const pt = await ph.locator('.tasklist').boundingBox(), pd = await ph.locator('.dailycard').boundingBox()
-ok('phone: to-dos sit above the daily check-in', pt.y + pt.height <= pd.y + 1)
+const pt = await ph.locator('.tasklist').boundingBox(), pd = await ph.locator('#daily').boundingBox()
+ok('phone: to-dos sit below the Daily log', pd.y + pd.height <= pt.y + 1)
 ok('phone: no custom cursor', (await ph.locator('.cursor').count()) === 0)
-ok('phone: the main action spans the full width', (await ph.locator('.hero a.btn').boundingBox()).width > 300)
+ok('phone: a Daily log row spans the full width', (await ph.locator('.dlog-row').first().boundingBox()).width > 300)
 await shot(ph, 'client-phone-today')
 
 // 10. Reduced motion: still and fully visible.

@@ -1,6 +1,7 @@
 // Check-in form builder (CM05/CM06) in a real browser against the local stack. Run after reset.sh. Invented people only.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
+import { startCheckin } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
@@ -47,6 +48,7 @@ ok('published as version 1', await q.getByText('Pilot weekly check-in · v1').fi
 // ---- client fills it in on a phone ----
 const p = await page('avery', 390)
 await p.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+await startCheckin(p)
 ok('client sees the new form', await p.getByText('How hard did training feel?').isVisible())
 await p.locator('fieldset').first().locator('label').first().click()
 await p.locator('.scalerow label').nth(6).click()

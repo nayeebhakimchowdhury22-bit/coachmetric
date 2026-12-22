@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { friendlyError, NOTICE_VERSION } from '@/lib/validation'
-import { type Units } from '@/lib/domain/units'
+import { fromKg, type Units } from '@/lib/domain/units'
 
 // Every action acts as the signed-in person. The database works out which client record is
 // theirs; nothing here passes a client id, role or email from the browser.
@@ -22,10 +22,12 @@ export async function saveMetric(ws: string, metric: string, date: string, input
   if (!p.success) return { ok: false, error: 'Enter a number.' }
   const supabase = await userClient()
   let call
+  let units: Units = 'metric'
   if (p.data.metric === 'weight') {
     // Weight keeps what the person typed and its unit. The database converts pounds to kilograms.
     const { data: w } = await supabase.from('workspaces').select('units').eq('id', p.data.ws).maybeSingle()
-    const unit = ((w?.units as Units) ?? 'metric') === 'imperial' ? 'lb' : 'kg'
+    units = (w?.units as Units) ?? 'metric'
+    const unit = units === 'imperial' ? 'lb' : 'kg'
     call = supabase.rpc('save_weight', {
       ws: p.data.ws, on_date: p.data.date, raw_value: p.data.input, raw_unit: p.data.input === null ? null : unit, expected_version: p.data.v,
     })
@@ -40,7 +42,9 @@ export async function saveMetric(ws: string, metric: string, date: string, input
     if (error.message.includes('conflict')) {
       const { data: cur } = await supabase.from('metric_observations').select('value, version')
         .eq('workspace_id', p.data.ws).eq('metric_key', p.data.metric).eq('local_date', p.data.date).maybeSingle()
-      res.latest = { value: cur ? Number(cur.value) : null, version: cur?.version ?? null }
+      // Weight is stored in kilograms; the form shows the person's own unit.
+      const v = cur ? Number(cur.value) : null
+      res.latest = { value: v !== null && p.data.metric === 'weight' ? fromKg(v, units) : v, version: cur?.version ?? null }
     }
     return res
   }

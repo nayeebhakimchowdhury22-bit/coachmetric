@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
+import { finishWorkout, logRow, rowText, logSet, startCheckin } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
@@ -22,37 +23,36 @@ const shot = (p, n) => p.screenshot({ path: `/tmp/e2e/${n}.png`, fullPage: true 
 const a = await persona('avery'); let p = a.page
 await p.goto(B + '/home', { waitUntil: 'networkidle' }); await p.waitForURL(`**/c/${ws}`)
 ok('client lands on their Today page', p.url().endsWith(`/c/${ws}`))
-ok('weight is off by default', !(await p.locator('#m-weight').count()))
-await p.fill('#m-steps', '7500'); await p.locator('#m-steps').blur()
-await p.getByText('Saved').first().waitFor()
-await p.locator('fieldset', { hasText: 'Energy' }).first().getByText('4', { exact: true }).click()
-await p.waitForTimeout(800)
+ok('weight is off by default', !(await p.locator('#dl-weight').count()))
+await logRow(p, 'steps', 7500)
+await logRow(p, 'energy', 4)
 const today = (await db.query("select value from public.metric_observations o join public.client_profiles c on c.id=o.client_id where c.display_name='Avery Example' and metric_key in ('steps','energy') and local_date = app.local_today(o.workspace_id) order by metric_key")).rows.map((r) => +r.value)
 ok('today steps and energy saved', JSON.stringify(today) === '[4,7500]', JSON.stringify(today))
 await shot(p, '01-client-today')
 // edit a previous day
 const d2 = (await db.query('select (app.local_today($1) - 2)::text d', [ws])).rows[0].d
 await p.goto(`${B}/c/${ws}?date=${d2}`, { waitUntil: 'networkidle' })
-ok('previous day shows stored value', (await p.inputValue('#m-steps')) === '8800')
-await p.fill('#m-steps', '9000'); await p.locator('#m-steps').blur(); await p.getByText('Saved').first().waitFor()
+ok('previous day shows stored value', (await rowText(p, 'steps')).includes('8,800'), await rowText(p, 'steps'))
+await logRow(p, 'steps', 9000)
 const v = (await db.query("select value, version from public.metric_observations where local_date = $1 and metric_key='steps' and value=9000", [d2])).rows
 ok('previous day edited, version bumped', v.length === 1 && v[0].version === 2)
 // stale edit from a second tab -> conflict message, latest value loaded
 const a2 = await persona('avery')
 await a2.page.goto(`${B}/c/${ws}?date=${d2}`, { waitUntil: 'networkidle' })
-await p.fill('#m-steps', '9100'); await p.locator('#m-steps').blur(); await p.getByText('Saved').first().waitFor()
-await a2.page.fill('#m-steps', '5000'); await a2.page.locator('#m-steps').blur()
+await logRow(p, 'steps', 9100)
+await logRow(a2.page, 'steps', 5000, true)
 await a2.page.getByText('changed somewhere else').waitFor()
-ok('second tab gets a conflict and the latest value', (await a2.page.inputValue('#m-steps')) === '9100')
+ok('second tab gets a conflict, the latest value and keeps what was typed', await a2.page.getByText('It now says 9,100').isVisible() && (await a2.page.inputValue('#m-steps')) === '5000')
 await a2.ctx.close()
 // settings: weight on
 await p.goto(`${B}/c/${ws}/settings`, { waitUntil: 'networkidle' })
 await p.getByRole('checkbox', { name: /Body weight/ }).check(); await p.getByText('Saved.').waitFor()
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-ok('weight appears after opting in', (await p.locator('#m-weight').count()) === 1)
+ok('weight appears after opting in', (await p.locator('#dl-weight').count()) === 1)
 // weekly check-in
 await p.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
-for (const fs of await p.locator('form fieldset').all()) await fs.locator('label').first().click()
+await startCheckin(p)
+for (const fs of await p.locator('.cklead form fieldset').all()) await fs.locator('label').first().click()
 await shot(p, '02-client-checkin')
 await p.getByRole('button', { name: 'Send to my coach' }).click()
 await p.getByText(/check-in is with your coach|check-in (for the week of .*)?is done/).first().waitFor()
@@ -60,7 +60,7 @@ ok('weekly check-in sent', true)
 await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
 ok('no programme empty state', await p.getByText("hasn't given you a programme").isVisible())
 await p.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' }); await shot(p, '03-client-progress')
-ok('progress shows steps averages', await p.locator('a.pcard').filter({ hasText: 'Steps' }).filter({ hasNotText: 'Nothing logged yet' }).isVisible())
+ok('progress shows steps averages', /steps/.test(await p.locator('.plead .mchart-value').innerText()))
 // client cannot open coach pages
 await p.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 ok('client cannot open coach pages', await p.getByRole('heading', { name: 'Not found' }).isVisible())
@@ -111,13 +111,17 @@ ok('client list shows both clients', (await q.getByText('Avery Example').isVisib
 // ---- client logs a workout, offline first ----
 await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
 await shot(p, '08-client-train')
+await p.locator('.wk-go').click(); await p.locator('.aw-tick').first().waitFor()
+await logSet(p, 1, { reps: 8 })
 await a.ctx.setOffline(true)
-await p.getByRole('button', { name: 'Save workout' }).click()
+await finishWorkout(p)
 await p.getByText('No connection').waitFor()
 await a.ctx.setOffline(false)
 await p.getByRole('button', { name: 'Save workout' }).click()
 await p.getByText('Workout saved').waitFor()
-await p.getByRole('button', { name: 'Save workout' }).click() // a deliberate second, new workout
+await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
+await p.locator('.wk-go').click(); await p.locator('.aw-tick').first().waitFor()
+await logSet(p, 1, { reps: 8 }); await finishWorkout(p) // a deliberate second, new workout
 await p.getByText('Workout saved').waitFor()
 const n = (await db.query('select count(*)::int n, count(distinct client_request_id)::int r from public.workout_logs')).rows[0]
 ok('offline retry stored once; a new press stores a new workout', n.n === 2 && n.r === 2, JSON.stringify(n))
@@ -138,7 +142,7 @@ await q.goto(`${B}/coach/${ws}/clients/${averyId}?tab=account`, { waitUntil: 'ne
 await q.getByRole('button', { name: 'Archive client' }).click(); await q.getByRole('button', { name: 'Yes, archive' }).click()
 await q.getByRole('button', { name: 'Restore client' }).waitFor()
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
-ok('archived client sees paused notice and read-only inputs', (await p.getByText('paused your account').first().isVisible()) && (await p.locator('#m-steps').isDisabled()))
+ok('archived client sees paused notice and read-only inputs', (await p.locator('.notice', { hasText: 'paused your account' }).isVisible()) && !(await p.locator('#dl-steps, #dl-all').count()) && (await p.locator('.dlog-row').count()) > 0)
 await q.getByRole('button', { name: 'Restore client' }).click(); await q.getByRole('button', { name: 'Archive client' }).waitFor()
 
 // ---- another coach and another client ----
@@ -149,13 +153,13 @@ await o.page.goto(`${B}/coach/${ws}/clients/${averyId}/report`, { waitUntil: 'ne
 ok('other coach cannot open the report', await o.page.getByRole('heading', { name: 'Not found' }).isVisible())
 const b = await persona('blake')
 await b.page.goto(`${B}/c/${ws}/progress`, { waitUntil: 'networkidle' })
-ok('Blake sees an empty progress page, not Avery data', (await b.page.getByText('Nothing logged in the').isVisible()) && (await b.page.locator('a.pcard:not(.empty)').count()) === 0)
+ok('Blake sees an empty progress page, not Avery data', (await b.page.getByText('Nothing logged in the').isVisible()) && (await b.page.locator('.prows a').filter({ hasNotText: 'No entries' }).count()) === 0)
 
 // ---- skip request: Blake asks, the coach approves ----
 await b.page.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
 await b.page.getByText("Can't check in this week?").click()
-await b.page.locator('select').nth(0).selectOption({ index: 0 })
-await b.page.locator('select').nth(1).selectOption('holiday')
+await b.page.locator('.skipcard select').nth(0).selectOption({ index: 0 })
+await b.page.locator('.skipcard select').nth(1).selectOption('holiday')
 await b.page.getByRole('button', { name: 'Ask to skip' }).click()
 await b.page.getByText('waiting for your coach').waitFor()
 ok('client asks to skip a week', true)

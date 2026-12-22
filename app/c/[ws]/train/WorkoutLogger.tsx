@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { logWorkout } from '@/app/actions/client'
@@ -8,13 +8,17 @@ import { DemoVideo } from '@/components/DemoVideo'
 import { fromStoredKg, toStoredKg, rxFacts, usableDraft, doneText, entryUnit, toEntry, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
 import { toLines, toneOf, cap } from '@/lib/app/exercises'
 import type { Unit } from '@/lib/app/weekly'
+import { usePhone } from '@/components/client/use-phone'
+import { ActiveWorkout, SessionList } from '@/components/client/ActiveWorkout'
+import { WorkoutCard } from '@/components/client/WorkoutCard'
 
 type Last = { date: string; sets: { kg: number; reps: number; seconds?: number | null }[] } | null
-export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; video: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null; kg: number | null; last: Last }
+export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; own_cues?: boolean; video: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null; kg: number | null; last: Last }
 export type SessionExercise = {
   exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null
   muscle?: string | null; equipment?: string | null
-  cues?: string | null; video?: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null
+  id?: undefined // an alternative has one; the planned exercise is known by exercise_id
+  cues?: string | null; own_cues?: boolean; video?: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null
   load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null; unit?: Unit; per_side?: boolean
   alternatives: Alt[]; last: Last
 }
@@ -30,6 +34,8 @@ const draftKey = (ws: string, session: string) => `cm-workout-draft:${ws}:${sess
 // Which sets the client ticked off with "Log set", so the set bar knows where they are. Display only:
 // saving still sends every set with reps, exactly as before.
 const doneKey = (ws: string, session: string) => `cm-workout-done:${ws}:${session}`
+// When the current rest ends, so a call or a locked phone doesn't restart it.
+const restKey = (ws: string, session: string) => `cm-workout-rest:${ws}:${session}`
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -43,10 +49,17 @@ const shown = (kg: number | null, unit: LoadUnit) => (kg === null ? '' : String(
 // confirms, so pressing Save again after a dropped connection never creates a second workout.
 export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: string; today: string; sessions: Session[]; suggested: string; chosen?: string }) {
   const router = useRouter()
-  const [sid, setSid] = useState(chosen && sessions.some((s) => s.id === chosen) ? chosen : suggested)
+  // Phones browse sessions on the Train tab and perform one on its own screen (?session=). Wider screens keep both
+  // on one page. Until the width is known nothing is read, so a glance at the list never starts a session's clock.
+  const phone = usePhone()
+  const picked = !!chosen && sessions.some((s) => s.id === chosen)
+  const active = phone !== null && (!phone || picked)
+  const [sid, setSid] = useState(picked ? chosen! : suggested)
   const session = sessions.find((s) => s.id === sid)!
   const blank = (s: Session): SetRow[] => s.exercises.flatMap((x) => Array.from({ length: x.sets }, (_, i) => ({
-    slot: x.exercise_id, set_number: i + 1, kg: shown(x.kg, x.load_unit), reps: toEntry(x.rep_high, entry(x)),
+    slot: x.exercise_id, set_number: i + 1, kg: shown(x.kg, x.load_unit),
+    // On a phone the target is only a hint in an empty box; a rep counts once the client enters it.
+    reps: phone ? '' : toEntry(x.rep_high, entry(x)),
   })))
   const [rows, setRows] = useState<SetRow[]>(() => blank(session))
   const [swaps, setSwaps] = useState<Swaps>({})
@@ -56,11 +69,26 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const [done, setDone] = useState<number[]>([])
   const [restEnd, setRestEnd] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const [ready, setReady] = useState(false)
+  const [unsent, setUnsent] = useState(false)
+  const [finished, setFinished] = useState<{ id: string; exercises: number; sets: number } | null>(null)
+  const [kept, setKept] = useState<Record<string, 'unsent' | 'open'>>({})
   const dirty = useRef(false)
   const slots = (s: Session) => s.exercises.map((x) => ({ exercise_id: x.exercise_id, alternatives: x.alternatives.map((a) => a.id) }))
 
   // Open the session in progress on this phone, unless the person picked one.
   useEffect(() => {
+    if (phone === null) return
+    if (phone) {
+      // The list only says which sessions have sets kept on this phone.
+      const k: Record<string, 'unsent' | 'open'> = {}
+      for (const s of sessions) {
+        if (localStorage.getItem(key(ws, s.id))) k[s.id] = 'unsent'
+        else if (usableDraft(localStorage.getItem(draftKey(ws, s.id)), Date.now(), slots(s))) k[s.id] = 'open'
+      }
+      setKept(k)
+      return
+    }
     if (chosen) return
     let best: { id: string; at: number } | null = null
     for (const s of sessions) {
@@ -69,14 +97,15 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
     }
     if (best && best.id !== sid) setSid(best.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [phone])
 
   useEffect(() => {
+    if (!active) return
     dirty.current = false
     const s = sessions.find((x) => x.id === sid)!
     const saved = localStorage.getItem(key(ws, sid))
     const draft = usableDraft(localStorage.getItem(draftKey(ws, sid)), Date.now(), slots(s))
-    setResumedAt(null)
+    setResumedAt(null); setUnsent(!!saved)
     if (saved) {
       const p = JSON.parse(saved) as { rows: (SetRow & { exercise_id?: string })[]; swaps?: Swaps }
       setRows(p.rows.map((r) => ({ ...r, slot: r.slot ?? r.exercise_id! })))
@@ -92,11 +121,13 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
       const d = JSON.parse(localStorage.getItem(doneKey(ws, sid)) ?? '[]')
       setDone(saved || draft ? (Array.isArray(d) ? d.filter((n: unknown) => Number.isInteger(n)) : []) : [])
     } catch { setDone([]) }
-    setRestEnd(null)
+    const rest = Number(localStorage.getItem(restKey(ws, sid)))
+    setNow(Date.now()); setRestEnd(rest > Date.now() ? rest : null)
+    setReady(true)
     const started = localStorage.getItem(startKey(ws, sid))
     if (!started || Date.now() - Date.parse(started) > 6 * 3600 * 1000) localStorage.setItem(startKey(ws, sid), new Date().toISOString())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ws, sid])
+  }, [ws, sid, active, phone])
 
   // Keep what has been typed on this phone after every change.
   useEffect(() => {
@@ -109,6 +140,10 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
 
   // Rest timer: ticks while running, buzzes once at the end.
   useEffect(() => {
+    if (!ready) return
+    if (restEnd === null) localStorage.removeItem(restKey(ws, sid)); else localStorage.setItem(restKey(ws, sid), String(restEnd))
+  }, [ws, sid, ready, restEnd])
+  useEffect(() => {
     if (restEnd === null) return
     const t = setInterval(() => {
       const n = Date.now()
@@ -119,7 +154,12 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   }, [restEnd])
 
   const exOf = (slot: string) => session.exercises.find((x) => x.exercise_id === slot)!
-  const update = (i: number, field: 'kg' | 'reps', v: string) => { dirty.current = true; setRows((r) => r.map((x, j) => (j === i ? { ...x, [field]: v } : x))) }
+  const update = (i: number, field: 'kg' | 'reps', v: string) => { 
+    dirty.current = true
+    setRows((r) => r.map((x, j) => (j === i ? { ...x, [field]: v }
+      // On a phone a new weight carries on to the sets still to do that had the same weight.
+      : phone && field === 'kg' && j > i && x.slot === r[i]!.slot && !done.includes(j) && x.reps === '' && x.kg === r[i]!.kg ? { ...x, kg: v } : x)))
+  }
   const toggleWarmup = (i: number) => { dirty.current = true; setRows((r) => r.map((x, j) => (j === i ? { ...x, warmup: !x.warmup } : x))) }
   const swap = (slot: string, alt: string) => {
     dirty.current = true
@@ -130,7 +170,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
     setRows((r) => r.map((row) => (row.slot === slot ? { ...row, kg: shown(a ? a.kg : x.kg, x.load_unit) } : row)))
   }
   const startOver = () => {
-    localStorage.removeItem(draftKey(ws, sid)); localStorage.removeItem(doneKey(ws, sid)); localStorage.setItem(startKey(ws, sid), new Date().toISOString())
+    for (const k of [draftKey, doneKey, ...(phone ? [key] : [])]) localStorage.removeItem(k(ws, sid)); setUnsent(false); localStorage.setItem(startKey(ws, sid), new Date().toISOString())
     dirty.current = false; setRows(blank(session)); setSwaps({}); setDone([]); setRestEnd(null); setResumedAt(null); setMsg('Started again. The clock starts now.')
   }
 
@@ -155,16 +195,20 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
       try {
         const r = await logWorkout(ws, requestId, sid, date, sets, localStorage.getItem(startKey(ws, sid)))
         if (!r.ok) return setMsg(r.error)
-        for (const k of [key, startKey, draftKey, doneKey]) localStorage.removeItem(k(ws, sid))
-        dirty.current = false
+        for (const k of [key, startKey, draftKey, doneKey, restKey]) localStorage.removeItem(k(ws, sid))
+        dirty.current = false; setUnsent(false)
+        if (phone) setFinished({ id: r.id, exercises: new Set(sets.map((s) => s.exercise_id)).size, sets: sets.length })
         router.refresh()
         setRows(blank(session)); setSwaps({}); setDone([]); setRestEnd(null); setResumedAt(null)
         setMsg('Workout saved. Nice work.')
       } catch {
+        setUnsent(true)
         setMsg('No connection. Your workout is kept on this phone. Press Save again when you are back online.')
       }
     })
   }
+
+  const info = useMemo(() => Object.fromEntries(sessions.map((s) => [s.id, { name: s.name, exercises: s.exercises.length, sets: s.exercises.reduce((a, x) => a + x.sets, 0) }])), [sessions])
 
   // An alternative already prescribed in this session, or already chosen for another exercise, is not offered.
   const taken = (slot: string) => new Set([...session.exercises.map((x) => x.exercise_id), ...Object.entries(swaps).filter(([s]) => s !== slot).map(([, a]) => a)])
@@ -205,7 +249,19 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const jumpTo = (slot: string) => document.getElementById(`lx-${slot}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <div className="logger">
+    <>
+    {phone === false ? null : picked ? (
+      <ActiveWorkout ws={ws} session={session} ready={ready} rows={rows} done={done} swaps={swaps} update={update} toggleDone={toggleDone} toggleWarmup={toggleWarmup} swap={swap}
+        offered={(x) => x.alternatives.filter((a) => a.id === swaps[x.exercise_id] || !taken(x.exercise_id).has(a.id))}
+        startOver={startOver} submit={submit} pending={pending} msg={msg} resumedAt={resumedAt} unsent={unsent} finished={finished}
+        resting={resting} restLeft={restLeft} addRest={() => setRestEnd((e) => (e ?? Date.now()) + 15000)} skipRest={() => setRestEnd(null)} />
+    ) : (
+      <div className="trainlead ph-only">
+        <WorkoutCard ws={ws} state={{ kind: 'next', session: suggested, when: 'Next session', href: `/c/${ws}/train?session=${suggested}` }} sessions={info} />
+        <SessionList ws={ws} sessions={sessions.map((s) => ({ id: s.id, ...info[s.id]! }))} suggested={suggested} state={kept} />
+      </div>
+    )}
+    {phone === true ? null : <div className="logger dk-only">
       <div className="card lxsession">
         <label htmlFor="session">Session</label>
         <select id="session" value={sid} onChange={(e) => setSid(e.target.value)}>
@@ -346,6 +402,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         <p role="status" aria-live="polite">{msg}</p>
         <button className="btn" type="button" disabled={pending} onClick={submit}>{pending ? 'Saving…' : 'Save workout'}</button>
       </div>
-    </div>
+    </div>}
+    </>
   )
 }

@@ -7,6 +7,7 @@ import { SkipForm } from './SkipForm'
 import { toQuestions, formatAnswer } from '@/lib/app/forms'
 import { ActionTicks } from '@/components/ActionTicks'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
+import { CheckinLead, WeekFold } from '@/components/client/Fold'
 import { TaskRow } from '@/components/client/TaskRow'
 import { Icon } from '@/components/Icon'
 import { loadDailyCheckin } from '@/lib/app/daily-checkin'
@@ -62,6 +63,9 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
 
   const dueLabel = (w: string) => new Date(dueDate(w, day) + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
+  // The newest reply is open on a phone; older weeks are dated rows.
+  const latest = history.data?.find((h) => (Array.isArray(h.checkin_reviews) ? h.checkin_reviews.length : h.checkin_reviews))?.id ?? history.data?.[0]?.id
+  const dayText = `Your check-in day is ${dayName(day)}. This one ${dueDate(open, day) < today ? 'was due on' : 'is due'} ${dueDate(open, day) === today ? 'today' : dueLabel(open)}.`
   const now = daily.strip[daily.strip.length - 1]!
   const state = (icon: Parameters<typeof Icon>[0]['name'], text: string) => (
     <div className="card notice checkstate"><span className="ci" aria-hidden="true"><Icon name={icon} size={20} /></span><p>{text}</p></div>
@@ -69,11 +73,11 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   return (
     <>
       <PageHeader title="Check-in" sub="Log a little every day, and answer your coach's questions once a week." />
-      <div className="cols2">
+      <div className="cols2 ckpage">
       <div>
       {!client.archived_at && daily.rows.length ? (
         <div className="tasklist" style={{ marginBottom: 14 }}>
-          <TaskRow href={`/c/${ws}#daily`} icon={now.state === 'all' ? 'checkCircle' : 'activity'} tone={now.state === 'all' ? 'em' : undefined}
+          <TaskRow href={`/c/${ws}?log=all#daily`} icon={now.state === 'all' ? 'checkCircle' : 'activity'} tone={now.state === 'all' ? 'em' : undefined}
             title={now.state === 'all' ? 'Daily log done' : 'Daily log'}
             sub={now.state === 'all' ? 'Everything is logged for today.' : `${now.logged} of ${now.of} logged today. Tap to fill in the rest.`} />
         </div>
@@ -82,10 +86,10 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       {client.archived_at ? <p className="card notice">Check-ins are paused for your account.</p>
         : submitted ? state('checkCircle', `Your check-in for the week of ${label(open)} is done. The next one is due on ${dueLabel(addDays(open, 7))}.`)
         : skippedOpen ? state('calendar', `Your coach agreed you can skip the week of ${label(open)}. The next check-in is due on ${dueLabel(addDays(open, 7))}.`)
-        : <>
-            <p className="small muted ckdue">Your check-in day is {dayName(day)}. This one {dueDate(open, day) < today ? 'was due on' : 'is due'} {dueDate(open, day) === today ? 'today' : dueLabel(open)}.</p>
+        : <CheckinLead title={`Week of ${label(open)}`} late={dueDate(open, day) < today} due={dayText}>
+            <p className="small muted ckdue dk-only">{dayText}</p>
             <CheckinForm ws={ws} week={open} weekLabel={label(open)} questions={form} />
-          </>}
+          </CheckinLead>}
       {!client.archived_at ? <SkipForm ws={ws} weeks={skipWeeks} requests={skips.data ?? []} /> : null}
       </div>
 
@@ -95,8 +99,8 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       {history.data?.map((h) => {
         const review = Array.isArray(h.checkin_reviews) ? h.checkin_reviews[0] : h.checkin_reviews
         return (
-          <div className="card feedcard" key={h.id}>
-            <div className="spread">
+          <WeekFold key={h.id} title={`Week of ${label(h.week_start)}`} status={review ? 'Feedback' : 'Waiting for coach'} startOpen={h.id === latest || (!!review && !review.acknowledged_at)}>
+            <div className="spread dk-only">
               <strong>Week of {label(h.week_start)}</strong>
               {review ? <span className="sbadge reviewed">Feedback</span> : <span className="sbadge pending">Waiting for coach</span>}
             </div>
@@ -128,7 +132,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
                 {formOf(h.questionnaire_id).map((x) => { const a = h.checkin_answers.find((y) => y.question_key === x.key); return a ? <tr key={x.key}><th scope="row">{x.prompt}</th><td>{formatAnswer(x, a)}</td></tr> : null })}
               </tbody></table>
             </details>
-          </div>
+          </WeekFold>
         )
       })}
       </div>

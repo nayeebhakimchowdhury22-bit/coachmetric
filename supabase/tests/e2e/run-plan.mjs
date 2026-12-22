@@ -69,7 +69,8 @@ const avery = (await db.query("select id from public.client_profiles where displ
 const vid = (await db.query('select id from public.programme_versions where programme_id = $1', [pid])).rows[0].id
 await db.query('insert into public.programme_assignments (workspace_id, client_id, version_id, starts_on) values ($1, $2, $3, $4)', [ws, avery, vid, addDays(today, -1)])
 const upperAId = (await db.query("select id from public.programme_sessions where version_id = $1 and position = 1", [vid])).rows[0].id
-const cctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+// The all-on-one-page logger, as tablets and desktops have it. The phone's workout screen is in run-mobile.mjs.
+const cctx = await browser.newContext({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 2 })
 await cctx.addCookies([{ name: 'sb-127-auth-token', value: cookies.avery, domain: 'localhost', path: '/' }])
 const c = await cctx.newPage(); c.on('pageerror', (e) => errors.push(e.message))
 await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })

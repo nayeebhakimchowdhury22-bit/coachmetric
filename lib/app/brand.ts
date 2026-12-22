@@ -99,6 +99,24 @@ function themeFor(mode: 'light' | 'dark', source: string): ThemeColours {
   }
 }
 
+// The client portal on phones sits on its own surfaces (app/mobile.css), with one accent for the active tab, the
+// chosen day, the main action and completion marks. The accent is the coach's colour, moved only as far as it takes
+// to read on the page, on a card and on the workout surface, which is itself tinted with it.
+export const PHONE_SURFACES = {
+  light: { bg: '#f7f9f8', card: '#ffffff', tintBase: '#ffffff', tint: 0.09 },
+  dark: { bg: '#0d1012', card: '#191e21', tintBase: '#14191b', tint: 0.12 },
+} as const
+export type PhoneAccent = { accent: string; onAccent: string; workout: string }
+export function phoneAccent(mode: 'light' | 'dark', source: string): PhoneAccent {
+  const s = PHONE_SURFACES[mode]
+  const away = mode === 'light' ? '#000000' : '#ffffff'
+  const workout = mix(s.tintBase, source, s.tint)
+  let accent = readable(source, [s.bg, s.card, workout], away).color
+  const base = accent
+  for (let i = 1; i <= 50 && inkOn(accent).ratio < MIN_TEXT; i++) accent = mix(base, away, i / 50)
+  return { accent, onAccent: inkOn(accent).ink, workout }
+}
+
 export type BrandTheme = { light: ThemeColours; dark: ThemeColours; darkSource: string; css: Record<string, string> }
 
 // The dark accent defaults to the brand colour; readable() then lightens it for the dark page if needed.
@@ -109,6 +127,7 @@ export function brandTheme(brand: string, darkAccent?: string | null): BrandThem
   const dark = themeFor('dark', d)
   // The Home banner carries white text, so it uses a shade of the brand colour with room to spare.
   const hero = readable(b, ['#ffffff'], '#000000', 5.5).color
+  const pl = phoneAccent('light', b), pd = phoneAccent('dark', d)
   return {
     light, dark, darkSource: d,
     css: {
@@ -118,6 +137,9 @@ export function brandTheme(brand: string, darkAccent?: string | null): BrandThem
       '--onbtn': `light-dark(${light.onButton}, ${dark.onButton})`,
       '--hero': hero,
       '--heroink': hero,
+      '--ph-acc': `light-dark(${pl.accent}, ${pd.accent})`,
+      '--ph-onacc': `light-dark(${pl.onAccent}, ${pd.onAccent})`,
+      '--ph-work': `light-dark(${pl.workout}, ${pd.workout})`,
     },
   }
 }
