@@ -77,22 +77,25 @@
 .pgb-mini { list-style: none; margin: 0; padding: 10px 14px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* exercises: compact rows divided by hairlines, not a box per exercise */
-.pgb-exlist { list-style: none; margin: 0; padding: 0; display: grid; }
+/* Each exercise is its own card on a recessed tray, with a tinted title bar carrying its number. */
+.pgb-exlist { list-style: none; margin: 0; padding: 14px; display: grid; gap: 16px; background: var(--raise); }
+.pgb-li { min-width: 0; }
 .pgb-exlist[hidden] { display: none; }
-.pgb-ex.planex { margin: 0; padding: 10px 12px 12px 14px; border: 0; border-bottom: 1px solid var(--div); border-radius: 0; background: var(--card); }
-.pgb-ex:focus-within { background: color-mix(in srgb, var(--raise) 45%, var(--card)); }
-.pgb-exhead { display: flex; align-items: flex-start; gap: 10px; }
-.pgb-exnum { display: grid; place-items: center; width: 28px; height: 28px; margin-top: 4px; font-size: 13px; font-weight: 500; flex: none; color: var(--mut); font-variant-numeric: tabular-nums; }
+.pgb-ex.planex { margin: 0; padding: 0 14px 12px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+.pgb-ex.planex:focus-within { border-color: var(--em); }
+.pgb-exhead { display: flex; align-items: flex-start; gap: 10px; margin: 0 -14px; padding: 10px 14px; border-bottom: 1px solid var(--line2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
+  background: color-mix(in srgb, var(--em) 8%, var(--card)); }
+.pgb-exnum { display: grid; place-items: center; width: 28px; height: 28px; margin-top: 4px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; flex: none; background: var(--btn, var(--em)); color: var(--onbtn, var(--onem)); font-variant-numeric: tabular-nums; }
 .pgb-pick { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.pgb-pick select { flex: 1 1 240px; min-width: 0; margin: 0; font-weight: 500; }
+.pgb-pick select { flex: 1 1 240px; min-width: 0; margin: 0; font-weight: 600; background-color: var(--card); }
 .pgb-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pgb-anim { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--r-xs); font-size: 12px; font-weight: 500; background: var(--raise); color: var(--ink2); border: 1px solid var(--line); }
 
-.pgb-rx { list-style: none; margin: 6px 0 0 38px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pgb-rx { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .pgb-rx:empty { display: none; }
 .pgb-rx li { font-size: 13px; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.rxgrid.pgb-fields { margin: 8px 0 0 38px; gap: 8px; }
+.rxgrid.pgb-fields { margin: 8px 0 0; gap: 8px; }
 .pgb-f { padding: 0; }
 .pgb-f > label, .pgb-flabel { display: block; margin: 0 0 4px; font-size: 12.5px; font-weight: 500; color: var(--mut); }
 .pgb-f input, .pgb-f select { margin: 0; background: var(--card); font-variant-numeric: tabular-nums; }
@@ -110,20 +113,21 @@
   .rxgrid > .f-effort.pgb-f { grid-column: span 3; }
 }
 @media (max-width: 599px) {
-  .pgb-rx, .rxgrid.pgb-fields { margin-left: 0; }
   .rxgrid > .f-reps.pgb-f { grid-column: span 4; }
   .rxgrid > .f-sets.pgb-f { grid-column: span 2; }
   .rxgrid > .f-load.pgb-f, .rxgrid > .f-rest.pgb-f { grid-column: span 3; }
   .rxgrid > .f-effort.pgb-f { grid-column: span 4; }
   .rxgrid > .f-tempo.pgb-f { grid-column: span 2; }
   .pgb-f select { padding-left: 8px; padding-right: 22px; }
-  .pgb-ex.planex { padding: 10px; }
+  .pgb-exlist { padding: 10px; gap: 14px; }
+  .pgb-ex.planex { padding: 0 10px 10px; }
+  .pgb-exhead { margin: 0 -10px; padding: 10px; }
   .pgb-shead { padding: 10px; }
   .pgb-tools { margin-left: 0; }
   .pgb-smeta { order: 3; flex-basis: 100%; }
 }
 
-.pgb-more { margin: 8px 0 0 38px; }
+.pgb-more { margin: 8px 0 0; }
 .pgb-more[open] { padding-bottom: 4px; }
 .pgb-more > summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; font-size: 13px; font-weight: 500; color: var(--mut); list-style: none; }
 .pgb-more > summary:hover { color: var(--ink); }
@@ -134,7 +138,6 @@
 .pgb-more .rxgrid { margin-top: 6px; }
 .pgb-more input, .pgb-more select { background: var(--card); }
 .pgb-hint { margin: 6px 0 0; }
-@media (max-width: 599px) { .pgb-more { margin-left: 0; } }
 
 .pgb-add { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; margin: 0; min-height: 40px; padding: 0 14px; border: 0; border-radius: 0;
   background: none; color: var(--em); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
@@ -233,7 +236,7 @@ html:has(.pgb-save) .totop { bottom: 96px; }
 .pgb-rxset { list-style: none; margin: 0; padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 4px 18px; border-bottom: 1px solid var(--div); font-size: 13px; color: var(--ink2); }
 .pgb-rxset .link { margin-left: 6px; }
 .pgb-rxset li:last-child .link { margin-left: 0; }
-.pgb-rxt { margin: 8px 0 0 38px; border-collapse: collapse; width: calc(100% - 38px); max-width: 760px; }
+.pgb-rxt { margin: 8px 0 0; border-collapse: collapse; width: 100%; max-width: 760px; }
 .pgb-rxt th, .pgb-rxt td { padding: 3px 8px 3px 0; text-align: left; font-size: 13px; font-weight: 400; vertical-align: middle; }
 .pgb-rxt thead th { font-size: 12.5px; font-weight: 500; color: var(--mut); }
 .pgb-rxt tbody th span { color: var(--mut); }
@@ -243,7 +246,7 @@ html:has(.pgb-save) .totop { bottom: 96px; }
 .pgb-side { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
 .pgb-side input { width: auto; margin: 0; }
 @media (max-width: 767px) {
-  .pgb-rxt { margin-left: 0; width: 100%; display: block; }
+  .pgb-rxt { display: block; }
   .pgb-rxt thead { display: none; }
   .pgb-rxt tbody, .pgb-rxt tr { display: block; }
   .pgb-rxt tr { display: grid; grid-template-columns: 42px minmax(0, 1fr) 80px 42px; gap: 2px 6px; padding: 6px 0; border-top: 1px solid var(--div); }
