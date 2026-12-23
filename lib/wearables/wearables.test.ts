@@ -22,7 +22,7 @@ test('tokens are sealed with AES-GCM: round trip, bound to the connection, tampe
   assert.doesNotMatch(s, /secret-access-token/)
   assert.equal(open(ring, s, 'conn-1'), 'secret-access-token')
   assert.equal(open(ring, s, 'conn-2'), null, 'a token copied to another connection does not open')
-  const parts = s.split('.'); parts[3] = parts[3]!.slice(0, -2) + (parts[3]!.endsWith('A') ? 'B' : 'A') + parts[3]!.slice(-1)
+  const parts = s.split('.'), body = Buffer.from(parts[3]!, 'base64url'); body[0]! ^= 1; parts[3] = body.toString('base64url') // always a real change
   assert.equal(open(ring, parts.join('.'), 'conn-1'), null)
   assert.equal(open(keyring(Buffer.alloc(32, 9).toString('base64'))!, s, 'conn-1'), null)
   // Key rotation: the old key still opens old values while new ones use the new key.
