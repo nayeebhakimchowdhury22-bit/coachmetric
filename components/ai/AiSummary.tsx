@@ -39,7 +39,7 @@ export function AiSummary({ ws, clientId, stored, weeks, compact = false, titled
           <label className="sr" htmlFor={`ai-per-${clientId}`}>Week</label>
           <select id={`ai-per-${clientId}`} value={period} onChange={(e) => { setPeriod(e.target.value); setRes(null); if (e.target.value !== stored?.period_start) load(e.target.value, false) }} disabled={pending}>
             <option value="sofar">Week so far</option>
-            {!stored ? <option value="last">Last week</option> : null}
+            {!stored || period === 'last' ? <option value="last">Last week</option> : null}
             {weeks.map((w) => <option key={w} value={w}>Week of {short(w)}</option>)}
           </select>
           <button type="button" className="btn small secondary" onClick={() => load(period, !!shown)} disabled={pending}>{pending ? 'Working…' : shown ? 'Refresh' : 'Summarise'}</button>
