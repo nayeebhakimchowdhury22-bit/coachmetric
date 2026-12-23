@@ -26,7 +26,7 @@ export default function Privacy() {
       <table>
         <tbody>
           <tr><th scope="row">Lawful basis</th><td>Contract (providing the service you signed up for), and legitimate interests for security and fraud prevention</td></tr>
-          <tr><th scope="row">How long</th><td>While your account is open, then [adviser to confirm period] after you close it. Billing records are kept for 6 years for tax.</td></tr>
+          <tr><th scope="row">How long</th><td>While your account is open, and for 30 days after you close it. Billing records are kept for 6 years for tax.</td></tr>
         </tbody>
       </table>
 
@@ -47,12 +47,10 @@ export default function Privacy() {
       </p>
       <p>Your coach will tell you how long they keep your information. You can ask them, or us, about it at any time.</p>
 
-      <h2>AI assistance</h2>
+      <h2>Assistance features</h2>
       <p>
-        Coaches can choose to switch on assistance features (called AI assistance in Settings). They are off unless a coach
-        turns them on. The summaries, flags and draft replies are worked out by fixed rules inside CoachMetric from the
-        client’s own records, and nothing is sent to an outside AI provider. If we ever add one, we will update this notice
-        and the list below before we do. Nothing is sent to a client or changed without the coach pressing a button.
+        Optional summaries and flags for coaches are worked out by fixed rules inside CoachMetric. Nothing is sent to an
+        outside AI provider.
       </p>
 
       <h2>Cookies</h2>
@@ -73,15 +71,14 @@ export default function Privacy() {
           <tr><td>WHOOP</td><td>Wearable readings, only where a client has connected their device</td></tr>
         </tbody>
       </table>
-      <p>[Adviser to confirm any transfers outside the UK and EU and the safeguards used.]</p>
+      <p>
+        Some of these providers are based in the United States. Where information goes there, it is protected by the UK
+        Extension to the EU–US Data Privacy Framework or the UK’s approved contract clauses.
+      </p>
       <p>We never sell personal information or use it for advertising.</p>
 
       <h2>Keeping it safe</h2>
-      <p>
-        Every workspace is kept separate in the database, so a coach sees only their own clients. Passwords are
-        stored only as scrambled hashes. Data is encrypted in transit and at rest, and wearable connection keys are sealed with an extra layer of
-        encryption.
-      </p>
+      <p>Each workspace is kept separate, passwords are stored only as scrambled hashes, and data is encrypted in transit and at rest.</p>
 
       <h2>Your rights</h2>
       <p>
@@ -96,6 +93,7 @@ export default function Privacy() {
 
       <h2>Changes to this notice</h2>
       <p>If we change this notice in a way that matters, we’ll tell you in the app or by email before the change applies.</p>
+      <p>Further legal information is available on request from {mail}.</p>
     </LegalPage>
   )
 }

@@ -42,8 +42,8 @@ export default function Terms() {
       <h2>Your clients’ information</h2>
       <p>
         You decide what you collect about your clients and why, and you’re responsible for telling them. We process it only
-        to provide CoachMetric, under our data processing agreement, which forms part of these terms. [Adviser to attach or
-        link the data processing agreement.] See our <a href="/privacy">privacy notice</a> for how we handle information.
+        to provide CoachMetric, under our data processing agreement, which forms part of these terms. We’ll send you a copy
+        on request: email {mail}. See our <a href="/privacy">privacy notice</a> for how we handle information.
       </p>
 
       <h2>Not medical advice</h2>
@@ -60,8 +60,8 @@ export default function Terms() {
 
       <h2>Leaving</h2>
       <p>
-        Before you leave, download each client’s data from their profile. After you close your account we delete your
-        workspace on the schedule in our data processing agreement.
+        After you close your account you can still download each client’s data for 30 days. After that we delete your
+        workspace, except anything the law requires us to keep.
       </p>
 
       <h2>Availability and support</h2>
@@ -77,8 +77,9 @@ export default function Terms() {
       <h2>Changes and law</h2>
       <p>
         We’ll give you at least 30 days’ notice of changes to these terms that affect you. These terms are governed by the
-        law of England and Wales. [Adviser to confirm.]
+        law of England and Wales, and the courts of England and Wales deal with any dispute.
       </p>
+      <p>Further legal information, including our data processing agreement, is available on request from {mail}.</p>
     </LegalPage>
   )
 }
