@@ -17,7 +17,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
     return (
       <>
         <h2 className="sechead">Import a client list</h2>
-        <p className="card notice">Importing is switched off during the pilot. Invite clients one at a time from the Invite page.</p>
+        <p className="card notice">Importing a list isn’t available yet. Invite clients one at a time from the Invite page.</p>
         <p><Link href={`/coach/${ws}/invite`}>← Invite</Link></p>
       </>
     )

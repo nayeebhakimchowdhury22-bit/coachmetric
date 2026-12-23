@@ -79,7 +79,7 @@ h1 { font-size: var(--fs-title); line-height: 1.2; margin: 0 0 12px; }
 p { color: var(--mut); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; margin: 12px 0; box-shadow: none; }
 :where(a:not([class])) { color: var(--em); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a.card { display: block; color: inherit; text-decoration: none; }
+:where(a).card { display: block; color: inherit; text-decoration: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: background var(--d1), border-color var(--d1), color var(--d1), scale var(--d1); min-height: 44px; padding: 10px 16px; border-radius: var(--r-md); border: 1px solid transparent; background: var(--btn, var(--action)); color: var(--onbtn, #fff); font: inherit; font-weight: 500; text-decoration: none; }
 .btn:hover { background: var(--btn, var(--action-hi)); }
 .btn:active { scale: .98; }
@@ -290,6 +290,7 @@ a.statcard:hover { background: color-mix(in srgb, var(--raise) 55%, var(--card))
 .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.1s ease-out forwards; }
 .draw.late { animation-delay: .2s; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .draw { stroke-dashoffset: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .5s ease both; }
 

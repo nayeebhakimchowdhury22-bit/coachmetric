@@ -49,7 +49,7 @@ export default function Terms() {
       <h2>Not medical advice</h2>
       <p>
         CoachMetric is a coaching tool. It does not diagnose, treat or give medical advice, and it isn’t for emergencies.
-        Suggestions from AI assistance are drafts for you to check; you are responsible for what you send your clients.
+        Summaries, flags and draft replies from the optional assistance features in Settings are worked out by fixed rules from your clients’ records. They are drafts for you to check; you are responsible for what you send your clients.
       </p>
 
       <h2>Fair use</h2>

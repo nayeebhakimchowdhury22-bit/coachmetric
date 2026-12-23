@@ -49,10 +49,10 @@ export default function Privacy() {
 
       <h2>AI assistance</h2>
       <p>
-        Coaches can choose to switch on AI assistance. It is off unless they do. When it is on, short summaries of
-        check-in figures are sent to our AI provider to help word suggestions for the coach. Names are replaced with codes
-        first, and emails, free-text answers, private notes and wearable data are never sent. Nothing is sent to a client
-        or changed without the coach pressing a button.
+        Coaches can choose to switch on assistance features (called AI assistance in Settings). They are off unless a coach
+        turns them on. The summaries, flags and draft replies are worked out by fixed rules inside CoachMetric from the
+        client’s own records, and nothing is sent to an outside AI provider. If we ever add one, we will update this notice
+        and the list below before we do. Nothing is sent to a client or changed without the coach pressing a button.
       </p>
 
       <h2>Cookies</h2>
@@ -70,7 +70,6 @@ export default function Privacy() {
           <tr><td>Vercel</td><td>Hosting the app</td></tr>
           <tr><td>Resend</td><td>Sending sign-in codes, invitations, reminders, and notices of new messages, check-in replies and noticeboard posts</td></tr>
           <tr><td>Stripe</td><td>Coach subscription payments</td></tr>
-          <tr><td>Anthropic</td><td>AI assistance, only where a coach has switched it on</td></tr>
           <tr><td>WHOOP</td><td>Wearable readings, only where a client has connected their device</td></tr>
         </tbody>
       </table>
