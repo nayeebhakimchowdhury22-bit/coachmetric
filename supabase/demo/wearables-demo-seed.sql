@@ -15,7 +15,8 @@
 --
 -- Change the workspace id on the next line if you load it into another workspace.
 begin;
-select set_config('demo.ws', '6509c4a7-db94-47a9-946b-b9602de4b95f', true);
+select set_config('demo.ws', coalesce(nullif(current_setting('demo.ws', true), ''), '6509c4a7-db94-47a9-946b-b9602de4b95f'), true),
+       set_config('demo.mail', coalesce(nullif(current_setting('demo.mail', true), ''), 'demo.client'), true);
 
 create function pg_temp.obs(ws uuid, cid uuid, conn uuid, prov text, dev text, metric text, val double precision, ounit text, oval double precision,
   at timestamptz, fin timestamptz, tz text, d date, rec text, q text, det jsonb) returns uuid language plpgsql as $$
@@ -82,7 +83,7 @@ begin
   end if;
   select array_agg(c.id order by c.created_at, c.id) into ids
     from public.client_profiles c join public.memberships mm on mm.id = c.membership_id join auth.users u on u.id = mm.user_id
-   where c.workspace_id = ws and c.archived_at is null and u.email like 'demo.client.%@example.com';
+   where c.workspace_id = ws and c.archived_at is null and u.email like current_setting('demo.mail') || '.%@example.com';
   if coalesce(cardinality(ids), 0) < 20 then raise exception 'Load demo-seed.sql first: found % demo clients, need 20.', coalesce(cardinality(ids), 0); end if;
   perform setseed(0.2026);
   today := app.local_today(ws);

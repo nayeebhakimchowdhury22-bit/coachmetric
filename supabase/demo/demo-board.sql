@@ -7,7 +7,8 @@
 --
 -- Change the workspace id on the next line if you load it into another workspace.
 begin;
-select set_config('demo.ws', '6509c4a7-db94-47a9-946b-b9602de4b95f', true);
+select set_config('demo.ws', coalesce(nullif(current_setting('demo.ws', true), ''), '6509c4a7-db94-47a9-946b-b9602de4b95f'), true),
+       set_config('demo.mail', coalesce(nullif(current_setting('demo.mail', true), ''), 'demo.client'), true);
 
 do $demo$
 declare
@@ -20,7 +21,7 @@ declare
   ans_at timestamptz;
 begin
   if to_regclass('public.board_items') is null then raise exception 'Run paste file 18 (the noticeboard) first.'; end if;
-  select min(u.created_at) into t0 from auth.users u where u.email like 'demo.client.%@example.com';
+  select min(u.created_at) into t0 from auth.users u where u.email like current_setting('demo.mail') || '.%@example.com';
   if t0 is null then raise exception 'Load demo-seed.sql first.'; end if;
   if exists (select 1 from public.board_items b where b.workspace_id = ws and b.title = 'Start here: how your coaching works' and b.created_at = t0) then
     raise exception 'The demo noticeboard is already loaded. Run demo-remove.sql first to load it again.';
@@ -30,7 +31,7 @@ begin
   select m.id into owner from public.memberships m where m.workspace_id = ws and m.role = 'owner' and m.status = 'active' limit 1;
   select array_agg(cp.id order by u.email) into people
     from public.client_profiles cp join public.memberships m on m.id = cp.membership_id join auth.users u on u.id = m.user_id
-   where cp.workspace_id = ws and cp.archived_at is null and u.email like 'demo.client.%@example.com';
+   where cp.workspace_id = ws and cp.archived_at is null and u.email like current_setting('demo.mail') || '.%@example.com';
   select array_agg(distinct a.client_id) into strength
     from public.programme_assignments a join public.programme_versions v on v.id = a.version_id join public.programmes p on p.id = v.programme_id
    where a.client_id = any(people) and p.name = 'Strength block · 12 weeks' and (a.ends_on is null or a.ends_on >= today);

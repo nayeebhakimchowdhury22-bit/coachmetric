@@ -4,7 +4,8 @@
 --
 -- Change the workspace id on the next line if you loaded the demo into another workspace.
 begin;
-select set_config('demo.ws', '6509c4a7-db94-47a9-946b-b9602de4b95f', true);
+select set_config('demo.ws', coalesce(nullif(current_setting('demo.ws', true), ''), '6509c4a7-db94-47a9-946b-b9602de4b95f'), true),
+       set_config('demo.mail', coalesce(nullif(current_setting('demo.mail', true), ''), 'demo.client'), true);
 
 do $demo$
 declare
@@ -12,7 +13,7 @@ declare
   uids uuid[]; mids uuid[]; ids uuid[]; cks uuid[]; t0 timestamptz;
   progs uuid[]; vers uuid[]; habs uuid[];
 begin
-  select array_agg(u.id), min(u.created_at) into uids, t0 from auth.users u where u.email like 'demo.client.%@example.com';
+  select array_agg(u.id), min(u.created_at) into uids, t0 from auth.users u where u.email like current_setting('demo.mail') || '.%@example.com';
   if uids is null then raise notice 'No demo data found.'; return; end if;
   select array_agg(m.id) into mids from public.memberships m where m.workspace_id = ws and m.user_id = any(uids);
   select array_agg(c.id) into ids from public.client_profiles c where c.workspace_id = ws and c.membership_id = any(coalesce(mids, '{}'));
