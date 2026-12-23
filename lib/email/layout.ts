@@ -23,6 +23,7 @@ export type EmailLook = {
   button: { label: string; href: string }
   note?: string             // small line under the button
   footer: string[]          // lines in the footer
+  stop?: string             // unsubscribe page for this kind of email (optional emails only)
 }
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
@@ -31,6 +32,8 @@ const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((
 export const EMAIL_LINE = 'CoachMetric · check-ins and training for coaches and their clients'
 // Who is really writing: helps people, and spam filters, tell our emails from fakes.
 export const SENDER_LINE = `Sent by ${LEGAL.entity}, trading as CoachMetric. Company number ${LEGAL.company}. ${LEGAL.address}.`
+
+export const STOP_LABEL = 'Unsubscribe from these emails'
 
 export function emailColours(brand?: string | null) {
   const t = brandTheme(brand ?? DEFAULT_BRAND)
@@ -106,7 +109,7 @@ ${steps}
 ${l.note ? `<p class="e-muted" style="margin:12px 0 0 0;font-size:13px;line-height:1.5;color:${C.mut};">${esc(l.note)}</p>` : ''}
 </td></tr>
 <tr><td class="e-pad e-faint e-line" style="padding:20px 32px 30px 32px;border-top:1px solid ${C.line};font-size:12px;line-height:1.65;color:${C.faint};text-align:center;">
-${[...l.footer, EMAIL_LINE, SENDER_LINE].map(esc).join('<br>')}
+${l.stop ? `<a href="${esc(l.stop)}" target="_blank" class="e-faint" style="color:${C.faint};text-decoration:underline;">${STOP_LABEL}</a><br>` : ''}${[...l.footer, EMAIL_LINE, SENDER_LINE].map(esc).join('<br>')}
 </td></tr>
 </table></td></tr></table>
 </body></html>`
