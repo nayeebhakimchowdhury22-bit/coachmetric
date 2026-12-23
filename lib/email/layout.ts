@@ -18,6 +18,7 @@ export type EmailLook = {
   kicker: string            // big words in the headline panel, e.g. "You're invited."
   title: string
   intro: string
+  facts?: [string, string][] // label and value rows, before the steps
   steps?: EmailStep[]
   stepsTitle?: string
   button: { label: string; href: string }
@@ -64,6 +65,12 @@ ${l.steps.map((s, i) => {
   }).join('\n')}
 </table>` : ''
 
+  const facts = l.facts?.length ? `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0 0;">
+${l.facts.map(([k, v]) => `<tr><td class="e-muted e-line" style="padding:10px 14px 10px 0;border-bottom:1px solid ${C.line};font-size:13.5px;line-height:1.5;color:${C.mut};vertical-align:top;white-space:nowrap;">${esc(k)}</td>
+<td class="e-fg e-line" style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14.5px;font-weight:600;line-height:1.45;color:${C.ink};vertical-align:top;word-break:break-word;">${esc(v)}</td></tr>`).join('\n')}
+</table>` : ''
+
   return `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
@@ -101,7 +108,7 @@ ${logo ? '' : `<td class="e-fg" style="padding:0 0 0 10px;font-size:15px;font-we
 <tr><td class="e-pad e-fg" style="padding:26px 32px 34px 32px;font-size:15px;line-height:1.55;color:${C.ink};text-align:left;">
 <h1 class="e-fg" style="margin:0;font-size:25px;font-weight:700;letter-spacing:-0.5px;line-height:1.22;color:${C.ink};">${esc(l.title)}</h1>
 <p class="e-muted" style="margin:8px 0 0 0;font-size:16px;line-height:1.55;color:${C.mut};">${esc(l.intro)}</p>
-${steps}
+${facts}${steps}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0 0;"><tr>
 <td align="center" class="e-btn" bgcolor="${c.button}" style="background-color:${c.button};border-radius:10px;">
 <a href="${esc(l.button.href)}" target="_blank" class="e-btn" style="display:block;padding:14px 20px;font-size:15.5px;font-weight:650;line-height:20px;color:${c.onButton};background-color:${c.button};text-decoration:none;text-align:center;border-radius:10px;">${esc(l.button.label)}</a>

@@ -52,6 +52,14 @@ export default function Privacy() {
         outside AI provider.
       </p>
 
+      <h2>If you book a demo</h2>
+      <p>
+        We are the controller. We keep your name, email address, the time you picked, when you said suits you and your time
+        zone, so we can hold the demo and follow it up. Our lawful basis is legitimate interests: answering your request. We
+        delete bookings 12 months after the demo, or sooner if you ask. To stop misuse of the form we also keep a scrambled
+        version of your network address for two days.
+      </p>
+
       <h2>Cookies</h2>
       <p>
         We use only the cookies the app needs to work: one that keeps you signed in, and one that remembers whether you
@@ -65,7 +73,7 @@ export default function Privacy() {
         <tbody>
           <tr><td>Supabase</td><td>Database, sign-in, and storing photos and videos</td></tr>
           <tr><td>Vercel</td><td>Hosting the app</td></tr>
-          <tr><td>Resend</td><td>Sending sign-in codes, invitations, reminders, and notices of new messages, check-in replies and noticeboard posts</td></tr>
+          <tr><td>Resend</td><td>Sending sign-in codes, invitations, demo confirmations, reminders, and notices of new messages, check-in replies and noticeboard posts</td></tr>
           <tr><td>Stripe</td><td>Coach subscription payments</td></tr>
           <tr><td>WHOOP</td><td>Wearable readings, only where a client has connected their device</td></tr>
         </tbody>

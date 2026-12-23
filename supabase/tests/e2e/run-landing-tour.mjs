@@ -32,7 +32,7 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 82
   if (tag !== 'desktop') {
     const btn = p.locator('.mk-menubtn')
     await btn.click()
-    ok(`${tag}: menu lists the sections and Sign in`, (await p.locator('.mk-sheet li').count()) === 7 && (await p.locator('.mk-sheet a[href="/sign-in"]').isVisible()))
+    ok(`${tag}: menu lists the sections, the demo and Sign in`, (await p.locator('.mk-sheet li').count()) === 8 && (await p.locator('.mk-sheet a[href="/sign-in"]').isVisible()))
     await p.keyboard.press('Escape')
     ok(`${tag}: Escape closes the menu and returns focus`, !(await p.locator('.mk-sheet').isVisible()) && await btn.evaluate((e) => e === document.activeElement))
     await btn.click(); await p.locator('.mk-sheet a[href="#pricing"]').click()

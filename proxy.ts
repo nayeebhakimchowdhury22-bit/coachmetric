@@ -5,7 +5,7 @@ import { forwardOldAddress } from '@/lib/old-address'
 
 // Refreshes the session cookie and keeps signed-out visitors away from private pages.
 // Authorisation itself happens in the database; this is only the first gate.
-const PUBLIC = ['/', '/sign-in', '/reset', '/join', '/start', '/privacy', '/terms', '/unsubscribe']
+const PUBLIC = ['/', '/sign-in', '/reset', '/join', '/start', '/privacy', '/terms', '/unsubscribe', '/demo', '/demo/diary', '/demo/diary.ics']
 // Jobs authenticate with a bearer token; Stripe and wearable providers with a signature (see app/api).
 // Unsubscribe links carry their own signature.
 // The wearable connect and callback routes check the signed-in person themselves.

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Archivo } from 'next/font/google'
 import { Logo } from '@/components/Icon'
 import { Effects, BackToTop } from '@/components/Effects'
 import { NavMenu } from '@/components/NavMenu'
@@ -11,14 +10,13 @@ import { MobileMenu } from '@/components/marketing/MobileMenu'
 import { ProductTour } from '@/components/marketing/ProductTour'
 import { TOUR_STOPS } from '@/components/marketing/tour-stops'
 import { ClientJourney } from '@/components/marketing/ClientJourney'
+import { display } from '@/components/marketing/font'
 import { Shot, markOf, type ShotName } from '@/components/marketing/Shot'
 import { CONTACT, LEGAL } from '@/lib/legal'
 import './site.css'
 
 // The public website. Two rules: every picture is a real screen captured from the current app
 // (scripts/marketing/README.md), and only what the app does today is described.
-// Archivo is the website's headline face only; the app itself stays on Inter.
-const display = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-display', display: 'swap' })
 
 const TITLE = 'CoachMetric: online coaching software for personal trainers'
 const DESCRIPTION = 'Manage clients, programmes, nutrition, check-ins and progress in one place, with an app your clients use on their phone. Free for your first 5 clients.'
@@ -110,6 +108,7 @@ export default function Landing() {
                 <a className="mk-btn line" href="#tour">Explore the platform</a>
               </div>
               <p className="mk-fine">Free for your first 5 clients. No credit card required.</p>
+              <p className="mk-demo">Rather be shown round? <Link href="/demo">Book a 15 minute demo</Link></p>
             </div>
           </div>
           <div className="mk-wrap"><HeroStage /></div>
@@ -248,7 +247,7 @@ export default function Landing() {
               <p>Create your account, build a programme and send the invitations. It costs nothing until you need a sixth place.</p>
               <div className="mk-cta">
                 <Link className="mk-btn" href="/start">Get started for free</Link>
-                <a className="mk-btn line" href={`mailto:${CONTACT}`}>Ask us a question</a>
+                <Link className="mk-btn line" href="/demo">Book a demo</Link>
               </div>
             </div>
           </div>
@@ -260,7 +259,7 @@ export default function Landing() {
           <span className="mk-brand"><Logo size={24} /> CoachMetric</span>
           <nav aria-label="Footer">
             {NAV.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
-            <Link href="/sign-in">Sign in</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href={`mailto:${CONTACT}`}>Contact</a>
+            <Link href="/demo">Book a demo</Link><Link href="/sign-in">Sign in</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href={`mailto:${CONTACT}`}>Contact</a>
           </nav>
           <small>© 2026 {LEGAL.entity}, trading as CoachMetric. Company number {LEGAL.company}.</small>
         </div>

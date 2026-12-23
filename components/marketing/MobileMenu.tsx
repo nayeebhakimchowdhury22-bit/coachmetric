@@ -21,7 +21,7 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
         <span className="sr">{open ? 'Close menu' : 'Open menu'}</span><i aria-hidden="true" /><i aria-hidden="true" />
       </button>
       <div id="site-menu" className="mk-sheet" hidden={!open}>
-        <ul>{links.map((l) => <li key={l.href}><a href={l.href} onClick={() => setOpen(false)}>{l.label}</a></li>)}<li><Link href="/sign-in">Sign in</Link></li></ul>
+        <ul>{links.map((l) => <li key={l.href}><a href={l.href} onClick={() => setOpen(false)}>{l.label}</a></li>)}<li><Link href="/demo">Book a demo</Link></li><li><Link href="/sign-in">Sign in</Link></li></ul>
         <Link className="mk-btn" href="/start">Get started for free</Link>
       </div>
     </div>
