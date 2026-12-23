@@ -201,8 +201,10 @@ Live set-up, all on the Choudhury Group Ltd Stripe account:
 
 **Opening paid plans** (founder's decision, once the legal adviser has approved the terms and privacy pages):
 
-1. Make any wording changes the adviser asks for, set `updated` in `lib/legal.ts` to the approval date, merge, and
-   wait for the deployment. Check `/terms` and `/privacy` no longer say "Draft for review".
+1. Make any wording changes the adviser asks for and fill the liability placeholder in `app/terms/page.tsx`. The
+   draft banner doesn't track that one, so `grep -n "\[" app/terms/page.tsx app/privacy/page.tsx` should find only
+   code and comments. Then set `updated` in `lib/legal.ts` to the approval date, merge, and wait for the deployment.
+   Check `/terms` and `/privacy` have no "Draft for review" banner and no [square brackets].
 2. In Stripe (live): both prices active, the webhook enabled, nothing outstanding on the account.
 3. Open. It works at once, with no deployment:
 
