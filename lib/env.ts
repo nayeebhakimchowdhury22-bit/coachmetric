@@ -11,6 +11,9 @@ const schema = z
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
     SUPABASE_SECRET_KEY: z.string().min(20).optional(),
+    // Private Vercel Blob store for the nightly copy of coach video replies (lib/app/video-backup.ts).
+    // Added by Vercel when the store is connected to the project.
+    BLOB_READ_WRITE_TOKEN: z.string().min(20).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
     // 'live' takes real money: the founder's decision, set by hand next to a live key. Otherwise test mode.
     STRIPE_MODE: z.enum(['test', 'live']).default('test'),
