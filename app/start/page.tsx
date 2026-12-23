@@ -57,7 +57,7 @@ export default function Start() {
         <PasswordForm email={email} onDone={() => router.replace('/home')} />
       ) : (
         <form onSubmit={check} className="card" noValidate>
-          <p>We’ve sent a code to {email}. It expires in a few minutes.</p>
+          <p>We’ve sent a code to {email}. It expires in a few minutes. Not there? Look in your Junk or Spam folder.</p>
           <label htmlFor="code">Code</label>
           <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6,10}" maxLength={10} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-describedby="code-msg" />
           <p id="code-msg" role="alert">{msg}</p>
