@@ -35,6 +35,7 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
   and failed saves, the workout screen from start to finish, Check-in, feedback and Progress, then widths from 320 to
   440px, light and dark, three brand colours, long names and larger text. `phone.mjs` holds the shared phone steps and
   `seed-mobile.mjs` the invented data. `SHOTS=<dir>` saves screenshots. Emulated Chromium, not a real phone.
+- `run-landing-tour.mjs`: the public website: menus, hero steps, product tour, full-size view, pricing, FAQs, widths 360 to 1440.
 - `run-emails.mjs`: emails about new messages, sent soon after and not while the conversation is open (setup in its header).
 - `run-meal-plan.mjs`: Nutrition Planning, from the coach's meals to the client's daily answer and the weekly review.
 - `run-new-version.mjs`: an open tab picks up a new release: it reloads on the next page change, or offers a refresh.

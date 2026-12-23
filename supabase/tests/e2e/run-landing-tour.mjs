@@ -1,12 +1,21 @@
-// Landing page tour, pricing and FAQs in a real browser: every tour stop shows a loaded screenshot, the tour
-// advances on its own and stops when a stop is picked, the client slider picks the right plan and cost per client, prices
-// match the founder's price list, cards line up, FAQs open one at a time, and nothing scrolls sideways on phone, tablet or desktop.
+// The public website in a real browser: links and menus go where they say, the hero steps and the product tour
+// follow the tab-list keyboard pattern, every product screen loads, the full-size view opens and closes, the client
+// slider picks the right plan and cost per client, prices match the founder's price list, cards line up, FAQs open one
+// at a time, and nothing scrolls sideways from 360 to 1440 pixels.
 // Signed-out page; needs only the app running. Run after reset.sh like the other suites.
 import { chromium } from 'playwright'
 const B = 'http://localhost:3000'
 const errors = [], results = []
 const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`)
 const browser = await chromium.launch()
+const loadAll = (p) => p.evaluate(async () => {
+  const all = [...document.querySelectorAll('.mk img')]
+  for (const i of all) i.loading = 'eager'
+  await Promise.all(all.map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r })))
+  return { n: all.length, broken: all.filter((i) => !i.naturalWidth).map((i) => i.currentSrc), noAlt: all.filter((i) => !i.alt).length }
+})
+const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
+const STOPS = ['clients', 'checkins', 'programmes', 'workouts', 'progress', 'nutrition', 'messages']
 
 for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 820, height: 1180 }, 'tablet'], [{ width: 390, height: 844 }, 'phone']]) {
   const ctx = await browser.newContext({ viewport: vp })
@@ -14,29 +23,51 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 82
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
   await p.goto(B + '/', { waitUntil: 'networkidle' })
-  ok(`${tag}: nav links to tour, pricing and FAQs`, tag === 'phone' || (await p.locator('.lnavlinks a[href="#tour"], .lnavlinks a[href="#pricing"], .lnavlinks a[href="#faq"]').count()) === 3)
+
+  // Links and menus
+  ok(`${tag}: one h1`, (await p.locator('h1').count()) === 1)
+  ok(`${tag}: main buttons go to /start and the tour`, (await p.locator('.mk-hero .mk-cta a').evaluateAll((a) => a.map((x) => x.getAttribute('href')).join())) === '/start,#tour')
+  const missing = await p.evaluate(() => [...document.querySelectorAll('.mk a[href^="#"]')].map((a) => a.getAttribute('href')).filter((h) => !h.startsWith('#tour-') && !document.querySelector(h)))
+  ok(`${tag}: every link on the page has a target`, !missing.length, missing.join())
+  if (tag !== 'desktop') {
+    const btn = p.locator('.mk-menubtn')
+    await btn.click()
+    ok(`${tag}: menu lists the sections and Sign in`, (await p.locator('.mk-sheet li').count()) === 7 && (await p.locator('.mk-sheet a[href="/sign-in"]').isVisible()))
+    await p.keyboard.press('Escape')
+    ok(`${tag}: Escape closes the menu and returns focus`, !(await p.locator('.mk-sheet').isVisible()) && await btn.evaluate((e) => e === document.activeElement))
+    await btn.click(); await p.locator('.mk-sheet a[href="#pricing"]').click()
+    await p.waitForFunction(() => Math.abs(document.querySelector('#pricing').getBoundingClientRect().top) < 120, null, { timeout: 5000 }).catch(() => {}) // smooth scrolling takes a moment
+    ok(`${tag}: choosing a section closes the menu and goes there`, !(await p.locator('.mk-sheet').isVisible()) && await p.locator('#pricing').evaluate((e) => Math.abs(e.getBoundingClientRect().top) < 120))
+  }
+
+  // Hero: three steps, moved on by the visitor
+  const steps = p.locator('.mk-steps [role=tab]')
+  ok(`${tag}: hero opens on the first of three steps`, (await steps.count()) === 3 && (await steps.nth(0).getAttribute('aria-selected')) === 'true')
+  await steps.nth(2).click()
+  ok(`${tag}: a step shows the coach's and the client's screen`, (await p.locator('.mk-moment:visible').count()) === 1 && (await p.locator('.mk-moment:visible img').count()) === 2)
 
   // Tour
-  await p.locator('#tour').scrollIntoViewIfNeeded()
-  const stops = p.locator('.tourrail button')
-  ok(`${tag}: nine tour stops`, (await stops.count()) === 9)
-  const imgs = await p.evaluate(async () => {
-    const all = [...document.querySelectorAll('.tourshot img')]
-    for (const i of all) i.loading = 'eager'
-    await Promise.all(all.map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r })))
-    return { n: all.length, broken: all.filter((i) => !i.naturalWidth).map((i) => i.currentSrc) }
-  })
-  ok(`${tag}: tour screenshots load`, imgs.n === 10 && !imgs.broken.length, `${imgs.n} images ${imgs.broken.join(' ')}`)
-  ok(`${tag}: tour starts on the first stop`, (await stops.nth(0).getAttribute('aria-current')) === 'step')
-  await p.waitForTimeout(7200)
-  ok(`${tag}: tour moves on by itself`, (await stops.nth(1).getAttribute('aria-current')) === 'step')
-  await stops.nth(8).click()
-  ok(`${tag}: picking a stop shows it`, (await p.locator('.tourshot.on.phones').count()) === 1 && /phone/.test(await p.locator('.tourstage figcaption').innerText()))
-  ok(`${tag}: picking a stop pauses the tour`, /Play the tour/.test(await p.locator('.tourplay').innerText()))
-  await p.waitForTimeout(7000)
-  ok(`${tag}: paused tour stays put`, (await stops.nth(8).getAttribute('aria-current')) === 'step')
-  await stops.nth(8).press('ArrowRight')
-  ok(`${tag}: arrow keys move between stops`, (await stops.nth(0).getAttribute('aria-current')) === 'step')
+  const tabs = p.locator('.mk-tabs [role=tab]')
+  ok(`${tag}: seven tour areas`, (await tabs.count()) === 7)
+  await tabs.nth(6).click(); await tabs.nth(6).press('ArrowRight')
+  ok(`${tag}: arrow keys move between areas and wrap`, (await tabs.nth(0).getAttribute('aria-selected')) === 'true' && await tabs.nth(0).evaluate((e) => e === document.activeElement))
+  await tabs.nth(0).press('End')
+  ok(`${tag}: End goes to the last area, one panel showing`, (await tabs.nth(6).getAttribute('aria-selected')) === 'true' && (await p.locator('.mk-stop:visible').count()) === 1 && await p.locator('#tour-p-messages').isVisible())
+  ok(`${tag}: only the chosen tab is in the tab order`, (await tabs.evaluateAll((t) => t.map((x) => x.tabIndex).join())) === '-1,-1,-1,-1,-1,-1,0')
+  const imgs = await loadAll(p)
+  ok(`${tag}: product screens load and are described`, imgs.n >= 25 && !imgs.broken.length && !imgs.noAlt, `${imgs.n} images ${imgs.broken.join(' ')}`)
+  await p.locator('#tour-p-messages .mk-zoom').click()
+  const dlg = p.locator('#tour-p-messages dialog')
+  ok(`${tag}: full-size view opens`, await dlg.isVisible() && await dlg.locator('img').evaluate((i) => i.decode().then(() => i.naturalWidth >= 1600)))
+  await p.keyboard.press('Escape')
+  ok(`${tag}: Escape closes it and returns focus`, !(await dlg.isVisible()) && await p.locator('#tour-p-messages .mk-zoom').evaluate((e) => e === document.activeElement))
+
+  // Client phones
+  const row = p.locator('.mk-journey ol'), next = p.getByRole('button', { name: 'Later screens' })
+  await row.scrollIntoViewIfNeeded()
+  ok(`${tag}: eight client screens, starting at the first`, (await row.locator('li').count()) === 8 && await p.getByRole('button', { name: 'Earlier screens' }).isDisabled())
+  await next.click(); await p.waitForTimeout(700)
+  ok(`${tag}: the arrow moves the screens on`, (await row.evaluate((e) => e.scrollLeft)) > 100)
 
   // Pricing
   await p.locator('#pricing').scrollIntoViewIfNeeded(); await p.waitForTimeout(1300)
@@ -87,16 +118,38 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 82
   await faqs.nth(0).locator('summary').click(); await faqs.nth(2).locator('summary').click()
   ok(`${tag}: one FAQ open at a time`, (await p.locator('.faq[open]').count()) === 1 && (await faqs.nth(2).getAttribute('open')) !== null)
 
-  ok(`${tag}: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  ok(`${tag}: no sideways scroll`, await fits(p))
   await ctx.close()
 }
 
-// Reduced motion: the tour does not play by itself.
+// Other widths, phone on its side, and links straight to one tour area.
+await Promise.all([[360, 740], [768, 1024], [844, 390], [1024, 768], [1080, 800]].map(async ([width, height]) => {
+  const ctx = await browser.newContext({ viewport: { width, height } }), p = await ctx.newPage()
+  const stop = STOPS[width % 7]
+  await p.goto(`${B}/#tour-${stop}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(900)
+  ok(`${width}px: no sideways scroll`, await fits(p))
+  ok(`${width}px: link to #tour-${stop} opens that area`, await p.locator(`#tour-p-${stop}`).isVisible())
+  const cut = await p.evaluate(() => [...document.querySelectorAll('.mk-nav a, .mk-nav button, .mk-btn, .plan2 .btn')].filter((e) => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1)).map((e) => e.textContent.trim()))
+  ok(`${width}px: no button or menu text is cut off`, !cut.length, cut.join())
+  await ctx.close()
+}))
+
+// Without scripts the page still says what it is, and shows prices and answers.
 {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  const p = await ctx.newPage()
-  await p.goto(B + '/#tour', { waitUntil: 'networkidle' }); await p.waitForTimeout(7200)
-  ok('reduced motion: tour stays on the first stop', (await p.locator('.tourrail button').nth(0).getAttribute('aria-current')) === 'step')
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false }), p = await ctx.newPage()
+  await p.goto(B + '/')
+  ok('no scripts: headline, first screens, prices and FAQs are there', await p.locator('h1').isVisible() && await p.locator('.mk-moment img').first().isVisible() && await p.locator('.plan2').first().isVisible() && await p.locator('.faq').first().isVisible())
+  ok('no scripts: Get started goes to /start', (await p.locator('.mk-hero .mk-btn').first().getAttribute('href')) === '/start')
+  await ctx.close()
+}
+
+// What a shared link shows, and that the page stays out of search until the founder wants it found.
+{
+  const ctx = await browser.newContext(), p = await ctx.newPage(); await p.goto(B + '/')
+  const og = await p.locator('meta[property="og:image"]').getAttribute('content'), res = await p.request.get(B + new URL(og).pathname)
+  ok('link preview picture loads', res.status() === 200 && /jpeg/.test(res.headers()['content-type']), og)
+  ok('page has a description', ((await p.locator('meta[name=description]').getAttribute('content')) ?? '').length > 60)
+  ok('still hidden from search engines', /noindex/.test(await p.locator('meta[name=robots]').getAttribute('content')))
   await ctx.close()
 }
 await browser.close()

@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { Icon } from './Icon'
-import type { PhotoKey } from '@/lib/photos'
 
 // One heading block for every coach page: breadcrumbs (the parent pages), title, an optional short line
 // of context, and the page's own buttons on the right (they wrap underneath on narrow screens).
@@ -41,7 +40,7 @@ export function PageHeader({ title, sub, actions, back, crumbs, badge, children 
 // `photo` is accepted for older callers and ignored: empty states carry an icon, a title and the next step only.
 export function EmptyState({ icon = 'inbox', photo, title, children, action }: {
   icon?: Parameters<typeof Icon>[0]['name']
-  photo?: PhotoKey
+  photo?: string
   title: string
   children?: React.ReactNode
   action?: React.ReactNode
