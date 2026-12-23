@@ -2,11 +2,11 @@
 // The database decides who is due and re-checks each email just before it goes out.
 // This module talks to the database only through the four job functions, using the job token.
 import { reminderEmail, type ReminderKind } from './reminders.ts'
-import { activityEmail, isActivity, type ActivityContext, type ActivityKind } from './activity.ts'
+import { activityEmail, isActivity, planEmail, type ActivityContext, type ActivityKind, type PlanChange } from './activity.ts'
 import { sendViaResend } from './resend.ts'
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
-type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind; attempts: number } & Partial<ActivityContext>
+type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind | 'plan_changed'; attempts: number; plan?: PlanChange | null } & Partial<ActivityContext>
 
 export type JobSummary = {
   queued: number; claimed: number; accepted: number; failed: number; skipped: 'email_not_configured' | null
@@ -39,7 +39,9 @@ export async function runEmailJob(opts: {
     s.claimed += rows.length
     for (const r of rows) {
       const at = Date.now()
-      const mail = isActivity(r.kind)
+      if (r.kind === 'plan_changed' && !r.plan) throw new Error('plan email without its plan')
+      const mail = r.kind === 'plan_changed' ? planEmail(r.workspace_id ?? '', r.plan!, opts.origin)
+        : isActivity(r.kind)
         ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null }, opts.origin)
         : reminderEmail(r.kind, opts.origin)
       const res = await sendViaResend({
