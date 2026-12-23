@@ -31,7 +31,7 @@ export function InviteForm({ workspaceId, defaultEmail = '' }: { workspaceId: st
       {link ? (
         <div className="card" role="status">
           <p>{emailed
-            ? "Invitation emailed. If it doesn't arrive, ask them to check spam, or send them this link yourself. It's shown only once."
+            ? "Invitation emailed. If it doesn't arrive, ask them to look in Junk or Spam and mark it as not junk, or send them this link yourself. It's shown only once."
             : "Invitation created, but we couldn't email it. Copy this link and send it to your client yourself. It's shown only once."}</p>
           <code className="wrap">{link}</code>
         </div>
