@@ -135,10 +135,13 @@
 
 /* The client's daily Yes or No, as the coach reads it. */
 .mans { list-style: none; margin: 0; padding: 0; }
-.mans li { display: grid; grid-template-columns: 6.5rem 3.5rem minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 10px 16px; font-size: 14px; }
+.mans li { display: grid; grid-template-columns: 6.5rem 4.2rem minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 10px 16px; font-size: 14px; }
 .mans li + li { border-top: 1px solid var(--line); }
 .mans-d { font-variant-numeric: tabular-nums; }
 .mans li > .small.muted:nth-child(2) { grid-column: 2 / -1; }
+.mans-m { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--mut); font-size: 13.5px; }
+.mans-m b { font-weight: 600; color: var(--ink); }
+.mans-m .no, .mans-m .no b { color: var(--down); }
 .mans p { grid-column: 2 / -1; margin: 0; color: var(--ink) !important; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 560px) { .mans li { grid-template-columns: 5.6rem minmax(0, 1fr); } .mans li > .small.muted:nth-child(3) { grid-column: 2 / -1; } }
 
@@ -147,13 +150,17 @@
 .pm li { display: grid; gap: 3px; padding: 10px 14px; font-size: 15px; }
 .pm li + li { border-top: 1px solid var(--line); }
 .pm strong { font-weight: 600; }
+.pm-m { display: grid; gap: 3px; min-width: 0; }
+.pm .mealq-opts { grid-template-columns: repeat(2, minmax(64px, 1fr)); margin-top: 6px; }
+.pm .mealq-opts span { min-height: 44px; font-size: 15px; }
+@media (min-width: 640px) { .pm li:not(.pm-t) { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; } .pm .mealq-opts { margin: 0; } }
 .pm-f { overflow-wrap: anywhere; white-space: pre-wrap; }
 .pm-n { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .pm-n b { font-weight: 600; color: var(--ink); }
 .pm-t { background: var(--raise); border-radius: 0 0 11px 11px; }
 .mealq { display: grid; gap: 16px; }
 .mealq fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.mealq legend, .mealq-c > span { display: block; padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+.mealq legend, .mealq-q, .mealq-c > span { display: block; padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
 .mealq em { font-style: normal; font-weight: 400; color: var(--mut); }
 .mealq-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mealq-opts label { position: relative; margin: 0 !important; cursor: pointer; }
@@ -164,6 +171,7 @@
 .mealq-opts input:focus-visible + span { outline: 2px solid var(--action); outline-offset: 2px; }
 .mealq-opts input:disabled { cursor: default; }
 .mealq fieldset:disabled .mealq-opts span { opacity: .6; }
+.mealq .mealq-q { margin: 0 0 8px; color: var(--ink); }
 .mealq-c { display: block; margin: 0; }
 .mealq-c textarea { width: 100%; margin: 0; }
 .mealq-none { margin: 0; color: var(--mut); font-size: 15px; }

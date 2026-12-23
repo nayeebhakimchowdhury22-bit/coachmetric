@@ -3,7 +3,7 @@ import '@/app/nutrition.css'
 import { loadCoach } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
 import { paged } from '@/lib/app/paged'
-import { mealCount, planTotals, type DayType, type PlanMeal } from '@/lib/app/meal-plan'
+import { mealCount, mealTally, planTotals, type DayType, type PlanMeal } from '@/lib/app/meal-plan'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { initials } from '@/components/clients/bits'
 import { Icon } from '@/components/Icon'
@@ -18,11 +18,11 @@ export default async function NutritionPlanning({ params, searchParams }: { para
   const [clients, plans, answers] = await Promise.all([
     paged<{ id: string; display_name: string }>((a, b) => supabase.from('client_profiles').select('id, display_name').eq('workspace_id', ws).is('archived_at', null).order('display_name').order('id').range(a, b)),
     paged<{ client_id: string; day_type: DayType; meals: PlanMeal[] }>((a, b) => supabase.from('meal_plans').select('client_id, day_type, meals').eq('workspace_id', ws).is('ends_on', null).order('id').range(a, b)),
-    paged<{ client_id: string; adhered: boolean }>((a, b) => supabase.from('meal_adherence').select('client_id, adhered').eq('workspace_id', ws).gte('local_date', addDays(today, -6)).order('client_id').order('local_date').range(a, b)),
+    paged<{ client_id: string; adhered: boolean; meals_kept: boolean[] | null }>((a, b) => supabase.from('meal_adherence').select('client_id, adhered, meals_kept').eq('workspace_id', ws).gte('local_date', addDays(today, -6)).order('client_id').order('local_date').range(a, b)),
   ])
   const meals = new Map(plans.map((p) => [`${p.client_id}:${p.day_type}`, p.meals]))
-  const week = new Map<string, { yes: number; of: number }>()
-  for (const a of answers) { const w = week.get(a.client_id) ?? { yes: 0, of: 0 }; w.of++; if (a.adhered) w.yes++; week.set(a.client_id, w) }
+  const week = new Map<string, typeof answers>()
+  for (const a of answers) week.set(a.client_id, [...(week.get(a.client_id) ?? []), a])
   const planned = new Set(plans.map((p) => p.client_id))
   const shown = clients.filter((c) => c.display_name.toLowerCase().includes(q.toLowerCase()))
   const Plan = ({ id, type }: { id: string; type: DayType }) => {
@@ -31,7 +31,7 @@ export default async function NutritionPlanning({ params, searchParams }: { para
   }
   return (
     <>
-      <PageHeader title="Nutrition Planning" sub="Set each client’s meals for training and non-training days. They say each day whether they stuck to them." />
+      <PageHeader title="Nutrition Planning" sub="Set each client’s meals for training and non-training days. They say each day whether they stuck to each one." />
       {!clients.length ? (
         <section className="card"><EmptyState icon="utensils" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}><Icon name="userPlus" size={15} /> Invite a client</Link>}>
           <p>Once a client joins, you can plan their meals here.</p></EmptyState></section>
@@ -54,7 +54,7 @@ export default async function NutritionPlanning({ params, searchParams }: { para
                       <strong>{c.display_name}</strong>
                       <span className="nplc"><span className="npll">Training day</span><span><Plan id={c.id} type="training" /></span></span>
                       <span className="nplc"><span className="npll">Non-training day</span><span><Plan id={c.id} type="rest" /></span></span>
-                      <span className="nplc"><span className="npll">Stuck to it, 7 days</span><span>{w ? <>{w.yes} of {w.of} <span className="muted">answered</span></> : <span className="muted">No answers</span>}</span></span>
+                      <span className="nplc"><span className="npll">Stuck to it, 7 days</span><span>{w ? mealTally(w).text : <span className="muted">No answers</span>}</span></span>
                       <Icon name="chevron" size={16} />
                     </Link>
                   </li>
