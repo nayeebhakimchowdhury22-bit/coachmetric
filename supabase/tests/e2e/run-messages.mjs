@@ -213,6 +213,51 @@ ok('a failed send leaves messages off and keeps the text', offAgain === false &&
 await db.query('drop trigger e2e_block on public.messages')
 await db.query('drop function public.e2e_block()')
 
+// 12. A long conversation on a phone: it opens at the newest message with the message box above the tab bar, a swipe
+// over the messages scrolls the page, and sending keeps both in view.
+await db.query('update public.message_threads set enabled = true where client_id = $1', [avery])
+await db.query(`insert into public.messages (workspace_id, client_id, from_coach, sender_id, body, created_at)
+  select $1, $2, i % 2 = 0, (select sender_id from public.messages where client_id = $2 and from_coach limit 1), 'Earlier message ' || i, now() - (31 - i) * interval '5 hours' from generate_series(1, 30) i`, [ws, avery])
+for (const who of ['coach', 'avery']) for (const vp of [{ width: 440, height: 720 }, { width: 375, height: 560 }]) {
+  const at = `${who === 'coach' ? 'coach' : 'client'} ${vp.width}x${vp.height}`
+  const p = await page(who, vp)
+  const place = () => p.evaluate(() => {
+    const r = (s) => [...document.querySelectorAll(s)].at(-1).getBoundingClientRect()
+    const nav = r('.nav').top, box = r('.chat .composer'), last = r('.bubble')
+    const send = r('.sendbtn'), hit = document.elementFromPoint(send.x + send.width / 2, send.y + send.height / 2)
+    return { ok: box.bottom <= nav + 1 && last.bottom <= box.top + 1 && last.top >= 0 && !!hit?.closest('.sendbtn'), y: scrollY, boxUp: box.bottom <= nav + 1, text: JSON.stringify({ nav, box: [box.top, box.bottom], last: [last.top, last.bottom] }) }
+  })
+  if (who === 'coach') { // arrive the way a person does, from the list
+    await p.goto(`${B}/coach/${ws}/messages`, { waitUntil: 'networkidle' })
+    await p.locator('.thread').filter({ hasText: 'Avery Example' }).tap()
+    await p.waitForURL(`**/messages/${avery}`)
+  } else await p.goto(`${B}/c/${ws}/messages`, { waitUntil: 'networkidle' })
+  await p.locator('#cm-msg').waitFor(); await p.waitForTimeout(500)
+  const open = await place()
+  ok(`${at}: opens at the newest message with the message box in reach`, open.ok, open.text)
+  await shot(p, `m12-${at.replace(' ', '-')}`)
+  const touch = await p.context().newCDPSession(p)
+  const swipe = async (dy) => {
+    const x = Math.round(vp.width / 2), from = Math.round(vp.height * (dy > 0 ? .3 : .75)), steps = 10
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] })
+    for (let i = 1; i <= steps; i++) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from + dy * i / steps }] }); await p.waitForTimeout(16) }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await swipe(220); await p.waitForTimeout(300)
+  const up = await place()
+  ok(`${at}: swiping over the messages scrolls the page, message box stays`, up.y < open.y - 100 && up.boxUp, `${open.y} to ${up.y}`)
+  for (let i = 0; i < 4; i++) await swipe(-220)
+  await p.waitForTimeout(300)
+  const bottom = await p.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2)
+  ok(`${at}: a swipe reaches the bottom of the page`, bottom)
+  await p.locator('#cm-msg').fill('Sent from a phone')
+  await p.locator('.sendbtn').tap()
+  await p.waitForFunction(() => document.querySelector('#cm-msg').value === ''); await p.waitForTimeout(900)
+  const sent = await place()
+  ok(`${at}: after sending, the new message and the message box are both in view`, sent.ok, sent.text)
+  await p.context().close()
+}
+
 ok('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 console.log(results.join('\n'))
 console.log(results.some((x) => x.startsWith('FAIL')) ? 'SOME FAILED' : 'ALL PASSED')
