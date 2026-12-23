@@ -119,6 +119,27 @@ if (process.env.SENT) { // the file a mocked api.resend.com writes to (see run-e
   ok('the job emails the plan they are on now', mail.length === 1 && /now on Elite/.test(mail[0].subject), mail.map((m) => m.subject).join(' | '))
 }
 
+// Overseas sales through Stripe (STRIPE_OVERSEAS). Run the suite once without it and once with OVERSEAS=1 and a
+// second app on port 3001 started with STRIPE_OVERSEAS=on. The app above, with it off, must never ask.
+ok('switched off: nobody is asked where they are based, and every sale is ours', s.checkout.every((c) => c['managed_payments[enabled]'] === 'false'))
+if (process.env.OVERSEAS) {
+  await fetch(`${STUB}/__reset`, { method: 'POST' })
+  await db.query("update public.workspace_subscriptions set plan = 'starter', status = 'active', provider_customer_ref = null, provider_subscription_ref = null, price_ref = null where workspace_id = $1", [ws])
+  const o = await as('coach')
+  const there = async () => { await o.goto(`http://localhost:3001/coach/${ws}/billing`, { waitUntil: 'networkidle' }); await o.getByRole('button', { name: 'Subscribe to Pro' }).click() }
+  await there(); await o.getByRole('group', { name: 'Where is your business based?' }).waitFor()
+  ok('switched on: asks first, before going to Stripe', (await stats()).checkout.length === 0)
+  await shot(o, '7-where-based.png')
+  await o.getByRole('button', { name: 'United Kingdom' }).click(); await o.waitForURL(/\/page\//)
+  const uk = JSON.stringify((await stats()).checkout[0])
+  ok('a UK coach gets exactly the same checkout as before', uk.replaceAll('localhost:3001', 'localhost:3000') === JSON.stringify(paid), uk)
+  await there(); await o.getByRole('button', { name: 'Outside the UK' }).click(); await o.waitForURL(/\/page\//)
+  const away = (await stats()).checkout[1]
+  ok('outside the UK Stripe is the seller', away['managed_payments[enabled]'] === 'true' && !Object.keys(away).some((k) => /automatic_tax|adaptive_pricing|payment_method_types/.test(k)), JSON.stringify(away))
+  await o.getByRole('button', { name: 'Confirm' }).click(); await o.waitForURL(/chose=/)
+  ok('the plan starts as usual', (await row()).plan === 'professional' && (await row()).price_ref === 'price_StubPro')
+}
+
 const phone = await as('coach', { width: 390, height: 844 })
 await phone.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' })
 ok('no sideways scrolling on a phone', await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

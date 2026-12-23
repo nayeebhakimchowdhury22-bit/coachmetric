@@ -194,6 +194,21 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
 | Cancelled at period end | Everything until the period ends |
 | Ended | Moves to free Starter. Clients over 5 stay and keep working; adding more waits for room |
 
+**Coaches outside the UK (built, switched OFF).** With `STRIPE_OVERSEAS=on`, "Subscribe" first asks whether the
+business is in the UK. UK coaches get the checkout described above, unchanged. Everyone else gets Stripe's Managed
+Payments: Stripe is the seller, adds and pays over VAT or sales tax, shows local prices and answers payment questions,
+for an extra 3.5% a payment. The answer is the coach's own; nothing checks it. It applies to new subscriptions only:
+one that has started keeps its seller until it is cancelled. Before switching it on:
+
+1. The tax adviser agrees to the route, and the legal adviser to selling abroad.
+2. The founder reads and accepts Stripe's Managed Payments terms (Stripe, Settings > Managed Payments).
+3. Both live products get the tax code `txcd_10103001` (software as a service, business use). The live prices have no
+   tax setting, so tax is added on top unless the account's "Include tax in prices" setting says otherwise.
+4. The terms page stops saying no VAT is charged to anyone and says who the seller is outside the UK.
+5. In Stripe's test mode on a preview deployment, with `STRIPE_OVERSEAS=on`: pay from a US and an EU address, then
+   switch Pro to Elite, open "Manage billing" and cancel. Plan switching on a Managed Payments subscription is untested.
+6. Set `STRIPE_OVERSEAS=on` for Production in Vercel and redeploy. To undo, set it to `off` and redeploy.
+
 **Live payments.** Production has used live Stripe since 23 Dec 2026 (first real payment taken, cancelled and
 refunded that day). Preview and local stay in test mode. New subscriptions are closed until the founder opens them.
 
@@ -262,5 +277,5 @@ the app always fetches the current subscription, any event for that subscription
 - Environment variables (names only): `APP_ENV`, `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive,
   also proves the Stripe webhook's database calls), `STRIPE_MODE`, `STRIPE_SECRET_KEY` (sensitive; live on Production, test on Preview),
-  `STRIPE_WEBHOOK_SECRET` (sensitive), `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`, `STRIPE_PRICE_PROFESSIONAL`.
+  `STRIPE_WEBHOOK_SECRET` (sensitive), `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`, `STRIPE_PRICE_PROFESSIONAL`, `STRIPE_OVERSEAS` (unset, so off).
   The Supabase secret key and database password are never put in Vercel.
