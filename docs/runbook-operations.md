@@ -54,6 +54,9 @@ email until they are read or 15 minutes pass. They never include the message, th
 Publishing a noticeboard item (migration 0046) emails each client in its audience once. The job sends about two a
 second and stops after 35 seconds, so a large audience is spread over a few minutes. Each email counts towards the
 Resend plan's daily and monthly limits, which sign-in codes share.
+A change of plan (migration 0048) emails the business owner within about a minute: Starter, Pro or Elite, up or down,
+and the move to Starter when a paid plan ends. The personal switches don't stop it. Changing
+`workspace_subscriptions.plan` by hand sends it too; set the `email` switch off first if you don't want that.
 
 Reminders:
 

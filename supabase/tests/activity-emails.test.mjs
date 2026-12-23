@@ -169,3 +169,40 @@ test('the emergency stop, a pause and a bounce all stop them', async () => {
   await send(U.coach, 'And again', C.c2)
   assert.deepEqual(await box('c2'), [])
 })
+
+test('a plan change emails the coach once, whatever their switches say; other billing events send nothing', async () => {
+  const sync = (status, plan, cancel = false) => asRole('anon', null, 'select public.billing_sync_plan($1,$2,$3,$4,$5,$6,$7,$8,$9) r',
+    [TOKEN, WS, 'cus_PlanMail01', 'sub_PlanMail01', status, 'price_PlanMail0001', '2027-01-18T00:00:00Z', cancel, plan]).then((r) => r[0].r)
+  await su("update public.workspace_subscriptions set plan = 'starter', status = 'active' where workspace_id = $1", [WS])
+  await clear()
+  await as(U.coach, 'select public.set_email_updates(false)')
+  for (let i = 0; i < 3; i++) assert.equal(await sync('active', 'professional'), 'synced_active')
+  await as(U.coach, 'select public.set_email_updates(false)')
+  const [a, ...rest] = await claim()
+  assert.equal(rest.length, 0, 'three Stripe events, one email')
+  assert.deepEqual([a.email, a.kind, a.to_coach], ['ae-coach@example.com', 'plan_changed', true])
+  assert.deepEqual(a.plan, { from: 'Starter', to: 'Pro', pence: 2500, places: 40, up: true, clients: 2 })
+  await clear()
+
+  await sync('past_due', 'professional'); await sync('active', 'professional', true)
+  assert.deepEqual(await box('coach'), [], 'a failed payment or a cancellation booked for later is not a move')
+
+  await sync('active', 'business'); await sync('active', 'professional')
+  assert.deepEqual((await claim()).map((r) => [r.plan.from, r.plan.to]), [['Elite', 'Pro']], 'only the latest change goes')
+  await clear()
+
+  await sync('active', 'business'); await sync('active', 'professional'); await sync('active', 'business')
+  assert.deepEqual((await claim()).map((r) => [r.plan.from, r.plan.to]), [['Pro', 'Elite']], 'there and back: still one')
+  await clear(); await sync('active', 'professional'); await clear()
+
+  await sync('canceled', null)
+  assert.deepEqual((await claim()).map((r) => [r.plan.from, r.plan.to, r.plan.pence, r.plan.up]), [['Pro', 'Starter', 0, false]])
+  assert.deepEqual(await box('c1'), [], 'clients hear nothing')
+  await clear()
+
+  await su("insert into public.email_suppressions (user_id, reason) values ($1, 'bounce')", [U.coach])
+  await su("update public.workspace_subscriptions set plan = 'business' where workspace_id = $1", [WS])
+  assert.deepEqual(await claim(), [], 'never to an address that bounces')
+  await su('delete from public.email_suppressions where user_id = $1', [U.coach])
+  await as(U.coach, 'select public.set_email_updates(true)')
+})

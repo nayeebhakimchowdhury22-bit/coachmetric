@@ -13,6 +13,7 @@ const BOARD = {
 type BoardKind = keyof typeof BOARD
 export type ActivityKind = 'message_received' | 'checkin_reviewed' | BoardKind
 export type ActivityContext = { workspace_id: string; to_coach: boolean; business: string | null }
+export type PlanChange = { from: string; to: string; pence: number; places: number; up: boolean; clients: number }
 export const isActivity = (k: string): k is ActivityKind => k === 'message_received' || k === 'checkin_reviewed' || k in BOARD
 const BOARD_INTRO: Record<BoardKind, string> = {
   board_post: 'Open the noticeboard in CoachMetric to read it.',
@@ -55,4 +56,27 @@ export function activityEmail(kind: ActivityKind, x: ActivityContext, origin: st
     button: { label: c.label, href: link }, note, footer: [off, help],
   })
   return { subject: c.subject, text, html }
+}
+
+// To the coach, when their plan has changed. It is about their account, so there is no switch for it.
+export function planEmail(workspaceId: string, p: PlanChange, origin: string) {
+  const site = origin.replace(/\/+$/, '')
+  const link = `${site}/coach/${workspaceId}/billing`
+  const free = p.pence === 0
+  const pounds = p.pence % 100 ? (p.pence / 100).toFixed(2) : String(p.pence / 100)
+  const title = `You’re now on ${p.to}`
+  const intro = (free ? `Your ${p.from} plan has ended, so you’ve moved to ${p.to}. It’s free` : `Your CoachMetric plan has changed from ${p.from} to ${p.to}. It’s £${pounds} a month`)
+    + `, with room for up to ${p.places} active clients.`
+  const over = p.clients > p.places
+    ? `You have ${p.clients} active clients. They all stay and nothing changes for them, but you can’t add anyone new until you have fewer than ${p.places}, or move to a bigger plan.`
+    : undefined
+  const billing = 'Your invoices are on the Billing page, under Manage billing.'
+  const why = 'We send this whenever your plan changes.'
+  const help = `Didn’t expect this, or need help? Write to ${CONTACT}.`
+  const text = [title + '.', '', intro, '', ...(over ? [over, ''] : []), `See your plan: ${link}`, '', billing, why, help].join('\n')
+  const html = renderEmail({
+    origin: site, preheader: intro, kicker: p.up ? 'Plan upgraded.' : 'Plan changed.', title, intro,
+    button: { label: 'See your plan', href: link }, note: over ? `${over} ${billing}` : billing, footer: [why, help],
+  })
+  return { subject: `${title}: your CoachMetric plan has changed`, text, html }
 }

@@ -18,6 +18,8 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} $
 await db.query("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8'))) on conflict (name) do update set digest = excluded.digest", [process.env.CRON_SECRET])
 await db.query("update public.workspace_subscriptions set plan = 'starter', status = 'active' where workspace_id = $1", [ws])
 
+const began = (await db.query('select now() n')).rows[0].n // after the reset to Starter above
+
 const browser = await chromium.launch()
 const as = async (who, viewport = { width: 1280, height: 900 }) => {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 })
@@ -88,6 +90,15 @@ ok('resubscribing keeps the same billing account', s.checkout[1].customer === 'c
 await p.getByRole('button', { name: 'Manage billing' }).click(); await p.waitForURL(/\/page\//)
 s = await stats()
 ok('Manage billing uses its own set-up, not the switching one', s.portal.at(-1).configuration === 'bpc_stub2' && s.configs[1].metadata.coachmetric_manage === '1')
+
+// Each move queued one email for the coach (migration 0048), and nothing else did. The job words only the latest.
+const moves = (await db.query("select plan_from || '>' || plan_to m from public.email_outbox where workspace_id = $1 and kind = 'plan_changed' and created_at > $2 order by created_at", [ws, began])).rows.map((r) => r.m)
+ok('each plan move queues one email', moves.join(' ') === 'starter>professional professional>business business>professional professional>starter starter>business', moves.join(' '))
+if (process.env.SENT) { // the file a mocked api.resend.com writes to (see run-emails.mjs)
+  await fetch(`${B}/api/jobs/email?run=waiting`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } })
+  const mail = fs.readFileSync(process.env.SENT, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((m) => /plan has changed/.test(m.subject))
+  ok('the job emails the plan they are on now', mail.length === 1 && /now on Elite/.test(mail[0].subject), mail.map((m) => m.subject).join(' | '))
+}
 
 const phone = await as('coach', { width: 390, height: 844 })
 await phone.goto(`${B}/coach/${ws}/billing`, { waitUntil: 'networkidle' })
