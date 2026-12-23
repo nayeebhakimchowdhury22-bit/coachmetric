@@ -28,40 +28,34 @@ await p.goto(B + '/', { waitUntil: 'networkidle' })
 ok('smooth scrolling on', (await p.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)) === 'smooth')
 ok('no custom cursor ring', (await p.locator('.cursor').count()) === 0)
 ok('nothing waits to be scrolled into view', (await p.locator('[data-reveal]').count()) === 0 && (await p.locator('.faqlist').evaluate((el) => getComputedStyle(el).opacity)) === '1')
-ok('hero is visible at once', (await p.locator('.lphero h1').evaluate((el) => getComputedStyle(el).opacity)) === '1')
-const cta = p.locator('.lpcta .btn').first()
+ok('hero is visible at once', (await p.locator('.mk-hero h1').evaluate((el) => getComputedStyle(el).opacity)) === '1')
+const cta = p.locator('.mk-hero .mk-btn').first()
 const bb = await cta.boundingBox()
 await p.mouse.move(bb.x + bb.width * 0.85, bb.y + bb.height * 0.3); await wait(150)
 ok('buttons do not drift toward the pointer', (await tf(cta)) === 'none' && !(await cta.evaluate((el) => el.classList.contains('magnet'))))
 await p.mouse.move(10, 600); await wait(250)
 
-// Features dropdown: hover, click, keyboard, Escape.
-const menuBtn = p.getByRole('button', { name: 'Features' })
+// Product dropdown: hover, click, keyboard, Escape.
+const menuBtn = p.getByRole('button', { name: 'Product', exact: true })
 await menuBtn.hover(); await wait(200)
 ok('dropdown opens on hover', (await menuBtn.getAttribute('aria-expanded')) === 'true' && await p.locator('.navdrop').isVisible())
-ok('dropdown lists four sections', (await p.locator('.navdrop a').count()) === 4)
+ok('dropdown lists the seven tour areas', (await p.locator('.navdrop a').count()) === 7)
 await p.keyboard.press('Escape')
 ok('Escape closes it and returns focus', (await menuBtn.getAttribute('aria-expanded')) === 'false' && await menuBtn.evaluate((el) => el === document.activeElement))
 await p.mouse.move(10, 600); await wait(250)
 await menuBtn.focus(); await p.keyboard.press('ArrowDown'); await wait(100)
 ok('arrow key opens it and focuses the first link', await p.evaluate(() => document.activeElement?.closest('.navdrop') !== null))
 await p.keyboard.press('Enter'); await wait(1200)
-ok('link goes to its section', await p.evaluate(() => location.hash === '#checkins'))
+ok('link opens its tour area', await p.evaluate(() => location.hash === '#tour-clients') && await p.locator('#tour-p-clients').isVisible())
 ok('menu closed after choosing', (await menuBtn.getAttribute('aria-expanded')) === 'false')
 
 // Sticky nav tightens after scrolling; nav still pinned at the top.
 ok('nav marked scrolled', await p.evaluate(() => document.documentElement.classList.contains('scrolled')))
-ok('nav pinned to the top', Math.round((await p.locator('.lnavwrap').boundingBox()).y) === 0)
+ok('nav pinned to the top', Math.round((await p.locator('.mk-top').boundingBox()).y) === 0)
 
-// Product story: natural scrolling moves the stage; Coach / Client switch; Pause stops the rest timer.
-ok('See how it works leads into the story', (await p.locator('.lphero a[href="#story"]').count()) === 1)
-await p.locator('.ststeps article').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(700)
-ok('scrolling to step 2 shows Sam’s phone with the rest timer', (await p.locator('.story').getAttribute('data-step')) === '1' && (await p.locator('.ststage .phone .rest').count()) === 1)
-ok('rest timer runs', (await p.locator('.ststage .rest .run').evaluate((el) => getComputedStyle(el).animationPlayState)) === 'running')
-await p.locator('.story').getByRole('button', { name: 'Pause' }).click()
-ok('Pause stops it', (await p.locator('.ststage .rest .run').evaluate((el) => getComputedStyle(el).animationPlayState)) === 'paused' && (await p.locator('.story').getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')) === 'true')
-await p.getByRole('radio', { name: 'Coach' }).click()
-ok('the switch shows the same moment on the coach’s screen', (await p.locator('.ststage .desk').innerText()).includes('Live session') && (await p.getByRole('radio', { name: 'Coach' }).getAttribute('aria-checked')) === 'true')
+// Nothing on the page plays or captures scrolling by itself.
+const first = p.locator('.mk-steps [role=tab]').first()
+await wait(1500); ok('hero waits for the visitor', (await first.getAttribute('aria-selected')) === 'true')
 ok('page scroll was never captured', (await p.evaluate(() => getComputedStyle(document.documentElement).overflowY)) !== 'hidden')
 
 // Back to top appears and works.
@@ -77,12 +71,11 @@ await p.context().close()
 const r = await page(null, { reducedMotion: 'reduce' })
 await r.goto(B + '/', { waitUntil: 'networkidle' })
 ok('reduced motion: no cursor ring', (await r.locator('.cursor').count()) === 0)
-ok('reduced motion: below-fold content visible', (await r.locator('.lfeats').evaluate((el) => getComputedStyle(el).opacity)) === '1')
+ok('reduced motion: below-fold content visible', (await r.locator('.mk-coaches').evaluate((el) => getComputedStyle(el).opacity)) === '1')
 ok('reduced motion: instant scrolling', (await r.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)) === 'auto')
-ok('reduced motion: hero still has no zoom', (await r.locator('.cinebg .photo').evaluate((el) => getComputedStyle(el).animationName)) === 'none')
-await r.locator('.ststeps article').nth(1).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(500)
-ok('reduced motion: story frames are still', (await r.locator('.ststage .rest .run').evaluate((el) => getComputedStyle(el).animationName)) === 'none'
-  && (await r.locator('.ststage .scenein').evaluate((el) => getComputedStyle(el).animationName)) === 'none')
+ok('reduced motion: nothing is animating', (await r.evaluate(() => document.getAnimations().filter((x) => x.playState === 'running').length)) === 0)
+await r.locator('.mk-steps [role=tab]').nth(1).click()
+ok('reduced motion: steps still work', await r.locator('#hero-p-checkin').isVisible())
 await r.context().close()
 
 // 3. Phone (touch): no cursor, page fully visible, back to top above the content.
@@ -90,7 +83,7 @@ const m = await page(null, { viewport: { width: 390, height: 844 }, hasTouch: tr
 await m.goto(B + '/', { waitUntil: 'networkidle' })
 ok('phone: no cursor ring', (await m.locator('.cursor').count()) === 0)
 ok('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
-ok('phone: each story step carries its own close-up', (await m.locator('.stinline .scene').count()) === 4 && !(await m.locator('.ststage').isVisible()))
+ok('phone: hero shows the coach and client screens side by side to swipe', (await m.locator('.mk-pair').first().evaluate((e) => e.scrollWidth > e.clientWidth + 100)))
 await m.context().close()
 
 // 4. Coach portal: still figures, back to top, no cursor ring, menus open on top.

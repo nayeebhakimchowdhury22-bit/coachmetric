@@ -1,6 +1,5 @@
-// Photography in a real browser. Since the Dec 2026 redesign photos appear on the public landing page only;
-// sign-in, coach Today, programme list, empty states and the client home carry none. Checks that landing photos
-// load, the app pages have no stock photos, nothing overflows sideways, and there are no page errors. Run after reset.sh. Invented people only.
+// Photography in a real browser. There are no stock photos anywhere: the public website shows real product
+// screens (run-landing-tour.mjs), and sign-in, coach Today, programme list, empty states and the client home are plain. Checks that nothing overflows sideways, and there are no page errors. Run after reset.sh. Invented people only.
 // SHOTS=<dir> saves screenshots there.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -42,10 +41,9 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 39
   const p = await page(null, vp)
   await p.goto(B + '/', { waitUntil: 'networkidle' })
   const r = await photosLoaded(p)
-  ok(`landing ${tag}: photos load`, r.n >= 5 && !r.broken.length, `${r.n} photos${r.broken.length ? ', broken ' + r.broken.join(' ') : ''}`)
+  ok(`landing ${tag}: no stock photos`, r.n === 0)
   ok(`landing ${tag}: no sideways scroll`, await noOverflow(p))
   ok(`landing ${tag}: one h1`, (await p.locator('h1').count()) === 1)
-  ok(`landing ${tag}: photo labels say examples`, (await p.locator('.lfloat').allInnerTexts()).every((t) => /Example|Days logged/.test(t)))
   await shot(p, `90-landing-${tag}`, true)
   await p.context().close()
 }

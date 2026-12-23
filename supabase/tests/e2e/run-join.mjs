@@ -1,4 +1,4 @@
-// "Join now" in a real browser: landing and pricing buttons lead to /start, a new coach gives a business name and
+// Joining in a real browser: landing and pricing buttons lead to /start, a new coach gives a business name and
 // email, enters the emailed code, chooses a password, creates the workspace on the free Starter plan and lands in it.
 // Run after reset.sh. Invented addresses only (the local auth stub accepts code 123456 for @example.com).
 import { chromium } from 'playwright'
@@ -15,7 +15,7 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 39
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto(B + '/', { waitUntil: 'networkidle' })
-  ok(`${tag}: nav has Join now`, (await p.locator('.lnav a.btn').innerText()).trim() === 'Join now' && (await p.locator('.lnav a.btn').getAttribute('href')) === '/start')
+  ok(`${tag}: top bar has Get started`, (await p.locator('.mk-nav > .mk-btn').innerText()).trim() === 'Get started' && (await p.locator('.mk-nav > .mk-btn').getAttribute('href')) === '/start')
   ok(`${tag}: no "invitation only" on the landing page`, !/invitation only/i.test(await p.locator('main').innerText()))
   await p.locator('.plan2 a.btn', { hasText: 'Grow your business' }).click(); await p.waitForURL('**/start?plan=pro')
   ok(`${tag}: Pro button opens the join page with a Starter note`, /start free on Starter/i.test(await p.locator('main').innerText()))

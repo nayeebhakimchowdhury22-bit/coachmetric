@@ -1,0 +1,361 @@
+{
+ "client-dashboard": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "client-checkin": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "coach-signals": {
+  "w": 1180,
+  "h": 674,
+  "sizes": [
+   700,
+   1180
+  ]
+ },
+ "coach-dashboard": {
+  "w": 2880,
+  "h": 1880,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "coach-attention": {
+  "w": 1184,
+  "h": 1040,
+  "sizes": [
+   700,
+   1184
+  ]
+ },
+ "coach-client-management": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ],
+  "marks": {
+   "views": [
+    6.56,
+    18.16,
+    91.56,
+    4.45
+   ]
+  }
+ },
+ "coach-client-profile": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ],
+  "marks": {
+   "tabs": [
+    6.56,
+    30.95,
+    91.56,
+    4.45
+   ]
+  }
+ },
+ "coach-summary": {
+  "w": 760,
+  "h": 880,
+  "sizes": [
+   700,
+   760
+  ]
+ },
+ "coach-progress-analytics": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ],
+  "marks": {
+   "trend": [
+    6.56,
+    43.77,
+    91.56,
+    44.65
+   ]
+  }
+ },
+ "coach-workout-performance": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "coach-weekly-plan": {
+  "w": 1552,
+  "h": 816,
+  "sizes": [
+   700,
+   1200
+  ]
+ },
+ "coach-programme-builder": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ],
+  "marks": {
+   "sets": [
+    8.91,
+    61.27,
+    86.88,
+    6.95
+   ]
+  }
+ },
+ "coach-nutrition": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "coach-messaging": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "connected-fitness": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "coach-checkin-review": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "coach-what-changed": {
+  "w": 1472,
+  "h": 952,
+  "sizes": [
+   700,
+   1200
+  ]
+ },
+ "coach-reply": {
+  "w": 2560,
+  "h": 1720,
+  "sizes": [
+   960,
+   1600,
+   2400
+  ]
+ },
+ "coach-composer": {
+  "w": 828,
+  "h": 426,
+  "sizes": [
+   700,
+   828
+  ]
+ },
+ "pocket-dashboard": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-client-management": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-checkin-review": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-programme-builder": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-progress-analytics": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-nutrition": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-messaging": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-workout-performance": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-connected-fitness": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-client-profile": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "pocket-attention": {
+  "w": 1098,
+  "h": 1515,
+  "sizes": [
+   480,
+   800,
+   1098
+  ]
+ },
+ "pocket-signals": {
+  "w": 1092,
+  "h": 1650,
+  "sizes": [
+   480,
+   800,
+   1092
+  ]
+ },
+ "pocket-what-changed": {
+  "w": 1098,
+  "h": 1674,
+  "sizes": [
+   480,
+   800,
+   1098
+  ]
+ },
+ "pocket-weekly-plan": {
+  "w": 1098,
+  "h": 1257,
+  "sizes": [
+   480,
+   800,
+   1098
+  ]
+ },
+ "client-coach-feedback": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "client-workout-log": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "client-exercise-detail": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "client-muscle-map": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "client-progress": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ },
+ "client-nutrition": {
+  "w": 1170,
+  "h": 2532,
+  "sizes": [
+   480,
+   800
+  ]
+ }
+}

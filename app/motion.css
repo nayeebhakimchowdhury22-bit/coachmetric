@@ -3,10 +3,6 @@
 
 html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 
-/* sticky bars gain a hairline once the page scrolls (no shadow, no blur) */
-.lnavwrap { transition: border-color var(--d2); }
-html.scrolled .lnavwrap { background: var(--bg); border-bottom-color: var(--line); }
-
 /* press feedback */
 .iconbtn:active, .totop:active { scale: .96; }
 
