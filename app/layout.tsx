@@ -8,6 +8,7 @@ import './motion.css'
 import './exercise.css'
 import './programmes.css'
 import { cookies } from 'next/headers'
+import { NewVersion } from '@/components/NewVersion'
 
 // Inter is the only typeface. Self-hosted at build time (served from our own domain, so the CSP's font-src 'self' holds).
 const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' })
@@ -28,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const scheme = theme === 'light' || theme === 'dark' ? theme : undefined
   return (
     <html lang="en-GB" className={sans.variable} style={scheme ? { colorScheme: scheme } : undefined} data-theme={scheme}>
-      <body>{children}</body>
+      <body>{children}<NewVersion build={process.env.APP_BUILD ?? ''} /></body>
     </html>
   )
 }

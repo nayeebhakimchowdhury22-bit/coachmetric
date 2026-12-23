@@ -191,7 +191,11 @@ const known: Record<string, string> = {
 // The coach's side of a full plan (the shared message above is written for clients).
 export const COACH_PLAN_FULL = 'Your plan is full: every client place is in use, and open invitations count too. Archive a client or cancel an invitation to free a place, or choose a bigger plan in Settings, Billing.'
 
+// A page from before a release can call a database function that has since changed. Trying again won't help; refreshing will.
+export const UPDATED = 'CoachMetric has been updated since you opened this page. Refresh the page, then try again.'
+
 export function friendlyError(message: string | undefined): string {
+  if (message?.startsWith('Could not find the function')) return UPDATED
   for (const k of Object.keys(known)) if (message?.includes(k)) return known[k]
   return 'Something went wrong. Please try again.'
 }

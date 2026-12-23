@@ -12,6 +12,8 @@ const security = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Baked into pages and into /api/version alike, so an open page can tell when a newer build is live.
+  env: { APP_BUILD: process.env.VERCEL_GIT_COMMIT_SHA ?? 'local' },
   // Logo uploads (up to 2 MB) go through a server action.
   experimental: { serverActions: { bodySizeLimit: '3mb' } },
   async headers() {

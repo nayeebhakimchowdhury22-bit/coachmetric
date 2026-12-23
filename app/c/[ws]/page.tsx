@@ -123,11 +123,11 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   // Food: a tile only when the client logs meals or the coach set targets. Unlogged meals never count as zero.
   const [{ data: foodRows }, { data: foodTarget }] = await Promise.all([
     supabase.from('meals').select('kcal').eq('client_id', client.id).eq('local_date', date),
-    supabase.from('nutrition_targets').select('kcal').eq('client_id', client.id).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`).limit(1).maybeSingle(),
+    supabase.from('nutrition_targets').select('id').eq('client_id', client.id).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`).limit(1).maybeSingle(),
   ])
   const foodK = (foodRows ?? []).map((r) => r.kcal).filter((v): v is number => v !== null)
   const food = (foodRows ?? []).length || foodTarget ? {
-    sum: foodK.length ? foodK.reduce((x, y) => x + Number(y), 0) : null, meals: (foodRows ?? []).length, target: foodTarget?.kcal ?? null,
+    sum: foodK.length ? foodK.reduce((x, y) => x + Number(y), 0) : null, meals: (foodRows ?? []).length,
   } : null
   const sessionNames = Object.fromEntries(planSessions.map((x) => [x.id, x.name]))
   const tile = (r: (typeof rows)[number]) => {
@@ -177,8 +177,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
                 <Link href={isToday ? `/c/${ws}/nutrition` : `/c/${ws}/nutrition?date=${date}`} className="dtile" aria-label={`Food: ${food.sum !== null ? `${food.sum.toLocaleString('en-GB')} kcal` : food.meals ? `${food.meals} meals, no calories logged` : 'nothing logged'}. Open nutrition`}>
                   <span className="dtile-l">Food</span>
                   <strong className={food.sum !== null ? '' : 'none'}>{food.sum !== null ? food.sum.toLocaleString('en-GB') : '–'}</strong>
-                  {food.sum !== null && food.target ? <span className="dtile-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((food.sum / food.target) * 100))}%` }} /></span> : null}
-                  <span className="dtile-s">{food.sum !== null ? (food.target ? `of ${food.target.toLocaleString('en-GB')} kcal` : 'kcal') : food.meals ? `${food.meals} meal${food.meals === 1 ? '' : 's'}, no calories` : 'Not logged'}</span>
+                  <span className="dtile-s">{food.sum !== null ? 'kcal' : food.meals ? `${food.meals} meal${food.meals === 1 ? '' : 's'}, no calories` : 'Not logged'}</span>
                 </Link>
               </li>
             ) : null}

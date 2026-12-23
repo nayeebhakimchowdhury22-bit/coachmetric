@@ -1165,3 +1165,11 @@ select.ckdaysm { width: auto; min-width: 0; }
 .ckweek li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 4px 0; }
 @media (min-width: 900px) { .ckweek ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1300px) { .ckweek ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* A newer version is live than the one this tab is running. Sits above the phone's tab bar. */
+.newver { position: fixed; z-index: 90; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 12px 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: 0 8px 24px -6px rgb(0 0 0 / .3); }
+.newver p { margin: 0; flex: 1 1 200px; font-size: 14.5px; color: var(--ink); }
+.newver .btn { margin: 0; }
+.newver-x { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+@media (min-width: 900px) { .newver { bottom: 24px; } }

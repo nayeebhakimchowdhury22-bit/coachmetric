@@ -9,8 +9,8 @@ Coaches see them and set targets on the client's **Nutrition** tab.
 - Optional photo per meal (shrunk on the phone, redrawn as WebP on the server like progress photos). The bytes are
   only served by `/meal-photo/[ws]/[id]` to the client and the workspace owner.
 - Coach feedback on a meal is visible to the client and is labelled that way. Private notes stay elsewhere.
-- Targets (calories, protein, carbs, fat, each optional) run from a date onward; history is kept. Clients without
-  targets see their totals and a line saying no targets are set.
+- Targets (calories, protein, carbs, fat, each optional) run from a date onward; history is kept. Only the
+  coach sees them: clients see each day's plain totals, with no target, amount left, progress bar or chart.
 - Same edit window as daily entries: today and the 30 days before. Archived clients can read and delete, not add.
 - Database: migration `20261218000036_nutrition.sql` (tables `meals`, `nutrition_targets`; functions `save_meal`,
   `set_meal_photo`, `delete_meal`, `meal_photo`, `comment_meal`, `set_nutrition_targets`). Both tables are in the
