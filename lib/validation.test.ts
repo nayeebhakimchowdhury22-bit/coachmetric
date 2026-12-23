@@ -44,4 +44,5 @@ test('invitation tokens come only from a well-formed fragment', () => {
 test('database errors become plain messages and unknown ones reveal nothing', () => {
   assert.match(friendlyError('ERROR: invitation_invalid'), /not valid/)
   assert.equal(friendlyError('duplicate key value violates unique constraint "x"'), 'Something went wrong. Please try again.')
+  assert.match(friendlyError('Could not find the function public.save_x(a, b) in the schema cache'), /Refresh the page/)
 })
