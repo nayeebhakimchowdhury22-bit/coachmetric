@@ -12,8 +12,7 @@ export default function Privacy() {
     <LegalPage title="Privacy notice" current="privacy">
       <h2>Who we are</h2>
       <p>
-        CoachMetric is provided by {LEGAL.entity}, trading as CoachMetric, a company registered in England and Wales (company number {LEGAL.company}),
-        of {LEGAL.address}. Contact: {mail}.
+        CoachMetric is provided by {LEGAL.entity}. Contact: {mail}.
       </p>
       <p>CoachMetric is software that online fitness coaches use to work with their clients. It is for adults (18 and over).</p>
 
