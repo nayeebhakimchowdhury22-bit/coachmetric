@@ -205,7 +205,7 @@ export default function Landing() {
           <div className="mk-wrap">
             <div className="mk-head">
               <h2 id="price-h">Every feature. Every plan.</h2>
-              <p>Only pay more when your coaching business grows. No locked features, and no per-client surcharges within your plan.</p>
+              <p>Only pay more when your coaching business grows. Full access to CoachMetric from day one. No locked features. No per-client surcharges within your plan. Just simple, predictable pricing.</p>
             </div>
             <Pricing />
             <p className="mk-fine">Prices in pounds sterling, billed monthly. Everyone starts free on Starter, with no card needed.</p>
