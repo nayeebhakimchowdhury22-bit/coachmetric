@@ -38,12 +38,12 @@ begin
 
   sat := today + ((6 - extract(isodow from today)::integer + 7) % 7); if sat - today < 3 then sat := sat + 7; end if;
   thu := today + ((4 - extract(isodow from today)::integer + 7) % 7); if thu - today < 2 then thu := thu + 7; end if;
-  past := today - 12;
+  past := today - 7 - (extract(isodow from today)::integer + 1) % 7; -- a Saturday
 
   -- created_at = the demo users' own creation time, so demo-remove.sql can find exactly these rows.
   insert into public.board_items (workspace_id, kind, title, body, link_url, audience, status, pinned, published_at, created_by, created_at, updated_at)
   values (ws, 'guide', 'Start here: how your coaching works',
-    E'Welcome! Here is how the week works.\n\n1. Train: your sessions are under Train. Log each set as you go, or straight after.\n2. Log the basics: weight, steps and sleep take ten seconds on Today.\n3. Check in on Sunday: answer the weekly questions so I can see how the week felt.\n4. Read your feedback: I reply by Tuesday with what to keep, what to change and one or two actions.\n\nStuck on anything? Ask in your next check-in.',
+    E'Welcome! Here is how the week works.\n\n1. Train: your sessions are under Train. Log each set as you go, or straight after.\n2. Log the basics: weight, steps and sleep take ten seconds on Today.\n3. Check in on your check-in day: answer the weekly questions so I can see how the week felt.\n4. Read your feedback: I reply within two days with what to keep, what to change and one or two actions.\n\nStuck on anything? Ask in your next check-in.',
     null, 'everyone', 'published', true, now() - interval '40 days', owner, t0, now() - interval '40 days')
   returning id into g1;
 
@@ -79,7 +79,7 @@ begin
 
   insert into public.board_items (workspace_id, kind, title, body, audience, status, published_at, created_by, created_at, updated_at)
   values (ws, 'post', 'Christmas and New Year check-in times',
-    E'Check-ins stay on Sundays over the holidays.\nFeedback for the weeks of Christmas and New Year will come by Wednesday instead of Tuesday.\nIf you are away, ask to skip the week from the Check-in page and I will approve it.',
+    E'Check-ins stay on your usual day over the holidays.\nFeedback for the weeks of Christmas and New Year may take a day longer than usual.\nIf you are away, ask to skip the week from the Check-in page and I will approve it.',
     'everyone', 'published', now() - interval '1 day', owner, t0, now() - interval '1 day')
   returning id into u1;
 
@@ -116,6 +116,13 @@ begin
       values (e3, ws, c, case when i % 6 = 0 then 'not_going' else 'going' end, now() - interval '14 days');
     end if;
   end loop;
+
+  -- Clients who are real accounts count as already told, so editing a demo item later doesn't email them.
+  insert into public.notifications (workspace_id, recipient_id, kind, event_key, client_id, subject_id, created_at, read_at)
+    select ws, cp.membership_id, 'board_posted', 'board:' || b.id, cp.id, b.id, b.published_at, b.published_at + interval '1 minute'
+      from public.board_items b join public.client_profiles cp on cp.workspace_id = ws and cp.archived_at is null and not cp.id = any(people)
+     where b.workspace_id = ws and b.created_at = t0 and b.status = 'published' and b.audience = 'everyone'
+    on conflict do nothing;
 
   raise notice 'Demo noticeboard loaded: 9 items, % clients answering.', cardinality(people);
 end $demo$;
