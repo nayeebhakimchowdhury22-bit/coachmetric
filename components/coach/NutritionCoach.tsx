@@ -31,7 +31,7 @@ export function TargetsForm({ ws, client, today, current, readOnly }: { ws: stri
       </fieldset>
       <div className="ntargets-foot">
         <button className="btn" type="submit" disabled={readOnly || state === 'saving'}>{state === 'saving' ? 'Saving…' : 'Save targets'}</button>
-        <span className="small muted" role="status" aria-live="polite">{msg ?? (state === 'saved' ? 'Saved. The client sees these from today.' : 'From today. Leave a box empty for no target; empty them all to remove targets.')}</span>
+        <span className="small muted" role="status" aria-live="polite">{msg ?? (state === 'saved' ? 'Saved from today. Only you see these; the client sees their daily totals.' : 'From today. Leave a box empty for no target; empty them all to remove targets.')}</span>
       </div>
     </form>
   )

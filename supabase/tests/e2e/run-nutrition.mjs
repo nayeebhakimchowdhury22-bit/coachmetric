@@ -1,5 +1,5 @@
 // Nutrition in a real browser: the client logs meals with and without numbers (unlogged never reads as zero),
-// edits and removes one, adds a photo, sees totals against the coach's targets and the coach's feedback; the coach
+// edits and removes one, adds a photo, sees the day's plain totals (never against the targets) and the coach's feedback; the coach
 // sets targets and leaves feedback from the client's Nutrition tab. 360/390/768 px, both themes, no sideways scroll.
 // Run after reset.sh. Invented people only. SHOTS=<dir> saves screenshots.
 import { chromium } from 'playwright'
@@ -33,7 +33,6 @@ const p = await page('avery')
 await p.goto(`${B}/c/${ws}/nutrition`, { waitUntil: 'networkidle' })
 ok('nutrition page opens with the date and one h1', (await p.locator('main h1').count()) === 1 && (await p.locator('main h1').innerText()) === 'Nutrition')
 ok('an empty day says nothing is logged (no zero)', await p.locator('.nbig').innerText() === 'Nothing logged yet' && !(await p.locator('.nsum').innerText()).match(/\b0 kcal\b/))
-ok('without targets the client is told so', await p.getByText(/hasn’t set daily targets/).isVisible())
 ok('macros say not logged', (await p.locator('.nmacros').getByText('Not logged').count()) === 3)
 await shot(p, 'n1-empty')
 
@@ -91,7 +90,7 @@ ok('the coach sees today with the logged total', await c.locator('.nday').first(
 await c.locator('.ntargets input[name=kcal]').fill('2000')
 await c.locator('.ntargets input[name=protein]').fill('150')
 await c.getByRole('button', { name: 'Save targets' }).click()
-await c.getByText('Saved. The client sees these from today.').waitFor()
+await c.getByText('Saved from today. Only you see these; the client sees their daily totals.').waitFor()
 ok('targets are saved', (await db.query('select kcal from public.nutrition_targets where client_id = $1 and ends_on is null', [avery])).rows[0]?.kcal === 2000)
 await c.locator('.ncmeal', { hasText: 'Chicken wrap' }).getByRole('button', { name: 'Leave feedback' }).click()
 await c.locator('.ncmeal', { hasText: 'Chicken wrap' }).locator('textarea').fill('Great protein here. Add some veg next time.')
@@ -100,20 +99,20 @@ await c.locator('.ncmeal', { hasText: 'Chicken wrap' }).getByRole('button', { na
 ok('feedback is saved and labelled as visible to the client', (await meals()).find((m) => m.name === 'Chicken wrap').coach_note.startsWith('Great protein') && await c.getByText('Your feedback (the client sees this)').isVisible())
 await shot(c, 'n4-coach-tab', false)
 
-// 5. The client sees targets and feedback.
+// 5. The client sees plain totals and feedback.
 await p.reload({ waitUntil: 'networkidle' })
-ok('calories against the target with what is left', (await p.locator('.nbig').innerText()).includes('/ 2,000') && await p.getByText('1,070 kcal left').isVisible())
-ok('protein against its target', (await p.locator('.nmacros li', { hasText: 'Protein' }).innerText()).includes('/ 150 g'))
+const plain = await p.locator('.nutr').innerText()
+ok('with targets set the client still sees only the day’s totals', (await p.locator('.nbig').innerText()) === '930 kcal' && !/2,000|\/ 150|kcal left|kcal over|target/i.test(plain) && !(await p.locator('.nbar, .nweek').count()), plain)
+ok('protein is a plain total', /^Protein\s+\d+ g$/.test((await p.locator('.nmacros li', { hasText: 'Protein' }).innerText()).trim()))
 ok('the coach’s feedback sits under the meal', await p.locator('.mealcard', { hasText: 'Chicken wrap' }).locator('.mcoach').getByText('Great protein here.', { exact: false }).isVisible())
-ok('the week strip marks today', (await p.locator('.nweek a[aria-current=date]').count()) === 1)
-await shot(p, 'n5-targets')
+await shot(p, 'n5-totals')
 
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 const food = p.locator('.dlog-row[href$="/nutrition"]')
 ok('Home shows a Food row that opens Nutrition', (await food.innerText()).includes('930 kcal'))
 await p.setViewportSize({ width: 1024, height: 900 })
 const tile = p.locator('.dsum a[href$="/nutrition"]')
-ok('on wider screens the Food tile shows the target', (await tile.innerText()).includes('930') && (await tile.innerText()).includes('of 2,000 kcal'))
+ok('on wider screens the Food tile shows just the total', (await tile.innerText()).includes('930') && !(await tile.innerText()).includes('2,000') && !(await tile.locator('.dtile-bar').count()))
 await p.setViewportSize({ width: 390, height: 844 })
 await p.goto(`${B}/c/${ws}/nutrition`, { waitUntil: 'networkidle' })
 

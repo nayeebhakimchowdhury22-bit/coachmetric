@@ -35,12 +35,6 @@ export const byTime = (meals: Meal[]) => [...meals].sort((a, b) => a.eaten_at.lo
 export const hhmm = (t: string) => t.slice(0, 5)
 export const fmt = (n: number, unit = '') => `${Math.round(n).toLocaleString('en-GB')}${unit}`
 
-// "1,240 of 2,000 kcal", "1,240 kcal", or "Not logged".
-export function totalText(t: Total, unit: string): string {
-  if (t.sum === null) return 'Not logged'
-  return t.target ? `${fmt(t.sum)} of ${fmt(t.target)} ${unit}` : `${fmt(t.sum)} ${unit}`
-}
-
 // Meals without a figure, said plainly so a low total isn't mistaken for a low intake.
 export function missingText(t: Total, what: string): string | null {
   if (!t.missing || t.counted + t.missing === 0) return null

@@ -1,30 +1,18 @@
-/* Nutrition: client day view and the coach's Nutrition tab. Neutral tokens; the brand colour only for progress. */
+/* Nutrition: client day view and the coach's Nutrition tab. Neutral tokens. */
 .nutr { display: grid; gap: 16px; }
 .nsum { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.nsum h2 { margin: 0; font-size: 17px; }
 .nlabel { font-size: 13px; color: var(--mut); font-weight: 500; }
 .nkcal { display: grid; gap: 6px; }
 .nbig { font-size: clamp(30px, 8vw, 40px); font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; }
 .nbig small { font-size: 15px; font-weight: 500; color: var(--mut); letter-spacing: 0; }
 .nbig.none { font-size: 20px; font-weight: 600; color: var(--mut); }
-.nbar { display: block; height: 8px; border-radius: 4px; background: var(--raise); overflow: hidden; }
-.nbar > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
-.nbar > span.over { background: #d97706; }
-.nbar.sm { height: 5px; }
 .nsub { margin: 0; font-size: 13.5px; color: var(--mut); }
 .nmacros { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .nmacros li { display: grid; gap: 4px; align-content: start; }
 .nmacros .nval .muted { white-space: nowrap; font-size: .82em; }
 .nval { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nval small { font-size: 12.5px; font-weight: 500; color: var(--mut); }
-.nweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.nweek a { display: grid; gap: 4px; justify-items: center; padding: 6px 0; border-radius: 10px; color: inherit; text-decoration: none; }
-.nweek a[aria-current=date] { background: var(--raise); }
-.nweek a:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
-.nwbar { position: relative; width: 14px; height: 56px; border-radius: 4px; background: var(--raise); display: flex; align-items: flex-end; overflow: visible; }
-.nwbar > span { display: block; width: 100%; border-radius: 4px; background: var(--brand); }
-.nwbar > i.nodata { position: absolute; left: 3px; right: 3px; bottom: 0; height: 2px; border-radius: 1px; background: var(--mut); }
-.nwbar > b { position: absolute; left: -4px; right: -4px; height: 0; border-top: 1.5px dashed var(--ink); opacity: .5; }
-.nwday { font-size: 12px; color: var(--mut); }
 
 .meals { display: grid; gap: 10px; }
 .meals-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

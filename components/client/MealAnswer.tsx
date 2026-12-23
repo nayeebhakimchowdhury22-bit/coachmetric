@@ -39,7 +39,7 @@ export function MealFields({ day, d, set, error, disabled, focus }: { day: MealD
                   </fieldset>
                 </li>
               ))}
-              {meals.length > 1 ? <li className="pm-t"><strong>Whole day</strong><Nums m={planTotals(meals)} /></li> : null}
+              {meals.length > 1 ? <li className="pm-t"><strong>Planned for the day</strong><Nums m={planTotals(meals)} /></li> : null}
             </ol>
           </div>
           <label className="mealq-c"><span>Comment <em>(optional)</em></span>
