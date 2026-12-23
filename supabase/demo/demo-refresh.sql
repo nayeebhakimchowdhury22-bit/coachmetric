@@ -78,6 +78,15 @@ create function pg_temp.pm(foods text, p numeric, c numeric, f numeric, k numeri
     'kcal', round(p * k) * 4 + round(c * k) * 4 + round(f * k) * 9)
 $$;
 
+-- One Yes or No per meal, matching the day's comment: the meal it names is the one missed. Null when the day has no meals.
+create function pg_temp.kept(ok boolean, comment text, meals jsonb, seed text) returns boolean[] language sql immutable as $$
+  select array_agg(ok or not (n = x.miss or (comment is null and n = x.miss % jsonb_array_length(meals) + 1 and abs(hashtext(seed || 'b')) % 3 = 0)) order by n)
+    from (select least(jsonb_array_length(meals), case
+            when comment ~* 'lunch' then 2 when comment ~* 'meal 3|shake' then 3 when comment ~* 'dinner|birthday' then 4
+            else 1 + abs(hashtext(seed)) % greatest(1, jsonb_array_length(meals)) end) as miss) x
+    cross join lateral generate_series(1, jsonb_array_length(meals)) n
+$$;
+
 do $demo$
 declare
   ws uuid := current_setting('demo.ws')::uuid;
@@ -273,7 +282,7 @@ begin
         insert into public.meal_adherence (workspace_id, client_id, local_date, day_type, adhered, comment, meals, created_at, updated_at)
           select ws, c.id, d, p.day_type, y.ok,
                  case when y.ok and random() < 0.25 then (array['Prepped it all on Sunday, so easy.', 'Felt full all day.', 'Swapped the greens, same portions.'])[1 + floor(random() * 3)::int]
-                      when not y.ok and random() < 0.8 then (array['Work lunch, had to improvise.', 'Skipped the shake, wasn''t hungry.', 'Family birthday. One slice of cake, no regrets.', 'Ran out of time for meal 3.'])[1 + floor(random() * 4)::int] end,
+                      when not y.ok and random() < 0.8 then (array['Work lunch, had to improvise.', 'Skipped meal 3, wasn''t hungry.', 'Family birthday. One slice of cake, no regrets.', 'Ran out of time for meal 3.'])[1 + floor(random() * 4)::int] end,
                  p.meals, (d + time '20:45') at time zone tz, (d + time '20:45') at time zone tz
             from public.meal_plans p cross join lateral (select random() < 0.78 and p.id is not null as ok) y
            where p.client_id = c.id and p.starts_on <= d and (p.ends_on is null or p.ends_on >= d)
@@ -283,9 +292,14 @@ begin
     end if;
   end loop;
 
-  -- The latest check-in's nutrition answer agrees with the daily Yes/No answers for that week.
+  -- A Yes or No for each meal, on new days and on any day still answered as a whole.
+  update public.meal_adherence x set comment = replace(x.comment, 'Skipped the shake', 'Skipped meal 3'),
+         meals_kept = pg_temp.kept(x.adhered, x.comment, x.meals, x.client_id::text || x.local_date)
+    from roster t where t.id = x.client_id and x.meals_kept is null;
+
+  -- The latest check-in's nutrition answer agrees with the share of meals kept that week.
   update public.checkin_answers a set option_key = case when z.share >= 0.9 then '90_plus' when z.share >= 0.7 then '70_90' when z.share >= 0.5 then '50_70' else 'under_50' end
-    from (select x.id, avg(m2.adhered::int) as share from public.weekly_checkins x join roster t on t.id = x.client_id
+    from (select x.id, avg((select avg(y::int) from unnest(m2.meals_kept) y)) as share from public.weekly_checkins x join roster t on t.id = x.client_id
             join public.meal_adherence m2 on m2.client_id = x.client_id and m2.local_date between x.week_start and x.week_start + 6
            where x.week_start = last_wk group by x.id) z
    where a.checkin_id = z.id and a.question_key = 'nutrition' and a.option_key in ('under_50', '50_70', '70_90', '90_plus');
