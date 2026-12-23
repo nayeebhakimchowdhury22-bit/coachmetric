@@ -138,17 +138,17 @@ Wearable syncing can be paused for everyone with `update public.app_controls set
 
 ## Callback and webhook URLs
 
-Use the app's own address (`APP_ORIGIN`). For staging:
+Use the app's own address (`APP_ORIGIN`). The live address:
 
 | Provider | OAuth redirect (callback) URL | Webhook URL |
 | --- | --- | --- |
-| WHOOP | `https://coachmetric-staging.vercel.app/api/wearables/whoop/callback` | `https://coachmetric-staging.vercel.app/api/wearables/whoop/webhook` |
-| Oura | `https://coachmetric-staging.vercel.app/api/wearables/oura/callback` | `https://coachmetric-staging.vercel.app/api/wearables/oura/webhook` (not switched on yet) |
-| Garmin | `https://coachmetric-staging.vercel.app/api/wearables/garmin/callback` | set in Garmin's portal once approved |
-| Google Health | `https://coachmetric-staging.vercel.app/api/wearables/google_health/callback` | project-level subscriber, set once approved |
+| WHOOP | `https://www.coachmetric.app/api/wearables/whoop/callback` | `https://www.coachmetric.app/api/wearables/whoop/webhook` |
+| Oura | `https://www.coachmetric.app/api/wearables/oura/callback` | `https://www.coachmetric.app/api/wearables/oura/webhook` (not switched on yet) |
+| Garmin | `https://www.coachmetric.app/api/wearables/garmin/callback` | set in Garmin's portal once approved |
+| Google Health | `https://www.coachmetric.app/api/wearables/google_health/callback` | project-level subscriber, set once approved |
 | Apple Health, Health Connect | – (phone app posts to `/api/wearables/native/ingest`) | – |
 
-For production, swap in the production domain. The redirect URL must match exactly, including `https` and no
+The redirect URL must match exactly, including `https` and no
 trailing slash. Vercel Deployment Protection must leave the main address reachable (it does for staging today).
 
 ## Developer registration

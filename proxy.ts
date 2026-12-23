@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { contentSecurityPolicy } from '@/lib/csp'
+import { forwardOldAddress } from '@/lib/old-address'
 
 // Refreshes the session cookie and keeps signed-out visitors away from private pages.
 // Authorisation itself happens in the database; this is only the first gate.
@@ -10,6 +11,10 @@ const PUBLIC = ['/', '/sign-in', '/reset', '/join', '/start', '/privacy', '/term
 const MACHINE = ['/api/jobs/', '/api/stripe/', '/api/wearables/']
 
 export async function proxy(request: NextRequest) {
+  // Temporary (307), so browsers don't remember it if the address ever has to move back.
+  const moved = forwardOldAddress(request.method, request.headers.get('host'), request.nextUrl, process.env.APP_ORIGIN)
+  if (moved) return NextResponse.redirect(moved, 307)
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   if (!url || !key) return new NextResponse('Service not configured', { status: 503 })

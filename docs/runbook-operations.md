@@ -181,7 +181,7 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
 **Going live** (founder's decision; real money). Test mode is the default everywhere.
 
 1. Live Stripe account: payments enabled, two GBP monthly prices (£25, £50) on two products, no tax setting.
-2. Live webhook to `https://app.coachmetric.app/api/stripe/webhook` with the six checkout/subscription events and
+2. Live webhook to `https://www.coachmetric.app/api/stripe/webhook` with the six checkout/subscription events and
    the three invoice events listed in `lib/billing/sync.ts` (`HANDLED`).
 3. Clear the test billing references first. Live Stripe doesn't know test customers, and a business still holding
    one couldn't subscribe.
@@ -215,7 +215,9 @@ Going live needs a separate decision: live keys are refused by the app until the
 
 - Vercel Authentication on for all deployments (staging is closed). Opening it needs a decision.
 - Vercel function region `dub1`; Supabase project in eu-west-1 (Ireland).
-- Supabase Auth: before-user-created hook on; Site URL and redirect set to the staging origin.
+- Supabase Auth: before-user-created hook on; Site URL and redirect set to `APP_ORIGIN`.
+- Addresses: `www.coachmetric.app` is the app; `coachmetric.app` forwards to it (Vercel domain redirect). Pages on
+  `app.coachmetric.app` forward to `APP_ORIGIN` (`lib/old-address.ts`); its `/api/` routes keep answering there. DNS is at Wix.
 - Environment variables (names only): `APP_ENV`, `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive,
   also proves the Stripe webhook's database calls), `STRIPE_SECRET_KEY` (sensitive, test only),
