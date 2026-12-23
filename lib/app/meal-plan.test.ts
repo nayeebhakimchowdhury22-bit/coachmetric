@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { autoKcal, blankMeal, dayTypeOn, kcalFrom, mealDay, planTotals, readMeal, toDraftMeal, type MealPlan, type PlanMeal } from './meal-plan.ts'
+import { answerText, autoKcal, blankMeal, dayTypeOn, kcalFrom, mealDay, mealTally, planTotals, readMeal, toDraftMeal, type MealPlan, type PlanMeal } from './meal-plan.ts'
 
 const M = (kcal: number): PlanMeal => ({ foods: null, protein_g: 30, carbs_g: 40.5, fat_g: 10, kcal })
 const plan = (day_type: 'training' | 'rest', kcal = 400, starts_on = '2026-12-01', ends_on: string | null = null): MealPlan => ({ day_type, meals: [M(kcal)], starts_on, ends_on })
@@ -54,7 +54,15 @@ test('the question counts only on days that had meals', () => {
 test('an answer keeps its own meals after the plan changes', () => {
   const plans = [plan('training', 400, '2026-12-01', '2026-12-21'), plan('training', 900, D)]
   assert.equal(mealDay('2026-12-21', plans, [], none).plans.training![0]!.kcal, 400)
-  const a = { local_date: D, day_type: 'training' as const, adhered: false, comment: 'Late', meals: [M(555)] }
+  const a = { local_date: D, day_type: 'training' as const, adhered: false, comment: 'Late', meals: [M(555)], meals_kept: [false] }
   const m = mealDay(D, plans, [a], { ...none, usesCalendar: true })
   assert.deepEqual([m.type, m.plans.training![0]!.kcal, m.asked, m.answer?.adhered], ['training', 555, true, false])
+})
+
+test('answers read per meal; whole-day answers are counted on their own', () => {
+  const each = (...k: boolean[]) => ({ adhered: k.every(Boolean), meals_kept: k }), day = (adhered: boolean) => ({ adhered, meals_kept: null })
+  assert.deepEqual([each(true, false, true), each(true, true), each(false), day(true), day(false)].map(answerText), ['2 of 3', '2 of 2', 'No', 'Yes', 'No'])
+  assert.deepEqual(mealTally([each(true, false, true), each(true)]), { yes: 3, of: 4, wholeYes: 0, whole: 0, text: '3 of 4 meals' })
+  assert.equal(mealTally([each(true, false), day(true), day(false)]).text, '1 of 2 meals, Yes on 1 of 2 whole-day answers')
+  assert.equal(mealTally([]).text, '')
 })

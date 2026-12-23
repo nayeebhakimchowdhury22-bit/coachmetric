@@ -1,5 +1,5 @@
 // Nutrition Planning in a real browser: the coach sets meals for training and non-training days, the client sees them
-// and answers Yes or No with a comment in the daily log (phone rows and the wider form), and the coach reads the
+// and answers Yes or No for each meal with a comment in the daily log (phone rows and the wider form), and the coach reads the
 // answers in the weekly review. Run after reset.sh. Invented people only. SHOTS=<dir> saves screenshots.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -29,7 +29,10 @@ const axe = async (p) => { await p.addScriptTag({ path: AXE }); return p.evaluat
 const seen = (l) => l.first().waitFor({ timeout: 10000 }).then(() => true, () => false)
 const avery = (await db.query("select id from public.client_profiles where workspace_id = $1 and display_name = 'Avery Example'", [ws])).rows[0].id
 const plans = () => db.query('select day_type, meals from public.meal_plans where client_id = $1 and ends_on is null order by day_type', [avery]).then((r) => Object.fromEntries(r.rows.map((x) => [x.day_type, x.meals])))
-const answer = (d = 0) => db.query('select day_type, adhered, comment from public.meal_adherence where client_id = $1 and local_date = app.local_today($2) + $3::int', [avery, ws, d]).then((r) => r.rows[0])
+const answer = (d = 0) => db.query('select day_type, meals_kept, comment from public.meal_adherence where client_id = $1 and local_date = app.local_today($2) + $3::int', [avery, ws, d]).then((r) => r.rows[0])
+// The Yes or No of one meal, inside any of the forms.
+const pick = (box, n, yes) => box.getByRole('group', { name: `Did you stick to Meal ${n}?` }).getByRole('radio', { name: yes ? 'Yes' : 'No', exact: true })
+const kept = async (d) => JSON.stringify((await answer(d))?.meals_kept ?? null)
 
 // ---- 1. A client without a plan is not asked anything ----
 const p = await page('avery')
@@ -81,23 +84,26 @@ ok('with nothing planned or logged, the client says what kind of day it is', awa
 await dlg.getByRole('radio', { name: 'Training day', exact: true }).check()
 ok('the meals for that day show, numbered, with their macros', /Meal 1.*60 g oats.*501 kcal.*Meal 2.*620 kcal.*Whole day.*1,121 kcal/s.test(await dlg.locator('.pm').innerText()), await dlg.locator('.pm').innerText())
 await dlg.getByRole('button', { name: 'Save' }).click()
-ok('an answer is required', await seen(dlg.getByRole('alert').getByText('Choose Yes or No.')) && !(await answer()))
-await dlg.getByRole('radio', { name: 'No', exact: true }).check(); await dlg.locator('textarea').fill('Skipped meal 2, stuck in a meeting')
+ok('every meal needs an answer', await seen(dlg.getByRole('alert').getByText('Choose Yes or No for each meal.')) && !(await answer()))
+await pick(dlg, 1, true).check(); await dlg.getByRole('button', { name: 'Save' }).click()
+ok('a missed meal is named and focused', await seen(dlg.getByRole('alert').getByText('Choose Yes or No for Meal 2.')) && !(await answer())
+  && await p.waitForFunction(() => document.activeElement?.closest('fieldset')?.textContent?.includes('Meal 2'), null, { timeout: 3000 }).then(() => true, () => false))
+await pick(dlg, 2, false).check(); await dlg.locator('textarea').fill('Skipped meal 2, stuck in a meeting')
 await shot(p, 'mp3-answer-phone', false)
 ok('the answer sheet passes axe and fits', !(await axe(p)).length && await fits(p), (await axe(p)).join('; '))
 await dlg.getByRole('button', { name: 'Save' }).click(); await dlg.waitFor({ state: 'detached' })
-ok('No and the comment are saved; the row and the count follow', JSON.stringify(await answer()) === JSON.stringify({ day_type: 'training', adhered: false, comment: 'Skipped meal 2, stuck in a meeting' }) && /No/.test(await p.locator('#dl-meals').innerText()) && (await count()) === `1 of ${N + 1}`, JSON.stringify(await answer()))
+ok('each answer and the comment are saved; the row and the count follow', JSON.stringify(await answer()) === JSON.stringify({ day_type: 'training', meals_kept: [true, false], comment: 'Skipped meal 2, stuck in a meeting' }) && /1 of 2/.test(await p.locator('#dl-meals').innerText()) && (await count()) === `1 of ${N + 1}`, JSON.stringify(await answer()))
 await p.reload({ waitUntil: 'networkidle' })
-ok('a reload keeps it', /No/.test(await p.locator('#dl-meals').innerText()) && (await count()) === `1 of ${N + 1}`)
+ok('a reload keeps it', /1 of 2/.test(await p.locator('#dl-meals').innerText()) && (await count()) === `1 of ${N + 1}`)
 
 // ---- 4. Log all, an earlier day and the Nutrition page ----
 await p.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
 ok('Check-in counts the same', await seen(p.getByText(`1 of ${N + 1} logged today`)))
 await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 await p.locator('#dl-all').tap(); await dlg.waitFor()
-await dlg.locator('.mall-meals').getByRole('radio', { name: 'Yes', exact: true }).check(); await dlg.locator('#m-steps').fill('7000')
+await pick(dlg.locator('.mall-meals'), 2, true).check(); await dlg.locator('#m-steps').fill('7000')
 await dlg.getByRole('button', { name: 'Save' }).click(); await dlg.waitFor({ state: 'detached' })
-ok('Log all saves the answer with the measurements', (await answer()).adhered === true && (await count()) === `2 of ${N + 1}`, `${JSON.stringify(await answer())} ${await count()}`)
+ok('Log all saves the answer with the measurements', (await kept()) === '[true,true]' && (await count()) === `2 of ${N + 1}`, `${JSON.stringify(await answer())} ${await count()}`)
 await p.goto(`${B}/c/${ws}?date=${new Date(Date.now() - 86400000).toISOString().slice(0, 10)}`, { waitUntil: 'networkidle' })
 ok('a day before the plan started is not asked', !(await p.locator('#dl-meals').count()))
 await p.goto(`${B}/c/${ws}/nutrition`, { waitUntil: 'networkidle' })
@@ -110,10 +116,10 @@ await shot(p, 'mp4-nutrition-phone')
 const w = await page('avery', 1280)
 await w.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
 const form = w.locator('form.mealform2')
-ok('on a computer the question sits in the daily log with the saved answer', await form.locator('input[value=yes]').isChecked() && /2 of/.test(await w.locator('.dcicount').innerText()))
-await form.getByRole('radio', { name: 'No', exact: true }).check(); await form.locator('textarea').fill('Ate out in the evening')
+ok('on a computer the question sits in the daily log with the saved answer', await pick(form, 1, true).isChecked() && await pick(form, 2, true).isChecked() && /2 of/.test(await w.locator('.dcicount').innerText()))
+await pick(form, 1, false).check(); await form.locator('textarea').fill('Ate out in the evening')
 await form.getByRole('button', { name: 'Save answer' }).click()
-ok('and can be changed there', await seen(form.getByText('Saved. Your coach can see this.')) && (await answer()).comment === 'Ate out in the evening')
+ok('and can be changed there', await seen(form.getByText('Saved. Your coach can see this.')) && (await answer()).comment === 'Ate out in the evening' && (await kept()) === '[false,true]')
 await shot(w, 'mp5-today-desktop')
 
 // ---- 6. A calendar decides the kind of day; a non-training day without meals is not asked ----
@@ -125,16 +131,26 @@ ok('with meals for one kind of day only, that day is chosen', await dlg.locator(
 await dlg.getByRole('radio', { name: 'Non-training day', exact: true }).check()
 ok('a kind of day without meals has nothing to answer or save', await seen(dlg.getByText(/hasn’t set meals for a non-training day/)) && !(await dlg.getByRole('button', { name: 'Save' }).count()))
 await p.keyboard.press('Escape')
+// An older whole-day No reads as No, and asks which meals once it is opened to change.
+await db.query("insert into public.meal_adherence (workspace_id, client_id, local_date, day_type, adhered, meals) select workspace_id, client_id, app.local_today(workspace_id), 'training', false, meals from public.meal_plans where client_id = $1 and day_type = 'training' and ends_on is null", [avery])
+await p.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })
+ok('an older whole-day answer still shows', /No/.test(await p.locator('#dl-meals').innerText()))
+await p.locator('#dl-meals').tap(); await dlg.waitFor()
+await pick(dlg, 1, false).check(); await pick(dlg, 2, true).check(); await dlg.getByRole('button', { name: 'Save' }).click(); await dlg.waitFor({ state: 'detached' })
+ok('and can be answered meal by meal', (await kept()) === '[false,true]')
+await db.query('delete from public.meal_adherence where client_id = $1', [avery])
 
 // ---- 7. The coach's weekly review ----
 await db.query('update public.meal_plans set starts_on = starts_on - 21 where client_id = $1', [avery])
 const wk = (await db.query("select (date_trunc('week', app.local_today($1)::timestamp)::date - 7)::text d", [ws])).rows[0].d
-for (const [off, yes, note] of [[0, true, null], [1, false, 'Birthday dinner'], [3, true, null]])
-  await db.query("insert into public.meal_adherence (workspace_id, client_id, local_date, day_type, adhered, comment, meals) select $1, $2, $3::date + $4::int, 'training', $5, $6, meals from public.meal_plans where client_id = $2", [ws, avery, wk, off, yes, note])
+// Monday was answered the old way, for the whole day; the other two meal by meal.
+for (const [off, k, note] of [[0, null, null], [1, [true, false], 'Birthday dinner'], [3, [true, true], null]])
+  await db.query("insert into public.meal_adherence (workspace_id, client_id, local_date, day_type, adhered, meals_kept, comment, meals) select $1, $2, $3::date + $4::int, 'training', $5, $6, $7, meals from public.meal_plans where client_id = $2", [ws, avery, wk, off, !k || k.every(Boolean), k, note])
 const cid = (await db.query('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start) values ($1, $2, app.active_form($1), $3) returning id', [ws, avery, wk])).rows[0].id
 await c.goto(`${B}/coach/${ws}/review/${cid}`, { waitUntil: 'networkidle' })
 const sec = c.locator('section[aria-labelledby=meals-h]')
-ok('the review summary counts the Yes days', /2\/3/.test(await c.locator('.statcard', { hasText: 'Stuck to meals' }).innerText()) && /4 not answered/.test(await c.locator('.statcard', { hasText: 'Stuck to meals' }).innerText()), await c.locator('.statgrid').innerText())
+ok('the review summary counts the meals', /3\/4/.test(await c.locator('.statcard', { hasText: 'Stuck to meals' }).innerText()) && /4 days not answered/.test(await c.locator('.statcard', { hasText: 'Stuck to meals' }).innerText()), await c.locator('.statgrid').innerText())
+ok('it says which meal was missed, and an older whole-day answer still reads', /Meal 1 Yes\s*Meal 2 No/.test(await sec.locator('.mans li').nth(1).innerText()) && /Yes[\s\S]*answered for the whole day/.test(await sec.locator('.mans li').nth(0).innerText()) && /3 of 4 meals, Yes on 1 of 1 whole-day answer/.test(await sec.innerText()), await sec.innerText())
 ok('each day shows the answer and the comment; missed days say so', (await sec.locator('.mans li').count()) === 7 && await sec.getByText('Birthday dinner').isVisible() && (await sec.getByText('No answer', { exact: true }).count()) === 4)
 await sec.scrollIntoViewIfNeeded(); await shot(c, 'mp6-review', true)
 ok('the review passes axe', !(await axe(c)).length, (await axe(c)).join('; '))

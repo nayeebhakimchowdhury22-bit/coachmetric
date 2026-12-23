@@ -5,7 +5,8 @@ import { optionalNumber } from './nutrition.ts'
 export type DayType = 'training' | 'rest'
 export type PlanMeal = { foods: string | null; protein_g: number; carbs_g: number; fat_g: number; kcal: number }
 export type MealPlan = { day_type: DayType; meals: PlanMeal[]; starts_on: string; ends_on: string | null }
-export type MealAnswer = { local_date: string; day_type: DayType; adhered: boolean; comment: string | null; meals: PlanMeal[] }
+export type MealAnswer = { local_date: string; day_type: DayType; adhered: boolean; comment: string | null; meals: PlanMeal[]
+  meals_kept: boolean[] | null } // one per meal, and `adhered` is "every meal"; null on older answers, given for the whole day
 export type DraftMeal = { foods: string; protein: string; carbs: string; fat: string; kcal: string; auto: boolean }
 
 export const DAY_TYPES: DayType[] = ['training', 'rest']
@@ -14,7 +15,7 @@ export const MAX_MEALS = 12
 export const FOODS_MAX = 500
 export const COMMENT_MAX = 1000
 export const PLAN_COLS = 'day_type, meals, starts_on, ends_on'
-export const ANSWER_COLS = 'local_date, day_type, adhered, comment, meals'
+export const ANSWER_COLS = 'local_date, day_type, adhered, meals_kept, comment, meals'
 
 // 4 kcal per gram of protein and carbs, 9 per gram of fat.
 export const kcalFrom = (protein: number, carbs: number, fat: number) => Math.round(protein * 4 + carbs * 4 + fat * 9)
@@ -82,8 +83,21 @@ export function mealDay(date: string, plans: MealPlan[], answers: MealAnswer[], 
   // An answer stays about the meals it was given for, even after the plan changes.
   if (a) on[a.day_type] = a.meals
   const type = a?.day_type ?? dayTypeOn(date, signals, plans)
-  return { date, plans: on, type, answer: a ? { day_type: a.day_type, adhered: a.adhered, comment: a.comment, meals: a.meals } : null,
+  return { date, plans: on, type, answer: a ? { day_type: a.day_type, adhered: a.adhered, comment: a.comment, meals: a.meals, meals_kept: a.meals_kept } : null,
     asked: !!a || (type === null ? !!(on.training || on.rest) : !!on[type]) }
+}
+
+// An answer in a word or two: "3 of 4" meals, or Yes or No when it was about one meal or the whole day.
+export const answerText = (a: Pick<MealAnswer, 'adhered' | 'meals_kept'>) =>
+  a.meals_kept && a.meals_kept.length > 1 ? `${a.meals_kept.filter(Boolean).length} of ${a.meals_kept.length}` : a.adhered ? 'Yes' : 'No'
+
+// Several days together. A whole-day No doesn't say which meals were missed, so those days are counted on their own
+// and never guessed at as meals.
+export function mealTally(answers: Pick<MealAnswer, 'adhered' | 'meals_kept'>[]) {
+  const kept = answers.flatMap((a) => a.meals_kept ?? []), whole = answers.filter((a) => !a.meals_kept)
+  const t = { yes: kept.filter(Boolean).length, of: kept.length, wholeYes: whole.filter((a) => a.adhered).length, whole: whole.length }
+  const parts = [t.of ? `${t.yes} of ${mealCount(t.of)}` : '', t.whole ? `Yes on ${t.wholeYes} of ${t.whole} whole-day ${t.whole === 1 ? 'answer' : 'answers'}` : '']
+  return { ...t, text: parts.filter(Boolean).join(', ') }
 }
 
 export const mealCount = (n: number) => `${n} ${n === 1 ? 'meal' : 'meals'}`
