@@ -66,6 +66,8 @@ html:has(.mk) { scroll-padding-top: 69px; color-scheme: light; }
 .mk-heroside > p:not(.mk-fine) { font-size: 18px; }
 .mk-heroside .mk-for { color: #fff; font-weight: 600; margin-bottom: 8px; }
 .mk-heroside .mk-fine { margin-top: 14px; }
+.mk .mk-heroside .mk-demo { margin-top: 10px; font-size: 16.5px; }
+.mk-demo a { display: inline-block; padding: 8px 0; color: var(--emD); font-weight: 600; text-underline-offset: 4px; }
 @media (min-width: 1024px) { .mk-herocopy { grid-template-columns: 1.55fr 1fr; gap: clamp(40px, 6vw, 96px); align-items: end; } }
 .mk-stage { margin-top: clamp(36px, 5vw, 64px); }
 .mk-steps { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--lineD); }

@@ -35,6 +35,8 @@ const schema = z
     // Scheduled email job (P10). Vercel Cron sends it as a bearer token; the database holds its digest.
     CRON_SECRET: z.string().min(32).max(200).optional(),
     APP_ORIGIN: z.url(),
+    // The founder's standing video call link for website demos. Without it the emails say a link will follow.
+    DEMO_MEETING_URL: z.url().startsWith('https://').max(300).optional(),
     // Wearables. The token key encrypts provider tokens before they reach the database (32 bytes, base64);
     // the previous key is kept only while rotating. Provider credentials come from each developer portal.
     WEARABLE_TOKEN_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes, base64').optional(),
