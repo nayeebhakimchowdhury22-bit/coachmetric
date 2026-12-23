@@ -24,6 +24,9 @@ const schema = z
     STRIPE_PRICE_ELITE: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
     // The first £39 price. No longer sold; kept so a subscription still on it is recognised as Pro.
     STRIPE_PRICE_PROFESSIONAL: z.string().regex(/^price_[A-Za-z0-9]{6,64}$/).optional(),
+    // 'on' asks new subscribers where their business is and lets Stripe be the seller outside the UK, so Stripe
+    // handles VAT and sales tax there. The founder's decision: see the runbook, section 6, before switching on.
+    STRIPE_OVERSEAS: z.enum(['off', 'on']).default('off'),
     // Automated tests only: a loopback stand-in for Stripe's API.
     STRIPE_API_BASE: z.url().optional(),
     // Invitation email through Resend (P10). Both optional: without them the coach copies the link.

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { env } from '@/lib/env'
 import { stripe } from '@/lib/billing/stripe'
+import { checkoutParams, isBased } from '@/lib/billing/checkout'
 import { hasPaidPlan, isPaidPlan, planPrices, planState, tooManyClients, type PaidPlan } from '@/lib/billing/plans'
 import { manageConfiguration, switchConfiguration } from '@/lib/billing/portal'
 
@@ -40,13 +41,17 @@ async function planBlocked(supabase: Awaited<ReturnType<typeof userClient>>, ws:
   return over ? `${target.data.name} holds ${target.data.client_places} active clients and you have ${clients.count}. Archive ${over} first, or choose a bigger plan.` : null
 }
 
-export async function startCheckout(workspaceId: string, plan: string): Promise<Result> {
+// `based` is where the coach says their business is. It is only asked, and only counts, while overseas sales
+// through Stripe are switched on (STRIPE_OVERSEAS); otherwise every sale is the ordinary UK one.
+export async function startCheckout(workspaceId: string, plan: string, based?: string): Promise<Result> {
   const ws = uuid.safeParse(workspaceId)
   if (!ws.success || !isPaidPlan(plan)) return { ok: false, error: "You don't have access to do that." }
   const e = env()
   const s = stripe()
   const price = planPrices(e)[plan]
   if (!s || !price) return { ok: false, error: "Billing isn't set up yet." }
+  const where = e.STRIPE_OVERSEAS === 'on' ? based : 'uk'
+  if (!isBased(where)) return { ok: false, error: 'Tell us where your business is based first.' }
   const { supabase, sub } = await ownerSubscription(ws.data)
   if (!sub) return { ok: false, error: "You don't have access to do that." }
   if (hasPaidPlan(sub)) return { ok: false, error: 'You already have a subscription. Reload the page to switch plan.' }
@@ -56,22 +61,9 @@ export async function startCheckout(workspaceId: string, plan: string): Promise<
   const email = typeof claims?.claims?.email === 'string' ? claims.claims.email : undefined
   const back = `${e.APP_ORIGIN}/coach/${ws.data}/billing`
   try {
-    const session = await s.checkout.sessions.create({
-      mode: 'subscription',
-      line_items: [{ price, quantity: 1 }],
-      // CoachMetric isn't VAT registered, so nothing may add VAT and coaches pay exactly the listed price.
-      // Managed Payments has to be off by name: it is on by default in the Stripe account, and with it Stripe
-      // becomes the seller and charges VAT itself. The rest keeps the price in pounds and paid by card.
-      managed_payments: { enabled: false },
-      automatic_tax: { enabled: false },
-      adaptive_pricing: { enabled: false },
-      allowed_payment_method_types: ['card'],
-      client_reference_id: ws.data,
-      subscription_data: { metadata: { workspace_id: ws.data } },
-      ...(sub.provider_customer_ref ? { customer: sub.provider_customer_ref } : { customer_email: email }),
-      success_url: `${back}?chose=${plan}`,
-      cancel_url: `${back}?checkout=cancelled`,
-    })
+    const session = await s.checkout.sessions.create(checkoutParams({
+      based: where, price, workspace: ws.data, back, plan, customer: sub.provider_customer_ref, email,
+    }))
     if (!session.url) return { ok: false, error: 'We could not start checkout. Please try again.' }
     return { ok: true, url: session.url }
   } catch (err) {

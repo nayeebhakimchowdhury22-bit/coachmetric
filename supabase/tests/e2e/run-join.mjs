@@ -23,7 +23,7 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 39
   await ctx.close()
 }
 
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'America/New_York' })
 const p = await ctx.newPage()
 p.on('pageerror', (e) => errors.push(e.message))
 await p.goto(B + '/start', { waitUntil: 'networkidle' })
@@ -40,12 +40,27 @@ await p.fill('#code', '123456'); await p.locator('button[type=submit]').click()
 await p.fill('#new-password', 'kettle river lamp'); await p.locator('button[type=submit]').click()
 await p.waitForURL('**/welcome')
 ok('code and password lead to workspace set-up', p.url().endsWith('/welcome'))
+// Filled in once the page is running, so give it a moment.
+ok('the time zone of the device is chosen', await p.waitForFunction(() => document.querySelector('#tz')?.value === 'America/New_York', null, { timeout: 5000 }).then(() => true, () => false))
+ok('any time zone can be picked', (await p.locator('#tz option').count()) > 300)
+const signedIn = await ctx.storageState()
+for (const [zone, want] of [['Europe/London', 'Europe/London'], ['Asia/Calcutta', /^Asia\/(Calcutta|Kolkata)$/], ['UTC', 'Europe/London']]) {
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: zone, storageState: signedIn })
+  const q = await c2.newPage(); q.on('pageerror', (e) => errors.push(e.message))
+  await q.goto(B + '/welcome', { waitUntil: 'networkidle' })
+  const v = await q.locator('#tz').inputValue()
+  ok(`a device in ${zone} starts on a sensible zone and fits a phone`, (typeof want === 'string' ? v === want : want.test(v))
+    && await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), v)
+  await c2.close()
+}
+await p.getByLabel('Time zone').selectOption('America/Los_Angeles')
 await p.getByRole('button', { name: /create workspace/i }).click()
 await p.waitForURL(/\/coach\/[0-9a-f-]{36}$/)
 ok('workspace created and opened, with no authenticator step', true)
-const s = (await db.query(`select w.name, s.plan, s.status from public.coach_approvals a join public.workspaces w on w.id = a.workspace_id
+const s = (await db.query(`select w.name, w.time_zone, s.plan, s.status from public.coach_approvals a join public.workspaces w on w.id = a.workspace_id
   join public.workspace_subscriptions s on s.workspace_id = w.id where a.email = $1`, [email])).rows[0]
 ok('new workspace is on the free Starter plan', s?.name === 'Joiner Strength Co' && s?.plan === 'starter' && s?.status === 'active', JSON.stringify(s))
+ok('the chosen time zone is saved', s?.time_zone === 'America/Los_Angeles', s?.time_zone)
 await ctx.close()
 
 await browser.close(); await db.end()

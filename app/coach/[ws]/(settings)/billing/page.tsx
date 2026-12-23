@@ -81,7 +81,7 @@ export default async function Billing({ params, searchParams }: {
               <p>Up to {p.client_places} active clients.</p>
               {!state && paid && <p className="small muted">To move to {p.name}, cancel in “Manage billing”. You keep {mine.name} until the end of the month you’ve paid for.</p>}
               {state && !current && over > 0 && <p className="small muted">You have {count} active clients. Archive {over} to choose this plan.</p>}
-              {ready && over === 0 && state === 'subscribe' && <BillingButton ws={ws} kind="checkout" plan={p.code} label={`Subscribe to ${p.name}`} />}
+              {ready && over === 0 && state === 'subscribe' && <BillingButton ws={ws} kind="checkout" plan={p.code} askWhere={e.STRIPE_OVERSEAS === 'on'} label={`Subscribe to ${p.name}`} />}
               {ready && over === 0 && state === 'change' && (
                 <>
                   <BillingButton ws={ws} kind="change" plan={p.code} label={`Switch to ${p.name}`} />
