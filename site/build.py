@@ -1,5 +1,5 @@
 # Build step for the brochure site: wraps each page in src/ with the shared header and footer and writes it to public/ (the only folder served). Run: python3 site/_parts.py
-CONTACT = "info@coachmetric.com"  # Set by the founder 21 Dec 2026 (same as lib/legal.ts)
+CONTACT = "info@coachmetric.app"  # Same as lib/legal.ts
 LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#047857"/><path d="M7 21l5.5-5.5 4 4L25 11" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="11" r="2.2" fill="#fff"/></svg>'
 def head(title, desc, path):
     return f'''<!doctype html>

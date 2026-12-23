@@ -65,7 +65,7 @@ test('replies reach the coach only when they opt in; otherwise the CoachMetric i
   await sendInviteEmail({ ...base, idempotencyKey: 'r1' })
   await sendInviteEmail({ ...base, idempotencyKey: 'r2', replyTo: 'coach@example.com' })
   const [a, b] = seen.map((s) => JSON.parse(String(s.body)))
-  assert.equal(a.reply_to, 'info@coachmetric.com')
+  assert.equal(a.reply_to, 'info@coachmetric.app')
   assert.doesNotMatch(a.text, /reply to this email/)
   assert.equal(b.reply_to, 'coach@example.com')
   assert.match(b.text, /You can reply to this email to reach B\./)

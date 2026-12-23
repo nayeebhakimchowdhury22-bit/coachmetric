@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { activityEmail, planEmail } from './activity.ts'
 import { runEmailJob } from './job.ts'
+import { CONTACT } from '../legal.ts'
 
 const WS = '6509c4a7-db94-47a9-946b-b9602de4b95f'
 const client = { workspace_id: WS, to_coach: false, business: 'Peak <Form>' }
@@ -85,3 +86,5 @@ test('nothing in an email looks like a spam trick, and it says who sent it', () 
   const links = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => new URL(m[1]).host)
   assert.deepEqual([...new Set(links)], ['x.example.com'], 'every link and picture is on our own address')
 })
+
+test('replies and support mail go to our own domain', () => assert.match(CONTACT, /@coachmetric\.app$/))
