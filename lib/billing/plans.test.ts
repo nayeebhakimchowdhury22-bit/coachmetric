@@ -35,7 +35,7 @@ test('what a coach can do with each plan', () => {
   assert.equal(planState(row, 'professional', env), 'current')
   assert.equal(planState(row, 'business', env), 'change')
   assert.equal(planState({ ...row, price_ref: 'price_OldProf001' }, 'professional', env), 'change', 'move from the old price to the new one')
-  assert.equal(planState({ ...row, provider_subscription_ref: null }, 'professional', env), 'subscribe', 'pilot access is not a paid plan')
+  assert.equal(planState({ ...row, provider_subscription_ref: null }, 'professional', env), 'subscribe', 'a free trial is not a paid plan')
   assert.equal(planState({ ...row, status: 'canceled' }, 'business', env), 'subscribe')
   assert.equal(planState({ ...row, status: 'past_due' }, 'business', env), 'fix_payment')
   assert.equal(planState({ ...row, cancel_at_period_end: true }, 'business', env), 'renew_first')

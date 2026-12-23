@@ -28,7 +28,7 @@ export default async function Billing({ params, searchParams }: {
   if (!sub || !plans || !mine || count === null) throw new Error('load_failed')
   const e = env()
   const paid = hasPaidPlan(sub)
-  const pilot = sub.status === 'trialing'
+  const trial = sub.status === 'trialing'
   const ready = !!stripe() && Object.keys(planPrices(e)).length > 0
   const chosen = plans.find((p) => p.code === chose)
   const arrived = !!chosen && paid && planState(sub, chosen.code as PaidPlan, e) === 'current'
@@ -46,9 +46,9 @@ export default async function Billing({ params, searchParams }: {
       {checkout === 'cancelled' && <p className="card notice" role="status">Checkout was cancelled. Nothing was charged.</p>}
 
       <div className="card">
-        <h3>{pilot ? `Pilot access, with ${mine.name} places` : `You’re on ${mine.name}`}</h3>
+        <h3>{trial ? `You’re on a free trial of ${mine.name}` : `You’re on ${mine.name}`}</h3>
         <p>{count} of {mine.client_places} active client places used.</p>
-        {pilot && <p>Choose a plan below when you’re ready to keep going after the pilot.</p>}
+        {trial && <p>Nothing is charged until you choose a plan below.</p>}
         {sub.status === 'active' && !paid && count > mine.client_places && (
           <p>You have more clients than {mine.name} holds. They can all keep using CoachMetric; to add anyone new, choose a bigger plan.</p>
         )}
