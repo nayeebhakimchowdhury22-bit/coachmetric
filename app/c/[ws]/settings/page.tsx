@@ -41,8 +41,8 @@ export default async function ClientSettings({ params }: { params: Promise<{ ws:
       </section>
       <section className="setgroup">
         <h2>Emails</h2>
-        <EmailReminders kind="updates" initial={updates.data !== false} label="Messages and check-in replies"
-          hint="When your coach sends you a message or reviews your check-in. The email tells you it's there, never what it says." />
+        <EmailReminders kind="updates" initial={updates.data !== false} label="Messages, check-in replies and the noticeboard"
+          hint="When your coach sends you a message, reviews your check-in or posts on the noticeboard. The email tells you it's there, never what it says." />
         <EmailReminders initial={reminders.data !== false} label="Check-in reminders"
           hint="On your check-in day if your weekly check-in is still to do, and in the evening if your coach has turned on daily reminders and you haven't logged anything. They never include your answers or measurements." />
       </section>

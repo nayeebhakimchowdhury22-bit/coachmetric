@@ -6,7 +6,6 @@ import { friendlyError } from '@/lib/validation'
 import { uuid } from '@/lib/app/context'
 import { messagesSince } from '@/lib/app/message-data'
 import { MESSAGE_MAX, type Msg } from '@/lib/app/messages'
-import { MESSAGE_WAIT_MS, sendEmailsSoon } from '@/lib/email/send-soon'
 
 // CM16. The database decides who may write to which conversation and whether it is on; these actions
 // only check the shape of what is sent and turn errors into plain words.
@@ -21,7 +20,6 @@ export async function sendMessage(ws: string, client: string, body: string): Pro
   const before = new Date(Date.now() - 1000).toISOString()
   const { error } = await supabase.rpc('send_message', { ws, client, p_body: p.data.body })
   if (error) return { ok: false, error: friendlyError(error.message) }
-  sendEmailsSoon(MESSAGE_WAIT_MS)
   try { return { ok: true, msgs: await messagesSince(supabase, ws, client, before) } } catch { return { ok: true, msgs: [] } }
 }
 
@@ -43,7 +41,6 @@ export async function startConversation(ws: string, client: string, body: string
     if (turnOn) await supabase.rpc('set_messaging', { ws, clients: [client], p_on: false })
     return { ok: false, error: friendlyError(error.message) }
   }
-  sendEmailsSoon(MESSAGE_WAIT_MS)
   paths(ws)
   return { ok: true }
 }

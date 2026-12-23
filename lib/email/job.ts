@@ -15,6 +15,8 @@ export type JobSummary = {
 export async function runEmailJob(opts: {
   rpc: Rpc; token: string; origin: string; apiKey?: string; from?: string
   fetchImpl?: typeof fetch; batch?: number; maxBatches?: number
+  pauseMs?: number      // the least time between two sends (the provider limits how many a second)
+  budgetMs?: number     // stop starting new batches after this long; the next run carries on
   reminders?: boolean // false: only send what is already queued, don't look for new reminders
 }): Promise<JobSummary> {
   const s: JobSummary = { queued: 0, claimed: 0, accepted: 0, failed: 0, skipped: null }
@@ -28,13 +30,15 @@ export async function runEmailJob(opts: {
     s.skipped = 'email_not_configured'
     return s
   }
-  for (let b = 0; b < (opts.maxBatches ?? 10); b++) {
-    const c = await opts.rpc('job_claim_emails', { token: opts.token, max_rows: opts.batch ?? 50 })
+  const started = Date.now()
+  for (let b = 0; b < (opts.maxBatches ?? 25) && Date.now() - started < (opts.budgetMs ?? 35_000); b++) {
+    const c = await opts.rpc('job_claim_emails', { token: opts.token, max_rows: opts.batch ?? 20 })
     if (c.error) throw new Error('claim failed')
     const rows = (c.data ?? []) as Claimed[]
     if (rows.length === 0) break
     s.claimed += rows.length
     for (const r of rows) {
+      const at = Date.now()
       const mail = isActivity(r.kind)
         ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null }, opts.origin)
         : reminderEmail(r.kind, opts.origin)
@@ -50,6 +54,8 @@ export async function runEmailJob(opts: {
         provider_id: res.sent ? res.providerId : null, error_code: res.sent ? null : String(res.status),
       })
       if (rep.error) throw new Error('report failed')
+      const left = (opts.pauseMs ?? 0) - (Date.now() - at)
+      if (left > 0) await new Promise((done) => setTimeout(done, left))
     }
   }
   return s
