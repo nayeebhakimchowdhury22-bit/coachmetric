@@ -155,6 +155,19 @@ test('removing a video queues its file; only the owner can delete it, and the qu
   await assert.rejects(as(U.other, 'select public.video_purge_done($1, $2)', [WS, [v.object_path]]), /forbidden/)
 })
 
+test('the nightly backup lists finished videos only, and only with the job token', async () => {
+  const TOKEN = 'video-backup-test-token-0123456789abcdef'
+  await su("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8'))) on conflict (name) do update set digest = excluded.digest", [TOKEN])
+  const ready = (await su("select object_path from public.checkin_videos where status = 'ready' order by created_at, object_path")).rows.map((r) => r.object_path)
+  const listed = (await as(U.coach, 'select * from public.job_video_backup_list($1) p', [TOKEN])).map((r) => r.p)
+  assert.deepEqual(listed, ready)
+  assert.ok(listed.length > 0)
+  const uploading = (await su("select object_path from public.checkin_videos where status <> 'ready'")).rows.map((r) => r.object_path)
+  for (const p of uploading) assert.ok(!listed.includes(p))
+  await assert.rejects(as(U.coach, "select * from public.job_video_backup_list('wrong')"), /forbidden/)
+  await assert.rejects(as(U.c2, 'select * from public.job_video_backup_list(null)'), /forbidden/)
+})
+
 test('erasing a client queues their files, the export lists their videos, and the job needs its token', async () => {
   const exp = (await su('select app.client_export($1) e', [C.c1])).rows[0].e
   assert.equal(exp.coach_videos.length, 1)

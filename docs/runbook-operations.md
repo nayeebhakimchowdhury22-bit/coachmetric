@@ -130,6 +130,15 @@ check-in and log entered since. Fix forward with a new migration instead.
 Source: Supabase docs, Database Backups (free projects should export with `supabase db dump`).
 Point-in-time recovery is a Pro add-on (about $100 a month for 7 days) if a 24-hour loss is too much.
 
+Coach video replies are Supabase Storage files, which the database backups leave out (progress and meal
+photos are inside the database, so they are covered). The daily retention job (`/api/jobs/retention`, 03:30 UTC)
+copies each finished video once to the private Vercel Blob store `coachmetric-video-backup` (Dublin), under
+`checkin-videos/<same path>`, at most 25 a night, and deletes the copy when the original is erased or purged.
+It needs both `SUPABASE_SECRET_KEY` and `BLOB_READ_WRITE_TOKEN` on Vercel Production; with either missing it
+copies nothing. The job's response shows `video_backup: { copied, failed, pending }`. To restore one video,
+download it from the store in the Vercel dashboard (Storage > coachmetric-video-backup) and upload it to the
+`checkin-videos` bucket at the same path.
+
 After any restore, reconcile erasures first (docs/privacy-controls.md, step 4), so people who
 asked to be deleted stay deleted.
 
