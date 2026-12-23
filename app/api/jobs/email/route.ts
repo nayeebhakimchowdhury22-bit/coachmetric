@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   try {
     const summary = await runEmailJob({
       rpc: async (fn, args) => await db.rpc(fn, args),
-      token: e.CRON_SECRET, origin: e.APP_ORIGIN, apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM, reminders,
+      token: e.CRON_SECRET, origin: e.APP_ORIGIN, apiKey: e.RESEND_API_KEY, from: e.EMAIL_FROM, reminders, pauseMs: 550,
     })
     // Counts only. This line is what the founder checks in Vercel logs.
     // The every-minute run stays quiet when there was nothing to send.

@@ -104,6 +104,43 @@ test('a finished review emails that client once, unless they have already read i
   await clear()
 })
 
+test('a published noticeboard item emails its audience once: everyone, or only the chosen clients', async () => {
+  const save = (item, title, audience, people) => as(U.coach, "select public.save_board_item($1, $2, 'post', $3, 'Private text', null, null, null, null, null, $4, $5, null, false) id", [WS, item, title, audience, people]).then((r) => r[0].id)
+  const status = (item, a) => as(U.coach, 'select public.set_board_status($1, $2, $3)', [WS, item, a])
+  const all = await save(null, 'For all', 'everyone', null)
+  assert.deepEqual(await claim(), [], 'a draft sends nothing')
+  await status(all, 'publish')
+  const rows = await claim()
+  assert.deepEqual(rows.map((r) => [r.email, r.kind, r.business]).sort(), [['ae-c1@example.com', 'board_post', 'Peak Form'], ['ae-c2@example.com', 'board_post', 'Peak Form']])
+  assert.ok(!/For all|Private/.test(JSON.stringify(rows)))
+  await clear()
+  await save(all, 'For all, edited', 'everyone', null)
+  await status(all, 'archive'); await status(all, 'publish')
+  assert.deepEqual(await claim(), [], 'editing or publishing again sends nothing, even once old outbox rows are gone')
+
+  const one = await save(null, 'For one', 'selected', [C.c1])
+  await status(one, 'publish')
+  assert.deepEqual((await claim()).map((r) => r.email), ['ae-c1@example.com'])
+  await save(one, 'For one', 'selected', [C.c1, C.c2])
+  assert.deepEqual((await claim()).map((r) => r.email), ['ae-c2@example.com'], 'a client added later gets theirs')
+  await clear()
+
+  const gone = await save(null, 'Taken down', 'selected', [C.c1, C.c2])
+  await status(gone, 'publish'); await save(gone, 'Taken down', 'selected', [C.c1])
+  assert.deepEqual((await su("select status from public.email_outbox where workspace_id = $1", [WS])).rows.length, 2)
+  await status(gone, 'archive')
+  assert.deepEqual(await claim(), [], 'archived before it went')
+  await clear()
+
+  await as(U.c1, 'select public.set_email_updates(false)')
+  const off = await save(null, 'Switch', 'everyone', null)
+  await status(off, 'publish')
+  await as(U.c2, 'select public.mark_alerts_read($1, null)', [WS])
+  assert.deepEqual(await claim(), [], 'switched off, or already seen in the app')
+  await as(U.c1, 'select public.set_email_updates(true)')
+  await clear()
+})
+
 test('the switches are separate, and each person changes only their own', async () => {
   await send(U.coach, 'Queued', C.c1)
   await as(U.c1, "select public.set_email_reminders(false, 'test-1')")

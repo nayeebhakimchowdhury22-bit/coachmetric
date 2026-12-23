@@ -12,6 +12,10 @@ test('each email is CoachMetric branded, says what happened and opens the right 
     [activityEmail('message_received', client, 'https://x.example.com/'), 'Peak <Form> sent you a message on CoachMetric', `/c/${WS}/messages`],
     [activityEmail('message_received', coach, 'https://x.example.com'), 'A client sent you a message on CoachMetric', `/coach/${WS}/messages`],
     [activityEmail('checkin_reviewed', client, 'https://x.example.com'), 'Peak <Form> has reviewed your check-in', `/c/${WS}/checkin`],
+    [activityEmail('board_post', client, 'https://x.example.com'), 'Peak <Form> posted an update on CoachMetric', `/c/${WS}/board`],
+    [activityEmail('board_guide', client, 'https://x.example.com'), 'Peak <Form> posted a guide on CoachMetric', `/c/${WS}/board`],
+    [activityEmail('board_event', client, 'https://x.example.com'), 'Peak <Form> posted an event on CoachMetric', `/c/${WS}/board`],
+    [activityEmail('board_poll', client, 'https://x.example.com'), 'Peak <Form> posted a poll on CoachMetric', `/c/${WS}/board`],
   ] as const
   for (const [m, subject, path] of cases) {
     assert.equal(m.subject, subject)

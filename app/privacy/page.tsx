@@ -69,7 +69,7 @@ export default function Privacy() {
         <tbody>
           <tr><td>Supabase</td><td>Database, sign-in, and storing photos and videos</td></tr>
           <tr><td>Vercel</td><td>Hosting the app</td></tr>
-          <tr><td>Resend</td><td>Sending sign-in codes, invitations, reminders, and notices of new messages and check-in replies</td></tr>
+          <tr><td>Resend</td><td>Sending sign-in codes, invitations, reminders, and notices of new messages, check-in replies and noticeboard posts</td></tr>
           <tr><td>Stripe</td><td>Coach subscription payments</td></tr>
           <tr><td>Anthropic</td><td>AI assistance, only where a coach has switched it on</td></tr>
           <tr><td>WHOOP</td><td>Wearable readings, only where a client has connected their device</td></tr>

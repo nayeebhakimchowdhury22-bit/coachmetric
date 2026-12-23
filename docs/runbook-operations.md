@@ -51,6 +51,9 @@ Activity emails (migration 0044) go out within about a minute and a half of a ne
 a sent check-in review. `/api/jobs/email?run=waiting` runs every minute, sends what is waiting and retries failures.
 (Sending from the action itself, after its response, was tried first: on Vercel the wait did not reliably finish.) A message read within 25 seconds sends nothing, and messages in a row make one
 email until they are read or 15 minutes pass. They never include the message, the reply or a client's name.
+Publishing a noticeboard item (migration 0046) emails each client in its audience once. The job sends about two a
+second and stops after 35 seconds, so a large audience is spread over a few minutes. Each email counts towards the
+Resend plan's daily and monthly limits, which sign-in codes share.
 
 Reminders:
 
