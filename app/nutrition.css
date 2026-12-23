@@ -1,7 +1,7 @@
 /* Nutrition: client day view and the coach's Nutrition tab. Neutral tokens. */
 .nutr { display: grid; gap: 16px; }
 .nsum { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
-.nsum h2 { margin: 0; font-size: 17px; }
+.nutr .nsum > h2:first-child { margin: 0; font-size: 17px; }
 .nlabel { font-size: 13px; color: var(--mut); font-weight: 500; }
 .nkcal { display: grid; gap: 6px; }
 .nbig { font-size: clamp(30px, 8vw, 40px); font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; }
