@@ -5,7 +5,8 @@
 --
 -- Change the workspace id on the next line if you loaded the demo into another workspace.
 begin;
-select set_config('demo.ws', '6509c4a7-db94-47a9-946b-b9602de4b95f', true);
+select set_config('demo.ws', coalesce(nullif(current_setting('demo.ws', true), ''), '6509c4a7-db94-47a9-946b-b9602de4b95f'), true),
+       set_config('demo.mail', coalesce(nullif(current_setting('demo.mail', true), ''), 'demo.client'), true);
 
 do $demo$
 declare

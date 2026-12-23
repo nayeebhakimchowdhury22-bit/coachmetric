@@ -10,11 +10,14 @@
 -- * Every demo client has an address at example.com, a domain reserved for examples that can't
 --   receive mail, and is opted out of every email, so the daily reminder job never writes to them.
 --   None of them can sign in.
+-- * To load it as of an earlier moment (then run demo-refresh.sql to bring it up to date), set demo.asof first.
+--   It reads best as of a Saturday afternoon: demo-build.sh does that.
 -- * Run once, as a whole. Running it again stops with a message. demo-remove.sql takes it all out.
 --
 -- Change the workspace id on the next line if you load it into another workspace.
 begin;
-select set_config('demo.ws', '6509c4a7-db94-47a9-946b-b9602de4b95f', true);
+select set_config('demo.ws', coalesce(nullif(current_setting('demo.ws', true), ''), '6509c4a7-db94-47a9-946b-b9602de4b95f'), true),
+       set_config('demo.mail', coalesce(nullif(current_setting('demo.mail', true), ''), 'demo.client'), true);
 
 -- One answer per question of a form, drifting a step at a time from the client's last answers.
 create function pg_temp.answer(ws uuid, form uuid, sub uuid, kind text, prev jsonb, sessions integer, upbeat numeric)
@@ -71,7 +74,8 @@ end $$;
 do $demo$
 declare
   ws uuid := current_setting('demo.ws')::uuid;
-  owner uuid; tz text; today date; this_mon date; last_wk date; form uuid; intake uuid; notice text; t0 timestamptz := now();
+  owner uuid; tz text; today date; this_mon date; last_wk date; form uuid; intake uuid; notice text;
+  t0 timestamptz := coalesce(nullif(current_setting('demo.asof', true), '')::timestamptz, now()); -- the moment the demo is loaded as of
   names text[] := array['Amelia Hart', 'Ben Okafor', 'Chloe Brennan', 'Daniel Ashworth', 'Ella Whitmore', 'Farah Malik', 'George Lindqvist',
     'Hannah Doyle', 'Isaac Mensah', 'Jade Collier', 'Kieran Walsh', 'Laura Novak', 'Marcus Reid', 'Nadia Rahman', 'Oliver Pryce', 'Priya Shah',
     'Ryan Fletcher', 'Sasha Kowalski', 'Tom Ellery', 'Uma Patel', 'Victor Alvarez', 'Willow Brooks', 'Yusuf Demir', 'Zara Quinn',
@@ -113,14 +117,14 @@ declare
   keys text[]; dates date[]; vals numeric[]; wk date; ck uuid; sub timestamptz; rev timestamptz; ack timestamptz; prev jsonb; nsess int; up numeric;
   fb uuid[]; ac uuid; due date; tmpl uuid[]; ha uuid;
 begin
-  if exists (select 1 from auth.users where email like 'demo.client.%@example.com') then
+  if exists (select 1 from auth.users where email like current_setting('demo.mail') || '.%@example.com') then
     raise exception 'The demo data is already loaded. Run demo-remove.sql first if you want to load it again.';
   end if;
   owner := app.owner_membership(ws);
   if owner is null then raise exception 'No workspace with id %', ws; end if;
   perform setseed(0.4242);
   select coalesce(time_zone, 'Europe/London') into tz from public.workspaces where id = ws;
-  today := app.local_today(ws);
+  today := (t0 at time zone tz)::date;
   this_mon := today - (extract(isodow from today)::int - 1);
   last_wk := this_mon - 7;
   form := app.active_form(ws);
@@ -180,7 +184,7 @@ begin
     insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, confirmation_token, recovery_token,
         email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token,
         raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_sso_user, is_anonymous)
-      values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', format('demo.client.%s@example.com', lpad(i::text, 2, '0')),
+      values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', format('%s.%s@example.com', current_setting('demo.mail'), lpad(i::text, 2, '0')),
         '', jts, '', '', '', '', '', '', '', '', '{"provider": "email", "providers": ["email"]}', jsonb_build_object('demo', true), t0, t0, false, false)
       returning id into uid;
     insert into public.profiles (user_id, display_name, created_at) values (uid, nm, jts) on conflict (user_id) do nothing;
@@ -197,7 +201,7 @@ begin
     -- Starting answers, a day or so after joining (one new client hasn't sent them yet).
     if intake is not null and i <> 3 and joined + 1 <= today then
       insert into public.intake_submissions (id, workspace_id, client_id, questionnaire_id, submitted_at)
-        values (gen_random_uuid(), ws, cid, intake, least(now() - interval '2 hours', jts + make_interval(hours => 2 + (i * 7) % 30))) returning id into ck;
+        values (gen_random_uuid(), ws, cid, intake, least(t0 - interval '2 hours', jts + make_interval(hours => 2 + (i * 7) % 30))) returning id into ck;
       perform pg_temp.answer(ws, intake, ck, 'intake', null, null, 0.6);
     end if;
 
@@ -234,7 +238,7 @@ begin
     -- History older than the app's 30-day logging window can't pass the logging check, so this insert alone skips triggers.
     set local session_replication_role = replica;
     insert into public.metric_observations (workspace_id, client_id, metric_key, local_date, value, recorded_at, raw_value, raw_unit)
-      select ws, cid, x.mk, x.md, x.mv, least(now(), (x.md + time '20:30') at time zone tz), case when x.mk = 'weight' then x.mv end, case when x.mk = 'weight' then 'kg' end
+      select ws, cid, x.mk, x.md, x.mv, least(t0, (x.md + time '20:30') at time zone tz), case when x.mk = 'weight' then x.mv end, case when x.mk = 'weight' then 'kg' end
       from unnest(keys, dates, vals) as x(mk, md, mv);
     set local session_replication_role = origin;
 
@@ -253,7 +257,7 @@ begin
         j := (select x.n from jsonb_array_elements_text(p -> 'days') with ordinality x(v, n) where x.v::int = dow);
         done_at := ((d + case when i % 3 = 0 then time '06:30' else (p ->> 'time')::time end) at time zone tz) + make_interval(mins => 45 + (i * 3 + extract(doy from d)::int) % 25);
         -- today's session counts only once it would have finished
-        if j is not null and done_at < now() - interval '10 minutes' and random() < least(0.95, lvl * 1.1) then
+        if j is not null and done_at < t0 - interval '10 minutes' and random() < least(0.95, lvl * 1.1) then
           sess := ps[prog][j];
           insert into public.workout_logs (workspace_id, client_id, version_id, session_id, local_date, started_at, completed_at, client_request_id)
             values (ws, cid, pv[prog], sess, d, done_at - make_interval(mins => 48 + (i + extract(doy from d)::int) % 18), done_at, gen_random_uuid()) returning id into wid;
@@ -280,7 +284,7 @@ begin
           insert into public.habit_entries (assignment_id, workspace_id, client_id, local_date, value, updated_at)
             select aid, ws, cid, g::date,
                    case when ha = hab[3] then round((1.3 + random() * 1.6)::numeric, 1) when random() < 0.5 + lvl * 0.4 then 1 else 0 end,
-                   least(now(), (g::date + time '21:00') at time zone tz)
+                   least(t0, (g::date + time '21:00') at time zone tz)
             from generate_series(joined + 7, last_day, interval '1 day') g where random() < lvl + 0.05;
         end if;
       end loop;
@@ -293,9 +297,9 @@ begin
       if wk = last_wk and (i = any(missing) or i = skipper or i = 22) then exit; end if;
       if wk < last_wk and random() > least(0.96, lvl + 0.14) then wk := wk + 7; continue; end if;
       if wk = last_wk and waiting ? i::text then
-        sub := now() - make_interval(hours => (waiting ->> i::text)::int, mins => (i * 7) % 50);
+        sub := t0 - make_interval(hours => (waiting ->> i::text)::int, mins => (i * 7) % 50);
       elsif wk = last_wk then
-        sub := now() - make_interval(hours => 104 + (i * 5) % 30);
+        sub := t0 - make_interval(hours => 104 + (i * 5) % 30);
       else
         sub := ((wk + 6) + time '17:00') at time zone tz + make_interval(mins => floor(random() * 1500)::int);
       end if;
@@ -304,14 +308,15 @@ begin
       prev := pg_temp.answer(ws, form, ck, 'checkin', prev, nsess, up);
       if wk = last_wk and (waiting ? i::text) then
         null;
-      elsif wk = last_wk and i = any(drafts) then
+      -- Loaded as of an earlier day (demo-build.sh): the refresh that follows makes this week's drafts instead.
+      elsif wk = last_wk and i = any(drafts) and nullif(current_setting('demo.asof', true), '') is null then
         select array_agg(x.id) into tmpl from (select id from public.feedback_templates where active and grp = 'encourage' order by random() limit 1) x;
         insert into public.review_drafts (checkin_id, workspace_id, revision, template_ids, actions, updated_at, updated_by)
-          values (ck, ws, 2, tmpl, '[]', now() - make_interval(hours => 2 + i % 5), owner);
+          values (ck, ws, 2, tmpl, '[]', t0 - make_interval(hours => 2 + i % 5), owner);
       else
-        rev := least(now() - interval '40 minutes', sub + make_interval(hours => 3, mins => floor(random() * 1700)::int));
+        rev := least(t0 - interval '40 minutes', sub + make_interval(hours => 3, mins => floor(random() * 1700)::int));
         ack := case when random() < 0.85 then rev + make_interval(hours => 1 + floor(random() * 20)::int) end;
-        if ack > now() then ack := null; end if;
+        if ack > t0 then ack := null; end if;
         insert into public.checkin_reviews (checkin_id, workspace_id, reviewer_id, reviewed_at, acknowledged_at) values (ck, ws, owner, rev, ack);
         select array_agg(x.id order by x.o) into fb from (
           (select id, 1 o from public.feedback_templates where active and grp = 'encourage' order by random() limit 1)
@@ -325,7 +330,7 @@ begin
           insert into public.client_actions (workspace_id, client_id, checkin_id, template_id, body_snapshot, due_on, completed_at, created_at)
             select ws, cid, ck, t.id, t.body, due,
                    case when due < today and not (i = any(late_actions) and wk >= last_wk - 7) and (due < today - 7 or random() < 0.8)
-                        then least(now(), (due - 1 - floor(random() * 4)::int + time '19:00') at time zone tz) end,
+                        then least(t0, (due - 1 - floor(random() * 4)::int + time '19:00') at time zone tz) end,
                    rev
             from public.action_templates t where t.id = ac;
         end if;
@@ -333,7 +338,7 @@ begin
       wk := wk + 7;
     end loop;
     if i = skipper then
-      insert into public.checkin_skip_requests (workspace_id, client_id, week_start, reason, requested_at) values (ws, cid, last_wk, 'travel', now() - interval '5 days 3 hours');
+      insert into public.checkin_skip_requests (workspace_id, client_id, week_start, reason, requested_at) values (ws, cid, last_wk, 'travel', t0 - interval '5 days 3 hours');
     end if;
 
     if arch is not null then
@@ -345,24 +350,24 @@ begin
   -- Alerts the triggers wrote: dated when the event happened, and only recent or open ones left unread.
   update public.notifications n set created_at = wc.submitted_at, read_at = r.reviewed_at
     from public.weekly_checkins wc left join public.checkin_reviews r on r.checkin_id = wc.id
-    where n.workspace_id = ws and n.kind = 'checkin_submitted' and n.subject_id = wc.id and n.created_at = t0;
+    where n.workspace_id = ws and n.kind = 'checkin_submitted' and n.subject_id = wc.id and n.created_at = now();
   update public.notifications n set created_at = r.reviewed_at, read_at = r.acknowledged_at
     from public.checkin_reviews r
-    where n.workspace_id = ws and n.kind = 'feedback_sent' and n.subject_id = r.checkin_id and n.created_at = t0;
-  update public.notifications n set created_at = c.created_at, read_at = case when c.created_at < now() - interval '4 days' then c.created_at + interval '3 hours' end
+    where n.workspace_id = ws and n.kind = 'feedback_sent' and n.subject_id = r.checkin_id and n.created_at = now();
+  update public.notifications n set created_at = c.created_at, read_at = case when c.created_at < t0 - interval '4 days' then c.created_at + interval '3 hours' end
     from public.client_profiles c
-    where n.workspace_id = ws and n.kind = 'client_joined' and n.client_id = c.id and n.created_at = t0;
+    where n.workspace_id = ws and n.kind = 'client_joined' and n.client_id = c.id and n.created_at = now();
   update public.notifications n set created_at = s.requested_at
     from public.checkin_skip_requests s
-    where n.workspace_id = ws and n.kind = 'skip_requested' and n.client_id = s.client_id and n.created_at = t0;
-  update public.notifications n set created_at = x.submitted_at, read_at = case when x.submitted_at < now() - interval '4 days' then x.submitted_at + interval '2 hours' end
+    where n.workspace_id = ws and n.kind = 'skip_requested' and n.client_id = s.client_id and n.created_at = now();
+  update public.notifications n set created_at = x.submitted_at, read_at = case when x.submitted_at < t0 - interval '4 days' then x.submitted_at + interval '2 hours' end
     from public.intake_submissions x
-    where n.workspace_id = ws and n.kind = 'intake_completed' and n.client_id = x.client_id and n.created_at = t0;
+    where n.workspace_id = ws and n.kind = 'intake_completed' and n.client_id = x.client_id and n.created_at = now();
   update public.notifications n set created_at = a.created_at, read_at = a.created_at + interval '1 day'
     from public.programme_assignments a
-    where n.workspace_id = ws and n.kind = 'programme_assigned' and n.client_id = a.client_id and n.created_at = t0;
+    where n.workspace_id = ws and n.kind = 'programme_assigned' and n.client_id = a.client_id and n.created_at = now();
   update public.notifications n set read_at = coalesce(read_at, now())
-    where n.workspace_id = ws and n.created_at = t0;
+    where n.workspace_id = ws and n.created_at = now();
 
   raise notice 'Demo data loaded: % clients.', cardinality(names);
 end $demo$;

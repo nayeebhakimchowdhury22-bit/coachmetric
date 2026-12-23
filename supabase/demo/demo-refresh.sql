@@ -14,7 +14,8 @@
 -- Afterwards run wearables-demo-remove.sql and wearables-demo-seed.sql to bring device readings up to date too.
 -- Change the workspace id on the next line if the demo is in another workspace.
 begin;
-select set_config('demo.ws', '6509c4a7-db94-47a9-946b-b9602de4b95f', true);
+select set_config('demo.ws', coalesce(nullif(current_setting('demo.ws', true), ''), '6509c4a7-db94-47a9-946b-b9602de4b95f'), true),
+       set_config('demo.mail', coalesce(nullif(current_setting('demo.mail', true), ''), 'demo.client'), true);
 set local session_replication_role = replica;
 
 -- Answers to a check-in form, a small step away from the client's previous answers.
@@ -128,7 +129,7 @@ begin
     select cp.id, right(split_part(u.email, '@', 1), 2)::int as i, cp.display_name as name, u.id as user_id, cp.checkin_day,
            (cp.created_at at time zone tz)::date as joined
       from public.client_profiles cp join public.memberships m on m.id = cp.membership_id join auth.users u on u.id = m.user_id
-     where cp.workspace_id = ws and cp.archived_at is null and u.email like 'demo.client.%@example.com';
+     where cp.workspace_id = ws and cp.archived_at is null and u.email like current_setting('demo.mail') || '.%@example.com';
   if not exists (select 1 from roster) then raise exception 'Load demo-seed.sql first.'; end if;
 
   -- A few clients check in on other days, set once.
