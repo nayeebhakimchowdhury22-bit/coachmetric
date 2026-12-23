@@ -42,7 +42,7 @@ export const coachGuides = (ws: string): { id: string; title: string; intro: str
     steps: [
       { title: 'Open Nutrition Planning', body: 'Choose a client. Each has two lists: training days and non-training days.', href: `/coach/${ws}/nutrition`, link: 'Open Nutrition Planning' },
       { title: 'Add their meals', body: 'Meal 1, Meal 2 and so on, each with protein, carbs and fat. Calories fill in for you, or type your own. Copy one kind of day to the other and adjust it.' },
-      { title: 'They answer every day', body: 'Your client sees the meals in their daily log and says Yes or No to sticking to them, with a comment if they want.' },
+      { title: 'They answer every day', body: 'Your client sees the meals in their daily log and says Yes or No to sticking to each one, with a comment if they want.' },
       { title: 'Read it in their check-in', body: 'The weekly review shows how many days they said Yes, and each day\'s comment.', href: `/coach/${ws}/checkins`, link: 'Open Check-ins' },
     ],
   },

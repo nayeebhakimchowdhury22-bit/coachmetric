@@ -22,13 +22,13 @@ export async function saveMealPlan(ws: string, client: string, type: string, mea
   return { ok: true }
 }
 
-// The client's Yes or No for one day, with an optional comment.
-export async function saveMealAnswer(ws: string, date: string, type: string, adhered: boolean, comment: string): Promise<R> {
-  const p = z.object({ ws: uuid, date: isoDate, type: dayType, adhered: z.boolean() }).safeParse({ ws, date, type, adhered })
+// The client's Yes or No for each meal of one day, with an optional comment.
+export async function saveMealAnswer(ws: string, date: string, type: string, kept: boolean[], comment: string): Promise<R> {
+  const p = z.object({ ws: uuid, date: isoDate, type: dayType, kept: z.array(z.boolean()).min(1).max(MAX_MEALS) }).safeParse({ ws, date, type, kept })
   if (!p.success || typeof comment !== 'string') return { ok: false, error: friendlyError('adherence_invalid') }
   if (comment.length > COMMENT_MAX) return { ok: false, error: `Keep the comment to ${COMMENT_MAX.toLocaleString('en-GB')} characters.` }
   const supabase = await userClient()
-  const { error } = await supabase.rpc('save_meal_adherence', { ws, p_date: date, p_day_type: p.data.type, p_adhered: adhered, p_comment: comment.trim() || null })
+  const { error } = await supabase.rpc('save_meal_adherence', { ws, p_date: date, p_day_type: p.data.type, p_kept: p.data.kept, p_comment: comment.trim() || null })
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/c/${ws}`); revalidatePath(`/c/${ws}/nutrition`)
   return { ok: true }

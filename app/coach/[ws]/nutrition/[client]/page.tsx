@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import '@/app/nutrition.css'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
-import { ANSWER_COLS, type DayType, type MealAnswer, type PlanMeal } from '@/lib/app/meal-plan'
+import { ANSWER_COLS, mealTally, type DayType, type MealAnswer, type PlanMeal } from '@/lib/app/meal-plan'
 import { PageHeader } from '@/components/PageHeader'
 import { MealPlanEditor } from '@/components/coach/MealPlanEditor'
 import { MealAnswers } from '@/components/coach/MealAnswers'
@@ -33,7 +33,7 @@ export default async function ClientMealPlan({ params }: { params: Promise<{ ws:
       {client.archived_at ? <p className="card notice">This client is archived, so their meals can’t be changed.</p> : null}
       <MealPlanEditor ws={ws} client={id} training={of('training')} rest={of('rest')} readOnly={!!client.archived_at} />
       <section className="card panel" aria-labelledby="mpa-h">
-        <div className="panelbar"><h2 id="mpa-h">Did they stick to it?</h2><span className="small muted">{rows.length ? `Yes on ${rows.filter((r) => r.adhered).length} of ${rows.length} days answered, last 14 days` : 'Last 14 days'}</span></div>
+        <div className="panelbar"><h2 id="mpa-h">Did they stick to it?</h2><span className="small muted">{rows.length ? `${mealTally(rows).text}, last 14 days` : 'Last 14 days'}</span></div>
         {rows.length ? <MealAnswers rows={rows} /> : <p className="panelempty">No answers yet. Once meals are set, {client.display_name} is asked every day in their daily log.</p>}
       </section>
     </>

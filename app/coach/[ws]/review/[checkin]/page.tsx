@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
 import { statusOf } from '@/lib/app/queue'
 import { loadMealDays } from '@/lib/app/meal-plan-data'
+import { mealTally } from '@/lib/app/meal-plan'
 import { MealAnswers } from '@/components/coach/MealAnswers'
 import { DeviceWeek } from '@/components/wearables/DeviceWeek'
 import '@/app/wearables.css'
@@ -155,7 +156,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   // metric_weekly (the figure used everywhere else), and the workouts logged. A blank day is "no entry".
   const mealsAsked = mealDays.filter((m) => m.asked)
   const mealAnswers = mealsAsked.flatMap((m) => (m.answer ? [{ ...m.answer, local_date: m.date }] : []))
-  const mealsYes = mealAnswers.filter((a) => a.adhered).length
+  const tally = mealTally(mealAnswers)
   const means = new Map(((week.data ?? []) as { metric_key: string; days_recorded: number; mean: number | null }[]).map((r) => [r.metric_key, r]))
   const stepTarget = daily.targets.find((t) => t.metric_key === 'steps' && t.starts_on <= weekEnd && (!t.ends_on || t.ends_on >= weekEnd))?.target ?? null
   const sleepTarget = daily.targets.find((t) => t.metric_key === 'sleep_hours' && t.starts_on <= weekEnd && (!t.ends_on || t.ends_on >= weekEnd))?.target ?? null
@@ -183,9 +184,9 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     { title: 'Days logged', value: `${loggedDays}/7`, sub: 'Days with any entry or workout', define: 'Days in the check-in week with at least one entry or a logged workout.' },
     pv ? { title: 'Training', value: `${training.completed}/${training.planned}`, sub: 'Planned sessions done', define: 'Sessions from their programme logged in the check-in week.' }
       : { title: 'Training', value: '–', sub: 'No programme that week', define: 'Sessions from their programme logged in the check-in week.' },
-    ...(mealsAsked.length ? [{ title: 'Stuck to meals', value: mealAnswers.length ? `${mealsYes}/${mealAnswers.length}` : '–',
-      sub: mealAnswers.length ? (mealAnswers.length === mealsAsked.length ? 'Days they said Yes' : `Yes; ${mealsAsked.length - mealAnswers.length} not answered`) : 'No answers that week',
-      define: 'Days in the check-in week they said Yes to sticking to the meals you set, out of the days they answered.' }] : []),
+    ...(mealsAsked.length ? [{ title: 'Stuck to meals', value: mealAnswers.length ? (tally.of ? `${tally.yes}/${tally.of}` : `${tally.wholeYes}/${tally.whole}`) : '–',
+      sub: mealAnswers.length ? `${tally.of ? 'Meals' : 'Days'} they said Yes${mealAnswers.length < mealsAsked.length ? `; ${mealsAsked.length - mealAnswers.length} ${mealsAsked.length - mealAnswers.length === 1 ? 'day' : 'days'} not answered` : ''}` : 'No answers that week',
+      define: 'Meals in the check-in week they said Yes to sticking to, out of the ones they answered about. Older answers were for a whole day; those are listed below but not counted as meals.' }] : []),
     prior.data ? { title: 'Answers', value: String(changed), sub: changed === 1 ? 'Changed since last week' : 'Changed since last week', define: 'Answers that differ from their previous check-in.' }
       : { title: 'Answers', value: String(form.length), sub: 'First check-in', define: 'Their first check-in, so there is nothing to compare.' },
     ...(earlier.data?.length ? [{ title: 'Earlier actions', value: `${earlierDone}/${earlier.data.length}`, sub: 'Done from recent replies', define: 'Actions from your last five replies, and how many they ticked off.' }] : []),
@@ -395,7 +396,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
           {mealsAsked.length ? (
             <section className="card panel" aria-labelledby="meals-h">
               <header className="panelbar"><h2 id="meals-h">Did they stick to their meals?</h2>
-                <span className="small muted">{mealAnswers.length ? `Yes on ${mealsYes} of ${mealAnswers.length} ${mealAnswers.length === 1 ? 'day' : 'days'} answered` : 'No answers that week'}</span></header>
+                <span className="small muted">{mealAnswers.length ? tally.text : 'No answers that week'}</span></header>
               <MealAnswers rows={mealAnswers} days={mealsAsked.map((m) => m.date)} />
               <footer className="panelfoot"><Link className="link" href={`/coach/${ws}/nutrition/${c.client_id}`}>Open their meal plan</Link></footer>
             </section>

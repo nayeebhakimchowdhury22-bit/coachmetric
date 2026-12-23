@@ -11,7 +11,8 @@ import { dailyText, fieldKind, fromDraft, toDraft, type Draft } from '@/lib/app/
 import { detailForDaily } from '@/lib/app/metric-detail'
 import { Sheet } from './Sheet'
 import { MealFields } from './MealAnswer'
-import { mealDraft, sameAnswer, type MealLogState } from './use-meal-log'
+import { answerText } from '@/lib/app/meal-plan'
+import { focusMissing, mealDraft, mealProblem, sameAnswer, type MealLogState } from './use-meal-log'
 import type { MealDay } from '@/lib/app/meal-plan'
 
 export type DailyExtras = {
@@ -96,7 +97,7 @@ export function DailyLog({ ws, date, rows, log, meals, readOnly, extras }: { ws:
           const inner = (
             <>
               <span className="dlog-i" aria-hidden="true"><Icon name="clipboard" size={22} /></span><span className="dlog-l">Coach’s meals</span>
-              <span className={`dlog-v${!a && meals.of && !readOnly ? ' act' : ''}`}><span className="sr">, stuck to them: </span>{a ? (a.adhered ? 'Yes' : 'No') : !meals.of ? 'None set' : readOnly ? 'No answer' : 'Yes or No?'}{readOnly ? null : <> <Icon name="chevron" size={18} /></>}</span>
+              <span className={`dlog-v${!a && meals.of && !readOnly ? ' act' : ''}`}><span className="sr">, stuck to them: </span>{a ? answerText(a) : !meals.of ? 'None set' : readOnly ? 'No answer' : 'Yes or No?'}{readOnly ? null : <> <Icon name="chevron" size={18} /></>}</span>
             </>
           )
           return <li>{readOnly ? <Link className="dlog-row" href={`/c/${ws}/nutrition?date=${date}`}>{inner}</Link>
@@ -244,8 +245,8 @@ function MealsEditor({ meals, dateText, onClose, returnTo, say }: { meals: MealL
     lock.current = true; setBusy(true); setError(null)
     const r = await meals.save(d)
     lock.current = false; setBusy(false)
-    if (!r.ok) return setError(r.error)
-    say(`Coach’s meals saved, ${d.yes ? 'yes' : 'no'}`); onClose(); router.refresh()
+    if (!r.ok) { setError(r.error); return focusMissing('#dlog-meals') }
+    say(`Coach’s meals saved, ${answerText({ adhered: d.kept.every(Boolean), meals_kept: d.kept.map((k) => k === true) })}`); onClose(); router.refresh()
   }
   const can = !d.type || !!day.plans[d.type]
   return (
@@ -279,9 +280,9 @@ function AllEditor({ rows, log, meals, extras, onClose, returnTo, say }: Common 
     }
     // The meals question may wait (the day isn't over yet), but a half-given answer is not dropped quietly.
     const answer = md && !sameAnswer(md, mealDraft(meals.day!)) ? md : null
-    const half = answer && answer.yes === null ? 'Choose Yes or No.' : null
+    const half = answer ? mealProblem(meals.day!, answer) : null
     setErrs(bad); setTop(null); setMErr(half)
-    if (half && !Object.keys(bad).length) { document.querySelector<HTMLElement>('#dlog-all .mealq input[value=yes]')?.focus(); return }
+    if (half && !Object.keys(bad).length) return focusMissing('#dlog-all')
     if (Object.keys(bad).length) { document.getElementById(`m-${Object.keys(bad)[0]}`)?.focus(); return }
     if (!todo.length && !answer) { if (meals.done || rows.some((r) => ds[r.key]!.a || ds[r.key]!.b)) onClose(); else setTop('Fill in at least one thing.'); return }
     lock.current = true; setBusy(true)

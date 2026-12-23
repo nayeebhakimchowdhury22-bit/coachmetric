@@ -2,24 +2,14 @@
 import { useId, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import '@/app/nutrition.css'
-import { COMMENT_MAX, DAY_LABEL, DAY_TYPES, grams, planTotals, type MealDay, type PlanMeal } from '@/lib/app/meal-plan'
-import { mealDraft, sameAnswer, useMealLog, type MealDraft, type MealLogState } from './use-meal-log'
+import { COMMENT_MAX, answerText, DAY_LABEL, DAY_TYPES, grams, planTotals, type MealDay, type PlanMeal } from '@/lib/app/meal-plan'
+import { focusMissing, keptFor, mealDraft, sameAnswer, useMealLog, type MealDraft, type MealLogState } from './use-meal-log'
 
-// The coach's meals for one kind of day, in order, with the day's total.
-export function PlanMeals({ meals }: { meals: PlanMeal[] }) {
-  const t = planTotals(meals)
-  const Nums = ({ m }: { m: Omit<PlanMeal, 'foods'> }) => (
-    <span className="pm-n"><span><b>{m.kcal.toLocaleString('en-GB')}</b> kcal</span><span>Protein <b>{grams(m.protein_g)}</b></span><span>Carbs <b>{grams(m.carbs_g)}</b></span><span>Fat <b>{grams(m.fat_g)}</b></span></span>
-  )
-  return (
-    <ol className="pm">
-      {meals.map((m, i) => <li key={i}><div className="mealbar"><strong>Meal {i + 1}</strong></div>{m.foods ? <span className="pm-f">{m.foods}</span> : null}<Nums m={m} /></li>)}
-      {meals.length > 1 ? <li className="pm-t"><strong>Whole day</strong><Nums m={t} /></li> : null}
-    </ol>
-  )
-}
+const Nums = ({ m }: { m: Omit<PlanMeal, 'foods'> }) => (
+  <span className="pm-n"><span><b>{m.kcal.toLocaleString('en-GB')}</b> kcal</span><span>Protein <b>{grams(m.protein_g)}</b></span><span>Carbs <b>{grams(m.carbs_g)}</b></span><span>Fat <b>{grams(m.fat_g)}</b></span></span>
+)
 
-// Kind of day, its meals, then the question: did you stick to them, Yes or No, and an optional comment.
+// Kind of day, then each of its meals with its own Yes or No, and an optional comment for the day.
 export function MealFields({ day, d, set, error, disabled, focus }: { day: MealDay; d: MealDraft; set: (d: MealDraft) => void; error?: string | null; disabled?: boolean; focus?: boolean }) {
   const id = useId()
   const meals = d.type ? day.plans[d.type] : null
@@ -28,19 +18,30 @@ export function MealFields({ day, d, set, error, disabled, focus }: { day: MealD
       <fieldset disabled={disabled}>
         <legend>What kind of day is it?</legend>
         <div className="mealq-opts">
-          {DAY_TYPES.map((t) => <label key={t}><input type="radio" name={`${id}-t`} checked={d.type === t} onChange={() => set({ ...d, type: t })} /><span>{DAY_LABEL[t]}</span></label>)}
+          {DAY_TYPES.map((t) => <label key={t}><input type="radio" name={`${id}-t`} checked={d.type === t} onChange={() => set({ ...d, type: t, kept: keptFor(day, t) })} /><span>{DAY_LABEL[t]}</span></label>)}
         </div>
       </fieldset>
       {d.type && !meals ? <p className="mealq-none">Your coach hasn’t set meals for a {DAY_LABEL[d.type].toLowerCase()}, so there is nothing to answer.</p> : null}
       {meals ? (
         <>
-          <PlanMeals meals={meals} />
-          <fieldset disabled={disabled} aria-describedby={error ? `${id}-e` : undefined}>
-            <legend>Did you stick to these meals?</legend>
-            <div className="mealq-opts">
-              {[true, false].map((y) => <label key={String(y)}><input type="radio" name={`${id}-y`} value={y ? 'yes' : 'no'} checked={d.yes === y} onChange={() => set({ ...d, yes: y })} {...(focus && y ? { 'data-autofocus': '' } : {})} /><span>{y ? 'Yes' : 'No'}</span></label>)}
-            </div>
-          </fieldset>
+          <div role="group" aria-labelledby={`${id}-q`}>
+            <p className="mealq-q" id={`${id}-q`}>Did you stick to each meal?</p>
+            <ol className="pm" role="list">
+              {meals.map((m, i) => (
+                <li key={`${d.type}-${i}`} {...(d.kept[i] === null ? { 'data-missing': '' } : {})}>
+                  <div className="mealbar"><strong>Meal {i + 1}</strong></div>
+                  <div className="pm-m">{m.foods ? <span className="pm-f">{m.foods}</span> : null}<Nums m={m} /></div>
+                  <fieldset disabled={disabled} aria-describedby={error && d.kept[i] === null ? `${id}-e` : undefined}>
+                    <legend className="sr">Did you stick to Meal {i + 1}?</legend>
+                    <div className="mealq-opts">
+                      {[true, false].map((y) => <label key={String(y)}><input type="radio" name={`${id}-${i}`} value={y ? 'yes' : 'no'} checked={d.kept[i] === y} onChange={() => set({ ...d, kept: d.kept.map((k, n) => (n === i ? y : k)) })} {...(focus && y && !i ? { 'data-autofocus': '' } : {})} /><span>{y ? 'Yes' : 'No'}</span></label>)}
+                    </div>
+                  </fieldset>
+                </li>
+              ))}
+              {meals.length > 1 ? <li className="pm-t"><strong>Whole day</strong><Nums m={planTotals(meals)} /></li> : null}
+            </ol>
+          </div>
           <label className="mealq-c"><span>Comment <em>(optional)</em></span>
             <textarea rows={2} maxLength={COMMENT_MAX} disabled={disabled} value={d.comment} placeholder="Anything your coach should know" onChange={(e) => set({ ...d, comment: e.target.value })} /></label>
         </>
@@ -65,12 +66,12 @@ export function MealAnswerForm({ log, readOnly, title }: { log: MealLogState; re
     lock.current = true; setBusy(true); setError(null)
     const r = await log.save(d)
     lock.current = false; setBusy(false)
-    if (!r.ok) return setError(r.error)
+    if (!r.ok) { setError(r.error); return focusMissing('.mealform2') }
     start(() => router.refresh())
   }
   return (
     <form className="mealform2" aria-label={title} noValidate onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <div className="mealform2-h"><h3>{title}</h3>{day.answer ? <span className={`sbadge ${day.answer.adhered ? 'reviewed' : 'skip'}`}>{day.answer.adhered ? 'Yes' : 'No'}</span> : day.asked && !readOnly ? <span className="sbadge pending">Needs an answer</span> : null}</div>
+      <div className="mealform2-h"><h3>{title}</h3>{day.answer ? <span className={`sbadge ${day.answer.adhered ? 'reviewed' : 'skip'}`}>{answerText(day.answer)}{day.answer.meals_kept && day.answer.meals.length > 1 ? ' meals' : ''}</span> : day.asked && !readOnly ? <span className="sbadge pending">Needs an answer</span> : null}</div>
       <MealFields day={day} d={d} set={(x) => { setD(x); setError(null) }} error={error} disabled={readOnly || busy} />
       {readOnly || !(d.type && day.plans[d.type]) ? null : (
         <div className="mealform2-f"><button type="submit" className="btn" disabled={busy || (!!day.answer && !changed)}>{busy ? 'Saving…' : 'Save answer'}</button>
