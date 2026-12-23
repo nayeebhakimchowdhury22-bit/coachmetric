@@ -51,6 +51,11 @@ Sender: `EMAIL_FROM` in Vercel, on send.coachmetric.app (Resend). SPF and DKIM a
 `_dmarc` on coachmetric.app and must read `v=DMARC1; p=none;` in full. Replies go to `CONTACT` in lib/legal.ts, which
 must be an address on a domain we own.
 
+Every optional email carries a one-click unsubscribe (migration 0050): a List-Unsubscribe header for the mail app's own
+button and a link in the footer. Both work signed out and flip the same switch as Settings. The links are signed with
+`CRON_SECRET`, so changing that secret stops the links in emails already sent. Sign-in codes, invitations and plan
+emails have none.
+
 Activity emails (migration 0044) go out within about a minute and a half of a new message (either way), or a minute of
 a sent check-in review. `/api/jobs/email?run=waiting` runs every minute, sends what is waiting and retries failures.
 (Sending from the action itself, after its response, was tried first: on Vercel the wait did not reliably finish.) A message read within 25 seconds sends nothing, and messages in a row make one

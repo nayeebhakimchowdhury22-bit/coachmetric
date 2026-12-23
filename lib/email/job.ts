@@ -4,9 +4,10 @@
 import { reminderEmail, type ReminderKind } from './reminders.ts'
 import { activityEmail, isActivity, planEmail, type ActivityContext, type ActivityKind, type PlanChange } from './activity.ts'
 import { sendViaResend } from './resend.ts'
+import { stopLinks } from './unsubscribe.ts'
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
-type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind | 'plan_changed'; attempts: number; plan?: PlanChange | null } & Partial<ActivityContext>
+type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind | 'plan_changed'; attempts: number; plan?: PlanChange | null; person?: string | null } & Partial<ActivityContext>
 
 export type JobSummary = {
   queued: number; claimed: number; accepted: number; failed: number; skipped: 'email_not_configured' | null
@@ -40,12 +41,15 @@ export async function runEmailJob(opts: {
     for (const r of rows) {
       const at = Date.now()
       if (r.kind === 'plan_changed' && !r.plan) throw new Error('plan email without its plan')
+      // Optional emails only: a plan email is about the account and can't be switched off.
+      const stop = r.person && r.kind !== 'plan_changed'
+        ? stopLinks(opts.origin, r.person, isActivity(r.kind) ? 'updates' : 'reminders', opts.token) : undefined
       const mail = r.kind === 'plan_changed' ? planEmail(r.workspace_id ?? '', r.plan!, opts.origin)
         : isActivity(r.kind)
-        ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null }, opts.origin)
-        : reminderEmail(r.kind, opts.origin)
+        ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null }, opts.origin, stop?.page)
+        : reminderEmail(r.kind, opts.origin, stop?.page)
       const res = await sendViaResend({
-        apiKey: opts.apiKey, from: opts.from, to: r.email, ...mail,
+        apiKey: opts.apiKey, from: opts.from, to: r.email, ...mail, unsubscribe: stop?.oneClick,
         // Same key for every attempt of this outbox row, so a retry after a lost reply is not a duplicate.
         idempotencyKey: `outbox-${r.outbox_id}`, label: r.kind, fetchImpl: opts.fetchImpl,
       })

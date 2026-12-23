@@ -42,6 +42,20 @@ ok('the switch is remembered', !(await avery.getByLabel('Messages, check-in repl
 await job()
 m = sent()
 ok('the coach is emailed about a reply, with no client name', m.length === 2 && m[1].subject === 'A client sent you a message on CoachMetric' && !JSON.stringify(m[1]).includes('Avery'), m.at(-1)?.subject)
+// Unsubscribing from the email, signed out: opening the link asks first, the button does it, and so does the mail app's own button.
+const updates = async () => (await db.query("select p.updates from public.email_preferences p join public.memberships m on m.user_id = p.user_id where m.role = 'owner' and m.workspace_id = $1", [ws])).rows[0]?.updates ?? true
+const link = m[1].text.match(/Unsubscribe from these emails: (\S+)/)?.[1] ?? '', oneClick = (m[1].headers?.['List-Unsubscribe'] ?? '').slice(1, -1)
+const out = await (await browser.newContext()).newPage()
+await out.goto(link)
+ok('opening the unsubscribe link changes nothing yet', await updates() === true && await out.getByRole('heading', { name: 'Unsubscribe?' }).isVisible())
+await out.getByRole('button', { name: 'Unsubscribe' }).click()
+ok('its button switches the emails off without signing in', await out.getByRole('heading', { name: 'You’re unsubscribed' }).waitFor({ timeout: 10000 }).then(() => true, () => false) && await updates() === false)
+await db.query('update public.email_preferences set updates = true')
+await fetch(oneClick)
+ok('a link checker opening the one-click address changes nothing', await updates() === true)
+const post = (u) => fetch(u, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' })
+ok('a changed link is refused', (await post(oneClick.replace('.updates.', '.reminders.'))).status === 400 && await updates() === true)
+ok('the mail app button works', (await post(oneClick)).status === 200 && await updates() === false)
 const q = (await db.query("select count(*)::int n from public.email_outbox where status = 'accepted' and kind = 'message_received'")).rows[0].n
 ok('both recorded as accepted', q === 2, String(q))
 console.log(results.join('\n'))

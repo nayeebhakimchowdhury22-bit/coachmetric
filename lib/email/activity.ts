@@ -1,7 +1,7 @@
 // Emails about something that just happened: a new message, a finished check-in review, or something new on the
 // noticeboard. They never carry the message, the reply, the notice's title or text, a client's name or a measurement. A client's email names their coach's
 // business, as the invitation does; a coach's email says only that a client wrote.
-import { renderEmail } from './layout.ts'
+import { renderEmail, STOP_LABEL } from './layout.ts'
 import { CONTACT } from '../legal.ts'
 
 const BOARD = {
@@ -42,7 +42,7 @@ function copy(kind: ActivityKind, x: ActivityContext) {
   }
 }
 
-export function activityEmail(kind: ActivityKind, x: ActivityContext, origin: string) {
+export function activityEmail(kind: ActivityKind, x: ActivityContext, origin: string, stop?: string) {
   const site = origin.replace(/\/+$/, '')
   const c = copy(kind, x)
   const link = site + c.path
@@ -50,10 +50,10 @@ export function activityEmail(kind: ActivityKind, x: ActivityContext, origin: st
   const note = kind === 'message_received' ? 'Please reply in CoachMetric. Replies to this email don’t reach them.' : undefined
   const off = 'You can switch these emails off in CoachMetric under Settings.'
   const help = `Need help with CoachMetric? Write to ${CONTACT}.`
-  const text = [c.title + '.', '', c.intro, '', `${c.label}: ${link}`, '', ...(note ? [note, ''] : []), off, help].join('\n')
+  const text = [c.title + '.', '', c.intro, '', `${c.label}: ${link}`, '', ...(note ? [note, ''] : []), ...(stop ? [`${STOP_LABEL}: ${stop}`] : []), off, help].join('\n')
   const html = renderEmail({
     origin: site, preheader: c.intro, kicker: c.kicker, title: c.title, intro: c.intro,
-    button: { label: c.label, href: link }, note, footer: [off, help],
+    button: { label: c.label, href: link }, note, footer: [off, help], stop,
   })
   return { subject: c.subject, text, html }
 }

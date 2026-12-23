@@ -1,6 +1,6 @@
 // Reminder and alert emails (P10). Deliberately generic: the subject and body name no client,
 // no measurement, no feedback and no business. The link goes to sign-in, never to a record.
-import { renderEmail } from './layout.ts'
+import { renderEmail, STOP_LABEL } from './layout.ts'
 import { CONTACT } from '../legal.ts'
 
 export type ReminderKind = 'checkin_reminder' | 'coach_missed_checkins' | 'daily_reminder'
@@ -14,16 +14,16 @@ const COPY: Record<ReminderKind, { line: string; kicker: string; title: string; 
     title: 'Some weekly check-ins are still outstanding', intro: 'Sign in to see who hasn’t sent theirs yet and nudge them along.' },
 }
 
-export function reminderEmail(kind: ReminderKind, origin: string) {
+export function reminderEmail(kind: ReminderKind, origin: string, stop?: string) {
   const link = `${origin.replace(/\/+$/, '')}/sign-in`
   const subject = 'You have an update in CoachMetric'
   const footer = 'You can switch these emails off in CoachMetric under Settings.'
   const c = COPY[kind]
   const help = `Questions? Reply to this email or write to ${CONTACT}.`
-  const text = [c.line, '', `Sign in: ${link}`, '', footer, help].join('\n')
+  const text = [c.line, '', `Sign in: ${link}`, '', ...(stop ? [`${STOP_LABEL}: ${stop}`] : []), footer, help].join('\n')
   const html = renderEmail({
     origin, preheader: c.line, kicker: c.kicker, title: c.title, intro: c.intro,
-    button: { label: 'Open CoachMetric', href: link }, footer: [footer, help],
+    button: { label: 'Open CoachMetric', href: link }, footer: [footer, help], stop,
   })
   return { subject, text, html }
 }

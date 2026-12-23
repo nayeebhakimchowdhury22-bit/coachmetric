@@ -9,7 +9,7 @@ export type ProviderResult =
 
 export async function sendViaResend(opts: {
   apiKey?: string; from?: string; to: string; subject: string; text: string; html: string
-  replyTo?: string; idempotencyKey: string; label: string; fetchImpl?: typeof fetch
+  replyTo?: string; unsubscribe?: string; idempotencyKey: string; label: string; fetchImpl?: typeof fetch
 }): Promise<ProviderResult> {
   if (!opts.apiKey || !opts.from) return { sent: false, reason: 'not_configured', status: 0 }
   try {
@@ -22,7 +22,9 @@ export async function sendViaResend(opts: {
         'Idempotency-Key': opts.idempotencyKey,
       },
       body: JSON.stringify({ from: opts.from, to: [opts.to], subject: opts.subject, text: opts.text, html: opts.html,
-        reply_to: opts.replyTo || CONTACT }),
+        reply_to: opts.replyTo || CONTACT,
+        // The mail app's own Unsubscribe button (RFC 8058): it posts to this address, no sign-in needed.
+        ...(opts.unsubscribe ? { headers: { 'List-Unsubscribe': `<${opts.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }),
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) {
