@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { loadMyClient, isoDate } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
 import { Icon } from '@/components/Icon'
+import { MealPlanCard } from '@/components/client/MealAnswer'
+import { loadMealDays } from '@/lib/app/meal-plan-data'
 import { MealLog } from '@/components/client/MealLog'
 import { MEAL_COLS, MACROS, byTime, dayTotals, fmt, missingText, totalText, type Meal, type Targets } from '@/lib/app/nutrition'
 
@@ -17,11 +19,12 @@ export default async function Nutrition({ params, searchParams }: { params: Prom
   const { supabase, today, client } = await loadMyClient(ws)
   const earliest = addDays(today, -30)
   const date = sp.date && isoDate.safeParse(sp.date).success && sp.date <= today && sp.date >= addDays(today, -365) ? sp.date : today
-  const [{ data: rows, error }, { data: tg }, { data: week }] = await Promise.all([
+  const [{ data: rows, error }, { data: tg }, { data: week }, [planDay]] = await Promise.all([
     supabase.from('meals').select(MEAL_COLS).eq('client_id', client.id).eq('local_date', date).order('eaten_at'),
     supabase.from('nutrition_targets').select('kcal, protein_g, carbs_g, fat_g').eq('client_id', client.id).lte('starts_on', date)
       .or(`ends_on.is.null,ends_on.gte.${date}`).order('starts_on', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('meals').select('local_date, kcal').eq('client_id', client.id).gte('local_date', addDays(date, -6)).lte('local_date', date),
+    loadMealDays(supabase, ws, client.id, [date]),
   ])
   if (error) throw new Error('load_failed')
   const meals = byTime(((rows ?? []) as unknown as Meal[]).map((m) => ({ ...m, kcal: m.kcal === null ? null : Number(m.kcal), protein_g: m.protein_g === null ? null : Number(m.protein_g), carbs_g: m.carbs_g === null ? null : Number(m.carbs_g), fat_g: m.fat_g === null ? null : Number(m.fat_g) })))
@@ -52,6 +55,8 @@ export default async function Nutrition({ params, searchParams }: { params: Prom
           </nav>
         </div>
       </header>
+
+      <MealPlanCard key={date} ws={ws} date={date} day={planDay!} readOnly={!canLog} />
 
       <section className="nsum" aria-labelledby="nsum-h">
         <h2 id="nsum-h" className="sr">Totals for {isToday ? 'today' : long(date)}</h2>

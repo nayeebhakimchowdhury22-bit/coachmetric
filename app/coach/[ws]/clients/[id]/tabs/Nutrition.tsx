@@ -1,3 +1,6 @@
+import Link from 'next/link'
+import { ANSWER_COLS, DAY_LABEL, DAY_TYPES, mealCount, planTotals, type DayType, type MealAnswer, type PlanMeal } from '@/lib/app/meal-plan'
+import { MealAnswers } from '@/components/coach/MealAnswers'
 import { addDays } from '@/lib/domain/dates'
 import { MEAL_COLS, byTime, dayTotals, fmt, hhmm, missingText, type Meal, type Targets } from '@/lib/app/nutrition'
 import { TargetsForm, MealFeedback } from '@/components/coach/NutritionCoach'
@@ -9,10 +12,14 @@ const n = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 // box on every meal. Targets are set here, from today.
 export async function NutritionTab({ supabase, ws, id, client, today }: Ctx) {
   const from = addDays(today, -13)
-  const [{ data: rows }, { data: tg }] = await Promise.all([
+  const [{ data: rows }, { data: tg }, { data: plans }, { data: said }] = await Promise.all([
     supabase.from('meals').select(MEAL_COLS).eq('client_id', id).gte('local_date', from).order('local_date', { ascending: false }).order('eaten_at'),
     supabase.from('nutrition_targets').select('kcal, protein_g, carbs_g, fat_g').eq('client_id', id).is('ends_on', null).maybeSingle(),
+    supabase.from('meal_plans').select('day_type, meals').eq('client_id', id).is('ends_on', null),
+    supabase.from('meal_adherence').select(ANSWER_COLS).eq('client_id', id).gte('local_date', addDays(today, -6)).order('local_date', { ascending: false }),
   ])
+  const planFor = (t: DayType) => ((plans ?? []) as { day_type: DayType; meals: PlanMeal[] }[]).find((p) => p.day_type === t)?.meals ?? null
+  const answers = (said ?? []) as unknown as MealAnswer[]
   const meals = ((rows ?? []) as unknown as Meal[]).map((m) => ({ ...m, kcal: n(m.kcal), protein_g: n(m.protein_g), carbs_g: n(m.carbs_g), fat_g: n(m.fat_g) }))
   const targets: Targets | null = tg ? { kcal: tg.kcal, protein_g: n(tg.protein_g), carbs_g: n(tg.carbs_g), fat_g: n(tg.fat_g) } : null
   const days = [...new Set(meals.map((m) => m.local_date))]
@@ -60,10 +67,17 @@ export async function NutritionTab({ supabase, ws, id, client, today }: Ctx) {
           </div>
         )}
       </section>
+      <div className="stack">
+      <section className="card panel">
+        <div className="panelbar"><h2>Meal plan</h2><span className="small"><Link href={`/coach/${ws}/nutrition/${id}`}>{plans?.length ? 'Edit' : 'Set up'}</Link></span></div>
+        <dl className="nptab">{DAY_TYPES.map((t) => { const m = planFor(t); return <div key={t}><dt>{DAY_LABEL[t]}</dt><dd>{m ? `${mealCount(m.length)} · ${planTotals(m).kcal.toLocaleString('en-GB')} kcal` : <span className="muted">Not set</span>}</dd></div> })}</dl>
+        {answers.length ? <MealAnswers rows={answers} /> : null}
+      </section>
       <section className="card panel">
         <div className="panelbar"><h2>Daily targets</h2><span className="small muted">{targets ? 'Current' : 'None set'}</span></div>
         <TargetsForm ws={ws} client={id} today={today} current={targets} readOnly={!!client.archived_at} />
       </section>
+      </div>
     </div>
   )
 }

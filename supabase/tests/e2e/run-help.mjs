@@ -27,7 +27,7 @@ ok('pages link the manifest and home-screen icon', (await anon.locator('link[rel
 // 2. Coach help: start, step through, finish, remembered, replay.
 const q = await page('coach', { width: 1280, height: 900 }, 2)
 await q.goto(`${B}/coach/${ws}/help`, { waitUntil: 'networkidle' })
-ok('four guides: setup, search, review, install', (await q.locator('section.guide h2').allInnerTexts()).join('|') === 'Set up your workspace|Find anything fast|Review a check-in|Install the app on your phone')
+ok('five guides: setup, search, review, meals, install', (await q.locator('section.guide h2').allInnerTexts()).join('|') === 'Set up your workspace|Find anything fast|Review a check-in|Plan a client\'s meals|Install the app on your phone')
 const setup = q.locator('section.guide', { has: q.getByRole('heading', { name: 'Set up your workspace' }) })
 await setup.getByRole('button', { name: 'Start (5 steps)' }).click()
 ok('step 1 of 5 with a link to the page', (await setup.innerText()).includes('Step 1 of 5') && (await setup.getByRole('link', { name: 'Open Invite clients' }).count()) === 1)

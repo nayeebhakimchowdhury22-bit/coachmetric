@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Icon, type IconName } from '@/components/Icon'
 import { PROVIDER, isProvider } from '@/lib/wearables/catalogue'
 import { confirmImported } from '@/app/actions/wearables'
@@ -9,11 +10,15 @@ import type { MetricLog, MetricRow } from '@/app/c/[ws]/use-metric-log'
 import { dailyText, fieldKind, fromDraft, toDraft, type Draft } from '@/lib/app/daily-value'
 import { detailForDaily } from '@/lib/app/metric-detail'
 import { Sheet } from './Sheet'
+import { MealFields } from './MealAnswer'
+import { mealDraft, sameAnswer, type MealLogState } from './use-meal-log'
+import type { MealDay } from '@/lib/app/meal-plan'
 
 export type DailyExtras = {
   dateText: string // "Tue 22 Dec"
   autofill: Autofill | null
   food: { text: string | null; href: string } | null
+  meals: MealDay // the coach's meals for this date and the client's answer about them
   openAll: boolean // arrived from Check-in: open every field straight away
 }
 
@@ -24,16 +29,17 @@ const ago = (iso: string | null) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`
 }
-type Open = { kind: 'one'; key: string } | { kind: 'review'; key: string } | { kind: 'all' } | null
+type Open = { kind: 'meals'; key: 'meals' } | { kind: 'one'; key: string } | { kind: 'review'; key: string } | { kind: 'all' } | null
 
 // The phone's Daily log: one row per measurement. A row opens the editor for that measurement on the chosen day in
 // one tap; "Log all" opens the same fields together. Nothing is sent until Save (or, for a device reading, until it
 // is confirmed), and closing an editor sends nothing.
-export function DailyLog({ ws, date, rows, log, readOnly, extras }: { ws: string; date: string; rows: MetricRow[]; log: MetricLog; readOnly: boolean; extras: DailyExtras }) {
+export function DailyLog({ ws, date, rows, log, meals, readOnly, extras }: { ws: string; date: string; rows: MetricRow[]; log: MetricLog; meals: MealLogState; readOnly: boolean; extras: DailyExtras }) {
   const [open, setOpen] = useState<Open>(null)
   const [said, setSaid] = useState('')
   const last = useRef<string | null>(null)
   const show = (o: Open) => { last.current = o && 'key' in o ? o.key : 'all'; setSaid(''); setOpen(o) }
+  const count = rows.length + meals.of
   const close = useCallback(() => setOpen(null), [])
   const returnTo = useCallback(() => document.getElementById(`dl-${last.current}`), [])
   const pendingFor = (key: string) => {
@@ -43,7 +49,7 @@ export function DailyLog({ ws, date, rows, log, readOnly, extras }: { ws: string
 
   // "Daily log" on Check-in opens the same editor here. The address is tidied so a reload doesn't reopen it.
   useEffect(() => {
-    if (!extras.openAll || readOnly || !rows.length || !window.matchMedia('(max-width: 767px)').matches) return
+    if (!extras.openAll || readOnly || !count || !window.matchMedia('(max-width: 767px)').matches) return
     show({ kind: 'all' })
     const u = new URL(location.href); u.searchParams.delete('log'); history.replaceState(history.state, '', u)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -56,8 +62,8 @@ export function DailyLog({ ws, date, rows, log, readOnly, extras }: { ws: string
     <div className="dlog">
       <div className="dlog-head">
         <h2>Daily log</h2>
-        {rows.length ? <span className="dlog-n"><span className="tnum dcicount">{log.logged} of {rows.length}</span><span className="sr"> logged</span></span> : null}
-        {rows.length && !readOnly ? <button type="button" id="dl-all" className="dlog-all" onClick={() => show({ kind: 'all' })}>Log all</button> : null}
+        {count ? <span className="dlog-n"><span className="tnum dcicount">{log.logged + meals.done} of {count}</span><span className="sr"> logged</span></span> : null}
+        {count && !readOnly ? <button type="button" id="dl-all" className="dlog-all" onClick={() => show({ kind: 'all' })}>Log all</button> : null}
       </div>
       <p className="sr" role="status">{said}</p>
       {!rows.length ? <p className="dlog-empty">All measurements are switched off. <Link className="link" href={`/c/${ws}/settings`}>Choose what to track</Link></p> : null}
@@ -85,6 +91,17 @@ export function DailyLog({ ws, date, rows, log, readOnly, extras }: { ws: string
             </li>
           )
         })}
+        {meals.day ? (() => {
+          const a = meals.day.answer
+          const inner = (
+            <>
+              <span className="dlog-i" aria-hidden="true"><Icon name="clipboard" size={22} /></span><span className="dlog-l">Coach’s meals</span>
+              <span className={`dlog-v${!a && meals.of && !readOnly ? ' act' : ''}`}><span className="sr">, stuck to them: </span>{a ? (a.adhered ? 'Yes' : 'No') : !meals.of ? 'None set' : readOnly ? 'No answer' : 'Yes or No?'}{readOnly ? null : <> <Icon name="chevron" size={18} /></>}</span>
+            </>
+          )
+          return <li>{readOnly ? <Link className="dlog-row" href={`/c/${ws}/nutrition?date=${date}`}>{inner}</Link>
+            : <button type="button" id="dl-meals" className="dlog-row" aria-haspopup="dialog" onClick={() => show({ kind: 'meals', key: 'meals' })}>{inner}</button>}</li>
+        })() : null}
         {extras.food ? (
           <li><Link className="dlog-row" href={extras.food.href}>
             <span className="dlog-i" aria-hidden="true"><Icon name="flame" size={22} /></span><span className="dlog-l">Food</span>
@@ -93,7 +110,8 @@ export function DailyLog({ ws, date, rows, log, readOnly, extras }: { ws: string
         ) : null}
       </ul>
 
-      {open?.kind === 'all' ? <AllEditor ws={ws} rows={rows} log={log} extras={extras} onClose={close} returnTo={returnTo} say={setSaid} /> : null}
+      {open?.kind === 'all' ? <AllEditor ws={ws} rows={rows} log={log} meals={meals} extras={extras} onClose={close} returnTo={returnTo} say={setSaid} /> : null}
+      {open?.kind === 'meals' && meals.day ? <MealsEditor meals={meals} dateText={extras.dateText} onClose={close} returnTo={returnTo} say={setSaid} /> : null}
       {open?.kind === 'one' && row ? (
         <OneEditor key={row.key} ws={ws} date={date} r={row} log={log} extras={extras} device={extras.autofill?.items.find((x) => x.checkin === row.key) ?? null}
           history={history_(row)} onClose={close} returnTo={returnTo} say={setSaid} />
@@ -212,7 +230,38 @@ function OneEditor({ ws, date, r, log, extras, device, history, onClose, returnT
   )
 }
 
-function AllEditor({ rows, log, extras, onClose, returnTo, say }: Common & { rows: MetricRow[] }) {
+// The coach's meals for the day and the question about them.
+function MealsEditor({ meals, dateText, onClose, returnTo, say }: { meals: MealLogState; dateText: string } & Pick<Common, 'onClose' | 'returnTo' | 'say'>) {
+  const day = meals.day!
+  const [d, setD] = useState(() => mealDraft(day))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const router = useRouter()
+  const lock = useRef(false)
+  const save = async () => {
+    if (lock.current) return
+    if (day.answer && sameAnswer(d, mealDraft(day))) return onClose()
+    lock.current = true; setBusy(true); setError(null)
+    const r = await meals.save(d)
+    lock.current = false; setBusy(false)
+    if (!r.ok) return setError(r.error)
+    say(`Coach’s meals saved, ${d.yes ? 'yes' : 'no'}`); onClose(); router.refresh()
+  }
+  const can = !d.type || !!day.plans[d.type]
+  return (
+    <Sheet open onClose={onClose} returnTo={returnTo} title="Coach’s meals" sub={dateText} className="tall"
+      foot={can ? <button type="submit" form="dlog-meals" className="btn csheet-save" disabled={busy} aria-busy={busy}>{busy ? 'Saving…' : 'Save'}</button> : null}>
+      <form id="dlog-meals" noValidate onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <MealFields day={day} d={d} set={(x) => { setD(x); setError(null) }} error={error} disabled={busy} />
+      </form>
+    </Sheet>
+  )
+}
+
+function AllEditor({ rows, log, meals, extras, onClose, returnTo, say }: Common & { rows: MetricRow[]; meals: MealLogState }) {
+  const [md, setMd] = useState(() => (meals.day && meals.of ? mealDraft(meals.day) : null))
+  const [mErr, setMErr] = useState<string | null>(null)
+  const router = useRouter()
   const [ds, setDs] = useState<Record<string, Draft>>(() => Object.fromEntries(rows.map((r) => [r.key, toDraft(r, log.waiting[r.key] ?? log.state[r.key]!.saved)])))
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -228,15 +277,20 @@ function AllEditor({ rows, log, extras, onClose, returnTo, say }: Common & { row
       else if (v.value === null) { if (was !== null) bad[r.key] = 'Enter a value. To remove an entry, open it on its own and choose Clear entry.' }
       else if (v.value !== was || r.key in log.waiting) todo.push({ r, v: v.value })
     }
-    setErrs(bad); setTop(null)
+    // The meals question may wait (the day isn't over yet), but a half-given answer is not dropped quietly.
+    const answer = md && !sameAnswer(md, mealDraft(meals.day!)) ? md : null
+    const half = answer && answer.yes === null ? 'Choose Yes or No.' : null
+    setErrs(bad); setTop(null); setMErr(half)
+    if (half && !Object.keys(bad).length) { document.querySelector<HTMLElement>('#dlog-all .mealq input[value=yes]')?.focus(); return }
     if (Object.keys(bad).length) { document.getElementById(`m-${Object.keys(bad)[0]}`)?.focus(); return }
-    if (!todo.length) { if (rows.some((r) => ds[r.key]!.a || ds[r.key]!.b)) onClose(); else setTop('Fill in at least one measurement.'); return }
+    if (!todo.length && !answer) { if (meals.done || rows.some((r) => ds[r.key]!.a || ds[r.key]!.b)) onClose(); else setTop('Fill in at least one thing.'); return }
     lock.current = true; setBusy(true)
     // Each measurement is its own record, exactly as when logged one at a time; one failing leaves the rest saved.
     const fails: Record<string, string> = {}
     await Promise.all(todo.map(async ({ r, v }) => { const x = await log.send(r.key, v, log.state[r.key]!.version); if (!x.ok) fails[r.key] = failText(r, x) }))
+    if (answer) { const x = await meals.save(answer); if (x.ok) router.refresh(); else { fails.meals = x.error; setMErr(x.error) } }
     lock.current = false; setBusy(false); setErrs(fails)
-    const n = todo.length - Object.keys(fails).length
+    const n = todo.length + (answer ? 1 : 0) - Object.keys(fails).length
     if (!Object.keys(fails).length) { say(`${n} saved`); onClose() } else setTop(n ? `${n} saved. Check the rest below.` : 'Not saved. Check the messages below, then save again.')
   }
   return (
@@ -251,6 +305,7 @@ function AllEditor({ rows, log, extras, onClose, returnTo, say }: Common & { row
             set={(x) => { setDs((o) => ({ ...o, [r.key]: x })); setErrs((o) => { const n = { ...o }; delete n[r.key]; return n }) }}
             hint={s.saved === null && dev && dev.device !== null ? `${nameOf(dev.provider)} has ${dailyText(r, dev.device)}, not added yet` : s.source && s.saved !== null ? `From ${nameOf(s.source)}` : null} />
         })}
+        {md ? <div className="mall-meals"><h3>Meals from your coach</h3><MealFields day={meals.day!} d={md} set={(x) => { setMd(x); setMErr(null) }} error={mErr} disabled={busy} /></div> : null}
       </form>
     </Sheet>
   )

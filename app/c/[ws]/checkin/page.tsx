@@ -38,7 +38,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     supabase.from('checkin_skip_requests').select('id, week_start, status, reason').eq('client_id', client.id).gte('week_start', lastWeek),
     // Replies name the coach who wrote them (CM19), including a coach who has since left.
     supabase.rpc('coach_names', { ws }),
-    loadDailyCheckin(supabase, client.id, workspace.units, today, today),
+    loadDailyCheckin(supabase, ws, client.id, workspace.units, today, today),
   ])
   // A personal note the coach wrote on a reply (when the coach uses notes). Read on its own so nothing else on
   // this page depends on it.
@@ -75,7 +75,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       <PageHeader title="Check-in" sub="Log a little every day, and answer your coach's questions once a week." />
       <div className="cols2 ckpage">
       <div>
-      {!client.archived_at && daily.rows.length ? (
+      {!client.archived_at && now.of ? (
         <div className="tasklist" style={{ marginBottom: 14 }}>
           <TaskRow href={`/c/${ws}?log=all#daily`} icon={now.state === 'all' ? 'checkCircle' : 'activity'} tone={now.state === 'all' ? 'em' : undefined}
             title={now.state === 'all' ? 'Daily log done' : 'Daily log'}

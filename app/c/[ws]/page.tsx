@@ -42,7 +42,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
 
   const thisWeek = weekStart(today)
   const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan, thread] = await Promise.all([
-    loadDailyCheckin(supabase, client.id, workspace.units, today, date),
+    loadDailyCheckin(supabase, ws, client.id, workspace.units, today, date),
     supabase.from('progress_photos').select('id, pose').eq('client_id', client.id).eq('local_date', date),
     supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', ckWeek).maybeSingle(),
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
@@ -199,7 +199,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
                 </div>
               </div>
               <MetricDay key={date} ws={ws} date={date} rows={rows} readOnly={archived} extras={{
-                dateText: short(date, { weekday: 'short', day: 'numeric', month: 'short' }), autofill, openAll: openLog === 'all',
+                dateText: short(date, { weekday: 'short', day: 'numeric', month: 'short' }), autofill, openAll: openLog === 'all', meals: daily.meals,
                 food: food ? { text: food.sum !== null ? `${food.sum.toLocaleString('en-GB')} kcal` : food.meals ? `${food.meals} meal${food.meals === 1 ? '' : 's'}` : null, href: isToday ? `/c/${ws}/nutrition` : `/c/${ws}/nutrition?date=${date}` } : null,
               }} />
             </section>

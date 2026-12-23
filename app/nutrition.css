@@ -87,3 +87,97 @@
 .mfb-text { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--raise); font-size: 14px; display: grid; gap: 2px; }
 .mfb.editing { justify-items: stretch; }
 .mfb textarea { width: 100%; }
+
+/* Nutrition Planning (coach): the client list, then one client's meals for each kind of day. */
+.nplfind { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.nplfind input { flex: 1; max-width: 340px; min-width: 0; margin: 0; }
+.nplfind .btn { margin: 0; }
+.npl { list-style: none; margin: 0; padding: 0; }
+.npl li + li { border-top: 1px solid var(--line); }
+.npl a { display: grid; grid-template-columns: auto minmax(120px, 1.4fr) repeat(3, minmax(0, 1fr)) auto; gap: 14px; align-items: center; padding: 12px 16px; color: inherit; text-decoration: none; font-size: 14px; }
+.npl a:hover { background: var(--hover); }
+.npl a:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }
+.npl strong { font-weight: 600; overflow-wrap: anywhere; }
+.nplc { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.npll { font-size: 12px; color: var(--mut); }
+@media (max-width: 899px) {
+  .npl a { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; }
+  .npl a > svg { grid-column: 3; grid-row: 1; }
+  .nplc { grid-column: 2 / -1; grid-template-columns: 9.5rem minmax(0, 1fr); font-size: 13.5px; align-items: baseline; }
+}
+.mpdays { display: grid; gap: 16px; align-items: start; margin-bottom: 16px; }
+.mpdays > .card { margin: 0; }
+@media (min-width: 1200px) { .mpdays { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mpbody { border: 0; margin: 0; padding: 14px 16px; min-width: 0; display: grid; gap: 12px; }
+.mpempty { margin: 0; }
+.mplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mplist li { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.mphead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.mphead h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.mplist label { display: block; position: relative; margin: 0; }
+.mplist label > span { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+.mplist em { font-style: normal; font-weight: 400; }
+.mplist textarea { width: 100%; margin: 0; }
+.mpnums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mpnums input { width: 100%; margin: 0; padding-right: 36px !important; font-variant-numeric: tabular-nums; }
+.mpnums input[aria-invalid] { border-color: var(--danger) !important; }
+.mpnums i { position: absolute; right: 10px; bottom: 8px; font-style: normal; font-size: 12.5px; color: var(--mut); pointer-events: none; }
+@media (max-width: 560px) { .mpnums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mpadd { display: flex; flex-wrap: wrap; gap: 8px; }
+.mpadd .btn { margin: 0; }
+.mptotal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--raise) 55%, var(--card)); }
+.mptotal div { display: grid; gap: 2px; }
+.mptotal dt { font-size: 12px; color: var(--mut); }
+.mptotal dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mpfoot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mpfoot .btn { margin: 0; }
+.mperr { color: var(--down); }
+
+/* The client's daily Yes or No, as the coach reads it. */
+.mans { list-style: none; margin: 0; padding: 0; }
+.mans li { display: grid; grid-template-columns: 6.5rem 3.5rem minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 10px 16px; font-size: 14px; }
+.mans li + li { border-top: 1px solid var(--line); }
+.mans-d { font-variant-numeric: tabular-nums; }
+.mans li > .small.muted:nth-child(2) { grid-column: 2 / -1; }
+.mans p { grid-column: 2 / -1; margin: 0; color: var(--ink) !important; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 560px) { .mans li { grid-template-columns: 5.6rem minmax(0, 1fr); } .mans li > .small.muted:nth-child(3) { grid-column: 2 / -1; } }
+
+/* The client: the coach's meals for the day, and whether they stuck to them. */
+.pm { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.pm li { display: grid; gap: 3px; padding: 10px 14px; font-size: 15px; }
+.pm li + li { border-top: 1px solid var(--line); }
+.pm strong { font-weight: 600; }
+.pm-f { overflow-wrap: anywhere; white-space: pre-wrap; }
+.pm-n { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.pm-n b { font-weight: 600; color: var(--ink); }
+.pm-t { background: var(--raise); border-radius: 0 0 11px 11px; }
+.mealq { display: grid; gap: 16px; }
+.mealq fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.mealq legend, .mealq-c > span { display: block; padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+.mealq em { font-style: normal; font-weight: 400; color: var(--mut); }
+.mealq-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mealq-opts label { position: relative; margin: 0 !important; cursor: pointer; }
+.mealq-opts input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.mealq-opts span { display: grid; place-items: center; min-height: 48px; padding: 4px 8px; text-align: center; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); font-size: 16px; font-weight: 600; }
+.mealq-opts label:hover span { background: var(--hover); }
+.mealq-opts input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.mealq-opts input:focus-visible + span { outline: 2px solid var(--action); outline-offset: 2px; }
+.mealq-opts input:disabled { cursor: default; }
+.mealq fieldset:disabled .mealq-opts span { opacity: .6; }
+.mealq-c { display: block; margin: 0; }
+.mealq-c textarea { width: 100%; margin: 0; }
+.mealq-none { margin: 0; color: var(--mut); font-size: 15px; }
+.mealq-e { margin: 0; color: var(--down); font-size: 15px; }
+.mealform2 { display: grid; gap: 14px; }
+.mealform2-h, .mealform2-f { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mealform2-h h3 { margin: 0; font-size: 16px; font-weight: 600; flex: 1; }
+.mealform2-f .btn { margin: 0; }
+.dci > .mealform2 { padding: 16px 0 2px; border-top: 1px solid var(--line); }
+.nplan { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.mall-meals { display: grid; gap: 12px; padding-top: 6px; }
+.mall-meals h3 { margin: 0; font-size: 17px; }
+.nptab { margin: 0; padding: 12px 16px; display: grid; gap: 8px; font-size: 14px; }
+.nptab div { display: flex; justify-content: space-between; gap: 12px; }
+.nptab dt { color: var(--mut); }
+.nptab dd { margin: 0; font-variant-numeric: tabular-nums; }
+.nptab + .mans { border-top: 1px solid var(--line); }

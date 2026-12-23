@@ -16,6 +16,8 @@ import { weekTraining, previousSets, setText, prescribed, type PlanSession, type
 import { PageHeader } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
 import { statusOf } from '@/lib/app/queue'
+import { loadMealDays } from '@/lib/app/meal-plan-data'
+import { MealAnswers } from '@/components/coach/MealAnswers'
 import { DeviceWeek } from '@/components/wearables/DeviceWeek'
 import '@/app/wearables.css'
 import '@/app/ai.css'
@@ -52,7 +54,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   // (imported history).
   const loadFrom = addDays(c.week_start, -77)
   const chartTo = [weekEnd, [today, addDays(weekEnd, 28)].sort()[0]!].sort().pop()!
-  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, daily, phaseRow, prior, assignment, workouts, queue] = await Promise.all([
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(c.week_start, i))
+  const [questions, options, templates, week, settings, actionTemplates, draft, actions, steps, earlier, daily, phaseRow, prior, assignment, workouts, queue, mealDays] = await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', c.questionnaire_id).order('position'),
     supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', c.questionnaire_id),
     supabase.from('feedback_templates').select('id, grp, body').order('grp'),
@@ -82,6 +85,8 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     supabase.from('weekly_checkins').select('id, client_profiles!inner(display_name, archived_at), checkin_reviews!left(checkin_id)')
       .eq('workspace_id', ws).is('checkin_reviews', null).is('client_profiles.archived_at', null)
       .order('submitted_at').order('id').limit(1000),
+    // Did they stick to the meals you set, day by day.
+    loadMealDays(supabase, ws, c.client_id, weekDays),
   ])
   const [pq, po] = prior.data && prior.data.questionnaire_id !== c.questionnaire_id ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', prior.data.questionnaire_id),
@@ -148,7 +153,9 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
 
   // The week day by day: each measure for each of the seven days, the weekly average from
   // metric_weekly (the figure used everywhere else), and the workouts logged. A blank day is "no entry".
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(c.week_start, i))
+  const mealsAsked = mealDays.filter((m) => m.asked)
+  const mealAnswers = mealsAsked.flatMap((m) => (m.answer ? [{ ...m.answer, local_date: m.date }] : []))
+  const mealsYes = mealAnswers.filter((a) => a.adhered).length
   const means = new Map(((week.data ?? []) as { metric_key: string; days_recorded: number; mean: number | null }[]).map((r) => [r.metric_key, r]))
   const stepTarget = daily.targets.find((t) => t.metric_key === 'steps' && t.starts_on <= weekEnd && (!t.ends_on || t.ends_on >= weekEnd))?.target ?? null
   const sleepTarget = daily.targets.find((t) => t.metric_key === 'sleep_hours' && t.starts_on <= weekEnd && (!t.ends_on || t.ends_on >= weekEnd))?.target ?? null
@@ -176,6 +183,9 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     { title: 'Days logged', value: `${loggedDays}/7`, sub: 'Days with any entry or workout', define: 'Days in the check-in week with at least one entry or a logged workout.' },
     pv ? { title: 'Training', value: `${training.completed}/${training.planned}`, sub: 'Planned sessions done', define: 'Sessions from their programme logged in the check-in week.' }
       : { title: 'Training', value: '–', sub: 'No programme that week', define: 'Sessions from their programme logged in the check-in week.' },
+    ...(mealsAsked.length ? [{ title: 'Stuck to meals', value: mealAnswers.length ? `${mealsYes}/${mealAnswers.length}` : '–',
+      sub: mealAnswers.length ? (mealAnswers.length === mealsAsked.length ? 'Days they said Yes' : `Yes; ${mealsAsked.length - mealAnswers.length} not answered`) : 'No answers that week',
+      define: 'Days in the check-in week they said Yes to sticking to the meals you set, out of the days they answered.' }] : []),
     prior.data ? { title: 'Answers', value: String(changed), sub: changed === 1 ? 'Changed since last week' : 'Changed since last week', define: 'Answers that differ from their previous check-in.' }
       : { title: 'Answers', value: String(form.length), sub: 'First check-in', define: 'Their first check-in, so there is nothing to compare.' },
     ...(earlier.data?.length ? [{ title: 'Earlier actions', value: `${earlierDone}/${earlier.data.length}`, sub: 'Done from recent replies', define: 'Actions from your last five replies, and how many they ticked off.' }] : []),
@@ -228,6 +238,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
         <a href="#answers-h">Answers</a>
         <a href="#days-h">Day by day</a>
         <a href="#training-h">Training</a>
+        {mealsAsked.length ? <a href="#meals-h">Meals</a> : null}
         {weightOn && days.length ? <a href="#trend-h">Weight trend</a> : null}
         <a href="#reply" className="tojump">{review ? 'Feedback sent' : 'Your reply'}</a>
       </nav>
@@ -380,6 +391,15 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
               )}
             </div>
           </section>
+
+          {mealsAsked.length ? (
+            <section className="card panel" aria-labelledby="meals-h">
+              <header className="panelbar"><h2 id="meals-h">Did they stick to their meals?</h2>
+                <span className="small muted">{mealAnswers.length ? `Yes on ${mealsYes} of ${mealAnswers.length} ${mealAnswers.length === 1 ? 'day' : 'days'} answered` : 'No answers that week'}</span></header>
+              <MealAnswers rows={mealAnswers} days={mealsAsked.map((m) => m.date)} />
+              <footer className="panelfoot"><Link className="link" href={`/coach/${ws}/nutrition/${c.client_id}`}>Open their meal plan</Link></footer>
+            </section>
+          ) : null}
 
           {weightOn && days.length ? (
             <section className="card panel" aria-labelledby="trend-h">
