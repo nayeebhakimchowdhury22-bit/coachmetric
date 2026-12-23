@@ -72,7 +72,7 @@ export default function Terms() {
       </p>
 
       <h2>Liability</h2>
-      <p>[Adviser to set out limits of liability.] Nothing in these terms limits liability that cannot be limited by law.</p>
+      <p>Our total liability to you under or in connection with these terms is limited to £1 million. Nothing in these terms limits liability that cannot be limited by law.</p>
 
       <h2>Changes and law</h2>
       <p>
