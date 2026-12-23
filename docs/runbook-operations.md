@@ -14,7 +14,7 @@ One row of switches, enforced by the database, so it works even if the app is mi
 | `joins` | Clients accepting invitations | on |
 | `email` | Every email the app sends: invites, reminders, alerts. Queued reminders are cancelled | on |
 | `imports` | Client list import from a spreadsheet (names and emails only) | off |
-| `checkout` | Stripe checkout (test mode) | on since migration 0008 |
+| `checkout` | New subscriptions and Pro/Elite switches (section 6) | off until the legal pages are approved |
 | `retention_delete` | Lets the daily retention job delete (otherwise it only reports). Needs privacy sign-off | off |
 
 Sign-in codes are sent by Supabase Auth, not the app, so `email` does not stop them. To stop those too,
@@ -178,28 +178,57 @@ test database only). Result recorded in docs/release/2026-12-18-pilot-essentials
 
 | State | What the coach can do |
 | --- | --- |
-| Pilot access (`trialing`) | Everything, up to 40 clients |
+| Free trial (`trialing`: coaches the founder approves by hand) | Everything, up to 40 clients, with no end date |
 | Active | Everything, up to the plan's clients |
-| Checkout started, not paid | Unchanged (Starter or pilot access kept) |
+| Checkout started, not paid | Unchanged (Starter or free trial kept) |
 | Payment failed (`past_due`) | Existing clients keep working; adding clients pauses; 7 days to fix the card |
 | Cancelled at period end | Everything until the period ends |
 | Ended | Moves to free Starter. Clients over 5 stay and keep working; adding more waits for room |
 
-**Going live** (founder's decision; real money). Test mode is the default everywhere.
+**Live payments.** Production has used live Stripe since 23 Dec 2026 (first real payment taken, cancelled and
+refunded that day). Preview and local stay in test mode. New subscriptions are closed until the founder opens them.
 
-1. Live Stripe account: payments enabled, two GBP monthly prices (£25, £50) on two products, no tax setting.
-2. Live webhook to `https://www.coachmetric.app/api/stripe/webhook` with the six checkout/subscription events and
-   the three invoice events listed in `lib/billing/sync.ts` (`HANDLED`).
-3. Clear the test billing references first. Live Stripe doesn't know test customers, and a business still holding
-   one couldn't subscribe.
-4. In Vercel, for **Production only**: `STRIPE_MODE=live`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-   `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`. Keep the test values on Preview. Then redeploy.
-   A live key without `STRIPE_MODE=live`, or the reverse, takes the whole app down, so set all five together
-   before redeploying. Vercel Instant Rollback undoes it.
-5. Make one real subscription, check the plan changes, then refund and cancel it in Stripe.
+Live set-up, all on the Choudhury Group Ltd Stripe account:
 
-To stop new subscriptions at once: `update public.app_controls set checkout = false`. To go back to test mode,
-restore the five test values and redeploy; live subscriptions keep billing in Stripe until cancelled there.
+- Two GBP monthly prices (£25, £50) on two products, no tax setting.
+- Webhook to `https://www.coachmetric.app/api/stripe/webhook` with the nine events in `lib/billing/sync.ts`
+  (`HANDLED`). Never the bare `coachmetric.app`: it redirects, and Stripe doesn't follow redirects.
+- Vercel, **Production only**: `STRIPE_MODE=live`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+  `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`. A live key without `STRIPE_MODE=live`, or the reverse, takes the whole
+  app down, so change them together and then redeploy.
+- Don't use Vercel Instant Rollback to go back to a deployment from before 23 Dec 2026 01:53 UTC: it holds the
+  test settings, so real subscribers' events would fail.
+
+**Opening paid plans** (founder's decision, once the legal adviser has approved the terms and privacy pages):
+
+1. Make any wording changes the adviser asks for and fill the liability placeholder in `app/terms/page.tsx`. The
+   draft banner doesn't track that one, so `grep -n "\[" app/terms/page.tsx app/privacy/page.tsx` should find only
+   code and comments. Then set `updated` in `lib/legal.ts` to the approval date, merge, and wait for the deployment.
+   Check `/terms` and `/privacy` have no "Draft for review" banner and no [square brackets].
+2. In Stripe (live): both prices active, the webhook enabled, nothing outstanding on the account.
+3. Open. It works at once, with no deployment:
+
+   ```sql
+   update public.app_controls set checkout = true, updated_at = now() returning checkout, updated_at;
+   ```
+
+4. On a coach's Billing page, "Subscribe to Pro" should open Stripe showing £25.00 a month, no VAT and no "Sandbox"
+   label. Go back without paying.
+5. After the first real subscription, run the webhook query below: expect `synced_active`, and the coach on the
+   new plan with its places. Watch the first "Manage billing" and the first Pro/Elite switch too, because each
+   makes its Stripe portal set-up the first time it is used.
+
+**Closing them again** (undo). Also works at once, with no deployment:
+
+```sql
+update public.app_controls set checkout = false, updated_at = now() returning checkout, updated_at;
+```
+
+- This stops new subscriptions and Pro/Elite switches. Coaches who already pay keep their plan and keep being
+  charged, and "Manage billing" still works so they can cancel.
+- A Stripe payment page that was already open can still be paid for up to 24 hours. To stop that too, expire the
+  open checkout sessions in Stripe.
+- To undo one coach's payment, cancel the subscription and refund it in Stripe. The webhook moves them to Starter.
 
 Check recent webhook outcomes (no personal data):
 
@@ -214,10 +243,6 @@ Refunds and cancellations are done in the Stripe dashboard; the webhook brings t
 Missed events: re-send them from Stripe (Developers > Webhooks > the endpoint > event > Resend); because
 the app always fetches the current subscription, any event for that subscription repairs it.
 
-Pause new subscriptions: `update public.app_controls set checkout = false;`
-
-Going live needs a separate decision: live keys are refused by the app until the code is changed.
-
 ## 7. Settings that must stay as they are
 
 - Vercel Authentication on for all deployments (staging is closed). Opening it needs a decision.
@@ -227,6 +252,6 @@ Going live needs a separate decision: live keys are refused by the app until the
   `app.coachmetric.app` forward to `APP_ORIGIN` (`lib/old-address.ts`); its `/api/` routes keep answering there. DNS is at Wix.
 - Environment variables (names only): `APP_ENV`, `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `RESEND_API_KEY` (sensitive), `EMAIL_FROM`, `CRON_SECRET` (sensitive,
-  also proves the Stripe webhook's database calls), `STRIPE_SECRET_KEY` (sensitive, test only),
+  also proves the Stripe webhook's database calls), `STRIPE_MODE`, `STRIPE_SECRET_KEY` (sensitive; live on Production, test on Preview),
   `STRIPE_WEBHOOK_SECRET` (sensitive), `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ELITE`, `STRIPE_PRICE_PROFESSIONAL`.
   The Supabase secret key and database password are never put in Vercel.

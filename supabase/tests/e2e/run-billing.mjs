@@ -16,7 +16,8 @@ await fetch(`${STUB}/__reset`, { method: 'POST' })
 const results = [], errors = []
 const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`)
 await db.query("insert into public.job_tokens (name, digest) values ('email_job', sha256(convert_to($1, 'UTF8'))) on conflict (name) do update set digest = excluded.digest", [process.env.CRON_SECRET])
-await db.query("update public.workspace_subscriptions set plan = 'starter', status = 'active' where workspace_id = $1", [ws])
+const starter = () => db.query("update public.workspace_subscriptions set plan = 'starter', status = 'active' where workspace_id = $1", [ws])
+await starter()
 
 const began = (await db.query('select now() n')).rows[0].n // after the reset to Starter above
 
@@ -35,6 +36,24 @@ const confirm = async (button) => {
   await p.getByRole('button', { name: 'Confirm' }).click()
   await p.waitForURL(/\/billing\?chose=/); await p.waitForLoadState('networkidle')
 }
+
+// A coach the founder approved by hand starts on Pro for free, with nothing in Stripe.
+await db.query("update public.workspace_subscriptions set plan = 'professional', status = 'trialing' where workspace_id = $1", [ws])
+await open()
+let text = await p.locator('main').innerText()
+ok('a trial says so in plain words', /You’re on a free trial of Pro/.test(text) && /Nothing is charged until you choose a plan/.test(text) && !/pilot/i.test(text), text.slice(0, 200))
+ok('a trial can subscribe to either plan', await p.getByRole('button', { name: 'Subscribe to Pro' }).isVisible() && await p.getByRole('button', { name: 'Subscribe to Elite' }).isVisible())
+await shot(p, '0-trial.png')
+await starter()
+await db.query("delete from public.email_outbox where kind = 'plan_changed'") // from the two set-up changes above
+
+// The switch for opening and closing paid plans (docs/runbook-operations.md, section 6), with the page left open.
+await open()
+await db.query('update public.app_controls set checkout = false, updated_at = now()')
+await p.getByRole('button', { name: 'Subscribe to Pro' }).click()
+await p.getByText(/Changing plans is paused/).waitFor()
+ok('closed: nobody can start a subscription', (await stats()).checkout.length === 0)
+await db.query('update public.app_controls set checkout = true, updated_at = now()')
 
 await open()
 ok('four plans with the agreed prices', (await p.locator('.billplans > li').count()) === 4
