@@ -1,10 +1,11 @@
 // One look for every email CoachMetric sends (20 Dec 2026): a warm paper background, the CoachMetric logo at
 // the top and CoachMetric's name at the foot (Nayeeb, 22 Dec: every email is CoachMetric branded), a brand-tinted headline panel, a short body, an optional "what happens next" list, one full-width button,
-// a small note and a quiet footer. Tables and inline styles only, so it holds up in Gmail, Outlook and Apple Mail.
+// a small note and a quiet footer. No invisible filler characters: spam filters (Outlook's above all) distrust them. Tables and inline styles only, so it holds up in Gmail, Outlook and Apple Mail.
 // Light by default; email apps that support it get a dark version from the <style> block.
 // Every piece of variable text is escaped here; callers pass plain text.
 
 import { esc } from './resend.ts'
+import { LEGAL } from '../legal.ts'
 import { brandTheme, DEFAULT_BRAND, mix, readable } from '../app/brand.ts'
 
 export type EmailStep = { title: string; text: string }
@@ -28,6 +29,8 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 const C = { page: '#f7f6f2', card: '#fffffe', ink: '#191814', mut: '#5f5c57', faint: '#6b6863', line: '#e3e0da', ring: '#8a8781' }
 const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'C'
 export const EMAIL_LINE = 'CoachMetric · check-ins and training for coaches and their clients'
+// Who is really writing: helps people, and spam filters, tell our emails from fakes.
+export const SENDER_LINE = `Sent by ${LEGAL.entity}, trading as CoachMetric. Company number ${LEGAL.company}. ${LEGAL.address}.`
 
 export function emailColours(brand?: string | null) {
   const t = brandTheme(brand ?? DEFAULT_BRAND)
@@ -75,7 +78,7 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 [data-ogsc] .e-panel{background-color:${c.darkTint}!important}[data-ogsc] .e-kick{color:#f2f0ec!important}
 </style></head>
 <body style="margin:0;padding:0;background-color:${C.page};" class="e-bg">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.page};">${esc(l.preheader)}${'&#8204;&nbsp;'.repeat(40)}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.page};">${esc(l.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="e-bg" bgcolor="${C.page}" style="background-color:${C.page};font-family:${FONT};">
 <tr><td align="center" style="padding:0 0 24px 0;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;">
@@ -103,7 +106,7 @@ ${steps}
 ${l.note ? `<p class="e-muted" style="margin:12px 0 0 0;font-size:13px;line-height:1.5;color:${C.mut};">${esc(l.note)}</p>` : ''}
 </td></tr>
 <tr><td class="e-pad e-faint e-line" style="padding:20px 32px 30px 32px;border-top:1px solid ${C.line};font-size:12px;line-height:1.65;color:${C.faint};text-align:center;">
-${[...l.footer, EMAIL_LINE].map(esc).join('<br>')}
+${[...l.footer, EMAIL_LINE, SENDER_LINE].map(esc).join('<br>')}
 </td></tr>
 </table></td></tr></table>
 </body></html>`

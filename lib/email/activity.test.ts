@@ -77,3 +77,11 @@ test('the job words a plan email from its row', async () => {
   await runEmailJob({ rpc, token: 'x'.repeat(40), origin: 'https://x.example.com', apiKey: 're_t', from: 'f', fetchImpl, reminders: false })
   assert.deepEqual(sent, ['You’re now on Elite: your CoachMetric plan has changed'])
 })
+
+test('nothing in an email looks like a spam trick, and it says who sent it', () => {
+  const { html } = activityEmail('message_received', client, 'https://x.example.com')
+  assert.ok(!/&#8204;|&zwnj;|\u200b|\u200c/.test(html), 'no invisible filler')
+  assert.match(html, /Choudhury Group Ltd, trading as CoachMetric\. Company number 15612868\./)
+  const links = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => new URL(m[1]).host)
+  assert.deepEqual([...new Set(links)], ['x.example.com'], 'every link and picture is on our own address')
+})
