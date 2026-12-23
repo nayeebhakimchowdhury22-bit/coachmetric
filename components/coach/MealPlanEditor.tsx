@@ -80,13 +80,13 @@ function Day({ ws, client, type, rows: list, saved, other, set, onSaved, readOnl
   return (
     <section ref={box} className="card panel mpday" aria-labelledby={`mp-${type}`}>
       <div className="panelbar"><h2 id={`mp-${type}`}>{name}</h2><span className="small muted">{list.length ? `${list.length} ${list.length === 1 ? 'meal' : 'meals'}` : 'No meals set'}</span></div>
-      <fieldset className="mpbody" disabled={readOnly || busy}>
+      <fieldset className={`mpbody${list.length ? ' tray' : ''}`} disabled={readOnly || busy}>
         <legend className="sr">{name} meals</legend>
         {!list.length ? <p className="small muted mpempty">{hadPlan ? 'Save to remove these meals. Your client will no longer be asked about them.' : `Add the meals for a ${name.toLowerCase()}. Calories fill in from the protein, carbs and fat.`}</p> : (
           <ol className="mplist">
             {list.map((r, i) => (
               <li key={r.id}>
-                <div className="mphead"><h3>Meal {i + 1}</h3>
+                <div className="mealbar"><h3>Meal {i + 1}</h3>
                   {readOnly ? null : <button type="button" className="iconbtn sm" aria-label={`Remove meal ${i + 1}`} title="Remove" onClick={() => remove(r.id)}><Icon name="x" size={16} /></button>}</div>
                 <label className="mpfoods"><span>What to eat <em className="muted">(optional)</em></span>
                   <textarea data-f={`${r.id}-foods`} rows={2} maxLength={FOODS_MAX} value={r.foods} placeholder="e.g. 60 g oats, 1 scoop whey, a banana" onChange={(e) => change(r.id, { foods: e.target.value })} /></label>

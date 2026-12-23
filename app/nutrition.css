@@ -110,10 +110,14 @@
 @media (min-width: 1200px) { .mpdays { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mpbody { border: 0; margin: 0; padding: 14px 16px; min-width: 0; display: grid; gap: 12px; }
 .mpempty { margin: 0; }
-.mplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.mplist li { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
-.mphead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-.mphead h3 { margin: 0; font-size: 15px; font-weight: 600; }
+/* Each meal is its own card on a recessed tray. Its tinted bar carries the name on solid green, for coach and client. */
+.mpbody.tray { background: var(--raise); border-radius: 0; }
+.mplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.mplist li { display: grid; gap: 12px; padding: 0 16px 16px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+.mplist li:focus-within { border-color: var(--em); }
+.mealbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin: 0 -16px; padding: 7px 10px; border-bottom: 1px solid var(--line2); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
+  background: color-mix(in srgb, var(--em) 12%, var(--card)); }
+.mealbar h3, .mealbar strong { margin: 0; padding: 4px 12px; border-radius: var(--r-sm); font-size: 15px; line-height: 1.5; font-weight: 600; background: var(--btn, var(--em)); color: var(--onbtn, var(--onem)); }
 .mplist label { display: block; position: relative; margin: 0; }
 .mplist label > span { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
 .mplist em { font-style: normal; font-weight: 400; }
@@ -143,14 +147,14 @@
 @media (max-width: 560px) { .mans li { grid-template-columns: 5.6rem minmax(0, 1fr); } .mans li > .small.muted:nth-child(3) { grid-column: 2 / -1; } }
 
 /* The client: the coach's meals for the day, and whether they stuck to them. */
-.pm { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
-.pm li { display: grid; gap: 3px; padding: 10px 14px; font-size: 15px; }
-.pm li + li { border-top: 1px solid var(--line); }
+.pm { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.pm li { display: grid; gap: 4px; padding: 0 14px 14px; font-size: 15px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); }
+.pm .mealbar { margin: 0 -14px 8px; min-height: 44px; }
 .pm strong { font-weight: 600; }
 .pm-f { overflow-wrap: anywhere; white-space: pre-wrap; }
 .pm-n { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .pm-n b { font-weight: 600; color: var(--ink); }
-.pm-t { background: var(--raise); border-radius: 0 0 11px 11px; }
+.pm li.pm-t { padding: 12px 14px; border-color: var(--line); background: var(--raise); }
 .mealq { display: grid; gap: 16px; }
 .mealq fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mealq legend, .mealq-c > span { display: block; padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }

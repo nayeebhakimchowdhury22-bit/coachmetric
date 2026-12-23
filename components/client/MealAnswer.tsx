@@ -13,7 +13,7 @@ export function PlanMeals({ meals }: { meals: PlanMeal[] }) {
   )
   return (
     <ol className="pm">
-      {meals.map((m, i) => <li key={i}><strong>Meal {i + 1}</strong>{m.foods ? <span className="pm-f">{m.foods}</span> : null}<Nums m={m} /></li>)}
+      {meals.map((m, i) => <li key={i}><div className="mealbar"><strong>Meal {i + 1}</strong></div>{m.foods ? <span className="pm-f">{m.foods}</span> : null}<Nums m={m} /></li>)}
       {meals.length > 1 ? <li className="pm-t"><strong>Whole day</strong><Nums m={t} /></li> : null}
     </ol>
   )
