@@ -6,7 +6,7 @@ export const LEGAL = {
   entity: 'Choudhury Group Ltd', // trading as CoachMetric; set by the founder 22 Dec 2026
   address: '4 Burdett Road, Croydon, CR0 2HH',
   company: '15612868', // Companies House, England and Wales
-  // Stays a placeholder until the legal adviser approves the pages: it is what keeps the draft banner showing.
-  updated: '[date of approval]',
+  // Date the legal adviser approved the pages (founder confirmed 23 Dec 2026). A [placeholder] here brings the draft banner back.
+  updated: '23 December 2026',
 }
 export const isDraft = () => Object.values(LEGAL).some((v) => v.startsWith('['))
