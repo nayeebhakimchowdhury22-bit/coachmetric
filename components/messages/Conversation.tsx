@@ -19,14 +19,23 @@ export function Conversation({ ws, client, coach, tz, initial, enabled: on, me, 
   const [err, setErr] = useState('')
   const [heard, setHeard] = useState('')
   const [pending, start] = useTransition()
-  const end = useRef<HTMLDivElement>(null)
+  const chat = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const last = msgs.length ? msgs[msgs.length - 1].created_at : null
   const lastRef = useRef(last)
   lastRef.current = last
 
-  const scrollDown = (smooth: boolean) => end.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' })
-  useEffect(() => { scrollDown(false) }, [])
+  // Wide screens scroll the messages inside their box; phones scroll the page. Ending on the whole chat, not the
+  // last message, keeps the message box in view below it.
+  const scrollDown = (smooth: boolean) => {
+    const behavior = smooth ? 'smooth' : 'instant'
+    log.current?.scrollTo({ top: log.current.scrollHeight, behavior })
+    chat.current?.scrollIntoView({ block: 'end', behavior })
+  }
+  // Once the new message is on the page, not before, or the scroll stops one message short.
+  const seen = useRef(0)
+  useEffect(() => { if (msgs.length !== seen.current) scrollDown(seen.current > 0); seen.current = msgs.length }, [msgs.length])
 
   const poll = useCallback(async () => {
     if (document.visibilityState !== 'visible') return
@@ -38,7 +47,6 @@ export function Conversation({ ws, client, coach, tz, initial, enabled: on, me, 
       if (next !== shown) {
         const theirs = next.slice(shown.length).filter((m) => m.from_coach !== coach)
         if (theirs.length) setHeard(theirs.length === 1 ? `New message from ${other}` : `${theirs.length} new messages from ${other}`)
-        requestAnimationFrame(() => scrollDown(true))
       }
       return next
     })
@@ -60,14 +68,14 @@ export function Conversation({ ws, client, coach, tz, initial, enabled: on, me, 
       if (!r.ok) { setErr(r.error); if (r.error.startsWith('Messages are turned off')) setEnabled(false); return }
       setText('')
       setMsgs((shown) => mergeMsgs(shown, r.msgs))
-      requestAnimationFrame(() => { scrollDown(true); box.current?.focus() })
+      requestAnimationFrame(() => box.current?.focus({ preventScroll: true }))
     })
   }
 
   const left = MESSAGE_MAX - text.length
   return (
-    <div className="chat">
-      <div className="chatlog" role="log" aria-label={`Conversation with ${other}`} aria-live="off">
+    <div className="chat" ref={chat}>
+      <div className="chatlog" ref={log} role="log" aria-label={`Conversation with ${other}`} aria-live="off">
         {more ? <p className="small muted chatmore">Showing the latest 200 messages. Download your data for the full history.</p> : null}
         {msgs.length === 0 ? <p className="chatempty muted">{enabled ? `No messages yet. Say hello to ${other}.` : 'No messages yet.'}</p> : null}
         {byDay(msgs, tz).map((g) => (
@@ -89,7 +97,6 @@ export function Conversation({ ws, client, coach, tz, initial, enabled: on, me, 
             </ol>
           </section>
         ))}
-        <div ref={end} />
       </div>
       <p className="sr" role="status" aria-live="polite">{heard}</p>
       {enabled ? (

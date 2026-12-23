@@ -1088,7 +1088,6 @@ h2.btitle { font-size: 18px !important; }
 .app.client .chat { background: var(--card); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .app.client .chatlog { max-height: none; min-height: 50vh; }
 @media (max-width: 760px) {
-  .app.client .composer { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; }
   .composer .sendlabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .threadlist { list-style: none; margin: 0; padding: 0; }
@@ -1126,6 +1125,19 @@ h2.btitle { font-size: 18px !important; }
 .chat .composer > .sendbtn { grid-column: 2; grid-row: 1; }
 .chat .composer > .composerhint { grid-column: 1 / -1; margin: 0; }
 .chat .composer > .composerhint:empty { display: none; }
+
+/* Phones: the page is the only thing that scrolls, and the message box stays just above the tab bar. A scrolling
+   box inside the page traps the swipe and leaves the message box out of reach under the bar. Nothing around the
+   message box may hide its overflow, or it stops following the page. */
+@media (max-width: 767px) {
+  .app.wide .msgmain.panel, .app.client .chat { overflow: visible; }
+  .app .chatlog, .app.client .chatlog { max-height: none; overflow: visible; }
+  .app .msgmain .chatlog { min-height: 40vh; }
+  .app .chat .composer { position: sticky; bottom: calc(61px + env(safe-area-inset-bottom)); z-index: 5; }
+  .app.client .chat .composer { margin: 0 1px 1px; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+  html:has(.chat .composer) .totop { display: none; } /* it would sit on the Send button */
+  html:has(.msgmain .chat) { scroll-padding-bottom: calc(61px + env(safe-area-inset-bottom)); }
+}
 
 /* Filter bars that apply themselves don't need their Apply button. */
 form[data-auto] > button[type="submit"].secondary { display: none; }
