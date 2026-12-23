@@ -34,8 +34,8 @@ test('reminder emails are generic: no names, no measurements, link to sign-in on
     assert.doesNotMatch(m.html, /<script/i)
     // The only picture is the CoachMetric logo, the same address for everyone (so it can't track anybody).
     assert.deepEqual(m.html.match(/<img[^>]+src="[^"]+"/g)?.map((x) => x.split('src=')[1]), ['"https://staging.example.com/icons/icon-192.png"'])
-    assert.match(m.text, /info@coachmetric\.com/)
-    assert.match(m.html, /info@coachmetric\.com/)
+    assert.match(m.text, /info@coachmetric\.app/)
+    assert.match(m.html, /info@coachmetric\.app/)
   }
 })
 

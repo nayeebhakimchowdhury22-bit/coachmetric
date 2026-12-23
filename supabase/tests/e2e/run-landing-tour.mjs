@@ -97,7 +97,7 @@ for (const [vp, tag] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 82
   ok(`${tag}: shown cost settles on the right figure`, (await p.locator('.psvalue [aria-hidden]').innerText()) === 'Coach 40 clients for just £0.63 per client, per month.')
   ok(`${tag}: three selling points on every card`, (await p.locator('.plan2').evaluateAll((c) => c.map((x) => x.querySelectorAll('.pticks li').length))).join() === '3,3,3,3')
   const buttons = await p.locator('.plan2 a.btn').evaluateAll((a) => a.map((x) => `${x.textContent.trim()} ${x.getAttribute('href').split('&')[0].split('?subject')[0]}`))
-  ok(`${tag}: plan buttons keep their destinations`, buttons.join('|') === 'Start for free /start?plan=starter|Grow your business /start?plan=pro|Scale your coaching /start?plan=elite|Speak to our team mailto:info@coachmetric.com', buttons.join('|'))
+  ok(`${tag}: plan buttons keep their destinations`, buttons.join('|') === 'Start for free /start?plan=starter|Grow your business /start?plan=pro|Scale your coaching /start?plan=elite|Speak to our team mailto:info@coachmetric.app', buttons.join('|'))
   ok(`${tag}: four advantages listed`, (await p.locator('.pperk').count()) === 4)
   // Cards sharing a row line up part by part: name, price, description, divider, each point, button.
   const uneven = await p.evaluate(() => {
