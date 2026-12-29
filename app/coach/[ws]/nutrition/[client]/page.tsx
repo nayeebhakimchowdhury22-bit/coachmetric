@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import '@/app/nutrition.css'
 import { loadCoach, uuid } from '@/lib/app/context'
 import { addDays } from '@/lib/domain/dates'
@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic'
 export default async function ClientMealPlan({ params }: { params: Promise<{ ws: string; client: string }> }) {
   const { ws, client: id } = await params
   if (!uuid.safeParse(id).success) notFound()
-  const { supabase, today } = await loadCoach(ws)
+  const { supabase, today, workspace } = await loadCoach(ws)
+  if (!workspace.nutrition_on) redirect(`/coach/${ws}/nutrition`)
   const [{ data: client }, plans, answers] = await Promise.all([
     supabase.from('client_profiles').select('id, display_name, archived_at').eq('workspace_id', ws).eq('id', id).maybeSingle(),
     supabase.from('meal_plans').select('day_type, meals').eq('client_id', id).is('ends_on', null),

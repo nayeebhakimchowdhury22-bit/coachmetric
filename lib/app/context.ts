@@ -10,6 +10,7 @@ export type Workspace = {
   id: string; name: string; time_zone: string; units: Units
   business_name: string | null; brand_color: string; dark_accent: string | null; brand_on_dashboard: boolean
   logo_version: string | null; logo_ratio: number | null
+  nutrition_on: boolean // the coach uses nutrition: off hides it here and in every client's portal
 }
 
 // Loads a workspace the signed-in person belongs to. Row-level security decides:
@@ -19,7 +20,7 @@ export const loadWorkspace = cache(async (ws: string) => {
   if (!z.uuid().safeParse(ws).success) notFound()
   if (!(await currentUserId())) redirect('/sign-in')
   const supabase = await userClient()
-  const { data } = await supabase.from('workspaces').select('id, name, time_zone, units, business_name, brand_color, dark_accent, brand_on_dashboard, logo_version, logo_ratio').eq('id', ws).maybeSingle()
+  const { data } = await supabase.from('workspaces').select('id, name, time_zone, units, business_name, brand_color, dark_accent, brand_on_dashboard, logo_version, logo_ratio, nutrition_on').eq('id', ws).maybeSingle()
   if (!data) notFound()
   const workspace = data as Workspace
   return { supabase, workspace, today: localDate(new Date(), workspace.time_zone) }

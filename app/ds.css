@@ -1185,3 +1185,49 @@ select.ckdaysm { width: auto; min-width: 0; }
 .newver .btn { margin: 0; }
 .newver-x { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 @media (min-width: 900px) { .newver { bottom: 24px; } }
+
+/* Forms: the tab for a new one, sending, answers, and documents on the intake. */
+.app .formtabs .addform { color: var(--em) !important; gap: 4px; }
+.formuse { display: grid; gap: 16px; margin-bottom: 16px; align-items: start; }
+.formuse > .card { margin: 0; }
+@media (min-width: 1000px) { .formuse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sendform { display: grid; gap: 10px; padding: 14px 16px; }
+.sendform > p { margin: 0; }
+.sendform > p:empty, .attach > p:empty { display: none; }
+.sendform > .btn { justify-self: start; margin: 0; }
+.sendtop { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; }
+.sendtop input[type=search] { flex: 1 1 180px; min-width: 0; margin: 0; }
+.sendtop .check, .sendlist .check { margin: 0; }
+.sendlist { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.sendlist li + li { border-top: 1px solid var(--line); }
+.sendlist .check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.sendlist .check > .small { margin-left: auto; text-align: right; }
+.responses { list-style: none; margin: 0; padding: 0; }
+.responses > li + li { border-top: 1px solid var(--line); }
+.responses summary, .respwait { padding: 12px 16px; overflow-wrap: anywhere; }
+.responses summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.responses .qa { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--raise) 45%, var(--card)); }
+.respwait .link { margin-left: 6px; }
+.attach { margin: 20px 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; justify-items: start; }
+.attach h3, .attach p { margin: 0; }
+.attach .btn { margin: 0; }
+.filelist { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
+.filelist li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px 4px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.filelist a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.filelist svg, .filelist .small { flex: none; }
+
+/* Written answers keep their line breaks, and a long word never stretches the page. */
+.qa dd, .answers td, .myanswers td, .dcmp dd { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* The nutrition switch, on Nutrition Planning and in Settings. */
+.nswitchcard { margin-bottom: 16px; }
+.nswitch p { margin: 6px 0 0; }
+.nswitch p:empty { display: none; }
+.switchrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; cursor: pointer; }
+.switchrow > span { display: grid; gap: 2px; }
+.switchrow input[role=switch] { appearance: none; flex: none; position: relative; width: 48px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 1px solid var(--mut); border-radius: 99px; background: var(--raise); cursor: pointer; transition: background .15s; }
+.switchrow input[role=switch]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--mut); transition: transform .15s; }
+.switchrow input[role=switch]:checked { background: var(--em); border-color: var(--em); }
+.switchrow input[role=switch]:checked::after { background: var(--onem); transform: translateX(20px); }
+.switchrow input[role=switch]:focus-visible { outline: 2px solid var(--em-hi); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switchrow input[role=switch], .switchrow input[role=switch]::after { transition: none; } }

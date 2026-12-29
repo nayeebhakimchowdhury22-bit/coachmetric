@@ -6,6 +6,7 @@ import { LogoForm } from './LogoForm'
 import { brandAssetPath } from '@/lib/app/logo-check'
 import { PreferencesForm } from './PreferencesForm'
 import { EmailReminders } from '@/components/EmailReminders'
+import { NutritionSwitch } from '@/components/NutritionSwitch'
 import { MessageSettingsForm } from './MessageSettingsForm'
 import Link from 'next/link'
 import { isMotionAdmin } from '@/lib/app/motion-data'
@@ -61,6 +62,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ ws: s
         <section className="card" aria-labelledby="s-prefs">
           <h2 id="s-prefs" className="sechead">Preferences</h2>
           <PreferencesForm ws={ws} units={workspace.units} />
+        </section>
+        <section className="card" aria-labelledby="s-nutrition">
+          <h2 id="s-nutrition" className="sechead">Nutrition</h2>
+          <NutritionSwitch ws={ws} initial={workspace.nutrition_on} />
         </section>
         <section className="card" aria-labelledby="s-email">
           <h2 id="s-email" className="sechead">Emails to you</h2>

@@ -2,12 +2,13 @@
 // The database decides who is due and re-checks each email just before it goes out.
 // This module talks to the database only through the four job functions, using the job token.
 import { reminderEmail, type ReminderKind } from './reminders.ts'
-import { activityEmail, isActivity, planEmail, type ActivityContext, type ActivityKind, type PlanChange } from './activity.ts'
+import { activityEmail, intakeFilesEmail, isActivity, planEmail, type ActivityContext, type ActivityKind, type IntakeFile, type PlanChange } from './activity.ts'
 import { sendViaResend } from './resend.ts'
 import { stopLinks } from './unsubscribe.ts'
+import { fetchAttachments } from './attachments.ts'
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
-type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind | 'plan_changed'; attempts: number; plan?: PlanChange | null; person?: string | null } & Partial<ActivityContext>
+type Claimed = { outbox_id: string; email: string; kind: ReminderKind | ActivityKind | 'plan_changed' | 'intake_files'; attempts: number; plan?: PlanChange | null; person?: string | null; files?: IntakeFile[] | null } & Partial<ActivityContext>
 
 export type JobSummary = {
   queued: number; claimed: number; accepted: number; failed: number; skipped: 'email_not_configured' | null
@@ -18,6 +19,7 @@ export async function runEmailJob(opts: {
   fetchImpl?: typeof fetch; batch?: number; maxBatches?: number
   pauseMs?: number      // the least time between two sends (the provider limits how many a second)
   budgetMs?: number     // stop starting new batches after this long; the next run carries on
+  storage?: string      // where attached documents are fetched from (the Supabase address)
   reminders?: boolean // false: only send what is already queued, don't look for new reminders
 }): Promise<JobSummary> {
   const s: JobSummary = { queued: 0, claimed: 0, accepted: 0, failed: 0, skipped: null }
@@ -41,17 +43,21 @@ export async function runEmailJob(opts: {
     for (const r of rows) {
       const at = Date.now()
       if (r.kind === 'plan_changed' && !r.plan) throw new Error('plan email without its plan')
-      // Optional emails only: a plan email is about the account and can't be switched off.
-      const stop = r.person && r.kind !== 'plan_changed'
+      // Optional emails only: a plan email or a client's documents can't be switched off.
+      const stop = r.person && r.kind !== 'plan_changed' && r.kind !== 'intake_files'
         ? stopLinks(opts.origin, r.person, isActivity(r.kind) ? 'updates' : 'reminders', opts.token) : undefined
-      const mail = r.kind === 'plan_changed' ? planEmail(r.workspace_id ?? '', r.plan!, opts.origin)
+      const docs = r.kind === 'intake_files' ? await fetchAttachments(r.files ?? [], opts.storage, opts.fetchImpl) : null
+      const mail = r.kind === 'intake_files' ? intakeFilesEmail(r.workspace_id ?? '', r.business ?? null, r.files ?? [], !!docs, opts.origin)
+        : r.kind === 'plan_changed' ? planEmail(r.workspace_id ?? '', r.plan!, opts.origin)
         : isActivity(r.kind)
-        ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null }, opts.origin, stop?.page)
+        ? activityEmail(r.kind, { workspace_id: r.workspace_id ?? '', to_coach: r.to_coach === true, business: r.business ?? null, subject: r.subject ?? null }, opts.origin, stop?.page)
         : reminderEmail(r.kind, opts.origin, stop?.page)
-      const res = await sendViaResend({
+      // A hiccup fetching the documents is worth another try; after that the email goes with a link instead.
+      const res = r.kind === 'intake_files' && !docs && r.attempts < 3 && r.files?.every((f) => f.token) ? { sent: false as const, reason: 'failed' as const, status: 0 } : await sendViaResend({
         apiKey: opts.apiKey, from: opts.from, to: r.email, ...mail, unsubscribe: stop?.oneClick,
         // Same key for every attempt of this outbox row, so a retry after a lost reply is not a duplicate.
         idempotencyKey: `outbox-${r.outbox_id}`, label: r.kind, fetchImpl: opts.fetchImpl,
+        ...(docs ? { attachments: docs, timeoutMs: 20_000 } : {}),
       })
       if (res.sent) s.accepted++
       else s.failed++

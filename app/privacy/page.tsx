@@ -34,7 +34,7 @@ export default function Privacy() {
         Your coach invites you and decides what is collected about you and why. Your coach is the controller; we process
         your information on their behalf under a written agreement with them. Depending on what your coach uses, this can
         include your check-ins (such as sleep, energy, training and habits), body weight if you turn it on, workouts you
-        log, food you record, progress photos, messages with your coach and video replies from your coach.
+        log, food you record or bring in from a food diary app, your written answers to forms, progress photos, messages with your coach and video replies from your coach.
       </p>
       <p>
         Some of this is health information. It is recorded only when you enter it or choose to share it. Body weight is off

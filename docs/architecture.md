@@ -27,7 +27,7 @@ The original demo export (`CoachMetric-Source.zip`) was reviewed read-only in `p
 
 On: one owner per workspace, invited adult clients, an approved daily metric set, a fixed weekly check-in with bounded answers, template-based coach feedback, versioned programmes, set-by-set workout logs, private progress reports.
 
-Off by default (no tables expose them to users, or policies deny them): assistant coaches, free-text fields, custom metric definitions, CSV import, photos and media, live AI, wearables, self-service sign-up, client-to-coach payments.
+Off by default (no tables expose them to users, or policies deny them): assistant coaches, custom metric definitions, CSV import, photos and media, live AI, wearables, self-service sign-up, client-to-coach payments.
 
 The wider product spec asks for many of these. Each needs its own privacy and security review (P06, P07, P08, P17) before it is switched on.
 

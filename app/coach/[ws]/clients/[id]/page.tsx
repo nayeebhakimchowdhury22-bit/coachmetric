@@ -36,10 +36,11 @@ export default async function ClientDetail({ params, searchParams }: { params: P
   const { data } = await supabase.from('client_profiles').select('id, display_name, archived_at, created_at, checkin_day').eq('workspace_id', ws).eq('id', id).maybeSingle()
   if (!data) notFound()
   const client = data as ProfileClient
-  const tab: Tab = TABS.some((t) => t.k === sp.tab) ? sp.tab as Tab : 'overview'
+  const tabs = TABS.filter((t) => workspace.nutrition_on || t.k !== 'nutrition')
+  const tab: Tab = tabs.some((t) => t.k === sp.tab) ? sp.tab as Tab : 'overview'
   const row = await loadClientRow(supabase, ws, client, today, workspace.time_zone)
   const st = statusOf(row.status)
-  const ctx: Ctx = { supabase, ws, id, client, row, today, units: workspace.units, tz: workspace.time_zone, range: sp.range, wfrom: sp.wfrom, wto: sp.wto, photo: { a: sp.a, b: sp.b, pose: sp.pose } }
+  const ctx: Ctx = { supabase, ws, id, client, row, today, units: workspace.units, tz: workspace.time_zone, range: sp.range, nutrition: workspace.nutrition_on, wfrom: sp.wfrom, wto: sp.wto, photo: { a: sp.a, b: sp.b, pose: sp.pose } }
   const base = `/coach/${ws}/clients/${id}`
 
   return (
@@ -75,7 +76,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
       </dl>
 
       <nav className="subnav proftabs noprint" aria-label="Client sections">
-        {TABS.map((t) => <Link key={t.k} href={t.k === 'overview' ? base : `${base}?tab=${t.k}`} aria-current={tab === t.k ? 'page' : undefined}>{t.label}</Link>)}
+        {tabs.map((t) => <Link key={t.k} href={t.k === 'overview' ? base : `${base}?tab=${t.k}`} aria-current={tab === t.k ? 'page' : undefined}>{t.label}</Link>)}
       </nav>
 
       {tab === 'overview' ? <OverviewTab {...ctx} />

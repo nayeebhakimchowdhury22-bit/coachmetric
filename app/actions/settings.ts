@@ -84,3 +84,15 @@ export async function removeLogo(ws: string): Promise<R> {
   revalidatePath(`/c/${ws}`, 'layout')
   return { ok: true }
 }
+
+// Nutrition on or off for the whole workspace: the coach's pages and every client's portal.
+export async function setNutrition(ws: string, on: boolean): Promise<R> {
+  const p = z.object({ ws: uuid, on: z.boolean() }).safeParse({ ws, on })
+  if (!p.success) return { ok: false, error: friendlyError('preferences_invalid') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('set_nutrition', { ws: p.data.ws, p_on: p.data.on })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  revalidatePath(`/coach/${p.data.ws}`, 'layout')
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}

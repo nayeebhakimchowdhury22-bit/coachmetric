@@ -5,6 +5,7 @@ import { acknowledgeFeedback } from '@/app/actions/client'
 import { CheckinForm } from './CheckinForm'
 import { SkipForm } from './SkipForm'
 import { toQuestions, formatAnswer } from '@/lib/app/forms'
+import { loadRequests } from '@/lib/app/form-data'
 import { ActionTicks } from '@/components/ActionTicks'
 import { PageHeader, EmptyState } from '@/components/PageHeader'
 import { CheckinLead, WeekFold } from '@/components/client/Fold'
@@ -33,12 +34,12 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     supabase.from('questionnaire_questions').select('questionnaire_id, key, prompt, position, kind, required, min_value, max_value, unit').order('position').limit(500),
     supabase.from('questionnaire_options').select('question_key, key, label, position, questionnaire_id').order('position').limit(2000),
     supabase.from('weekly_checkins')
-      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewer_id, reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot)), client_actions(id, body_snapshot, due_on, completed_at)')
+      .select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value, text_value), checkin_reviews(reviewer_id, reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot)), client_actions(id, body_snapshot, due_on, completed_at)')
       .eq('client_id', client.id).order('week_start', { ascending: false }).limit(8),
     supabase.from('checkin_skip_requests').select('id, week_start, status, reason').eq('client_id', client.id).gte('week_start', lastWeek),
     // Replies name the coach who wrote them (CM19), including a coach who has since left.
     supabase.rpc('coach_names', { ws }),
-    loadDailyCheckin(supabase, ws, client.id, workspace.units, today, today),
+    loadDailyCheckin(supabase, ws, client.id, workspace.units, today, today, workspace.nutrition_on),
   ])
   // A personal note the coach wrote on a reply (when the coach uses notes). Read on its own so nothing else on
   // this page depends on it.
@@ -48,6 +49,11 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   const videoFor = (id: string) => (videoRows as { id: string; checkin_id: string; duration_s: number }[] | null)?.find((v) => v.checkin_id === id) ?? null
   const noteFor = (id: string) => (noteRows as { checkin_id: string; note: string }[] | null)?.find((n) => n.checkin_id === id)?.note ?? null
   const coachName = (mid: string) => (coaches.data as { membership_id: string; display_name: string }[] | null)?.find((c) => c.membership_id === mid)?.display_name ?? 'Your coach'
+  const [forms, { data: intakeSent }] = await Promise.all([
+    loadRequests(supabase, ws, { client: client.id }, 10),
+    supabase.from('intake_submissions').select('file_ids').eq('client_id', client.id).maybeSingle(),
+  ])
+  const docs = intakeSent?.file_ids?.length ?? 0
   if (questions.error || history.error) throw new Error('load_failed')
 
   // Every form version this client has used, so old check-ins show the questions they answered.
@@ -61,6 +67,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
     ...(!sentFor(thisWeek) ? [{ value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` }] : []),
   ]
 
+  const sentOn = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: workspace.time_zone })
   const dueLabel = (w: string) => new Date(dueDate(w, day) + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
   // The newest reply is open on a phone; older weeks are dated rows.
@@ -91,6 +98,18 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
             <CheckinForm ws={ws} week={open} weekLabel={label(open)} questions={form} />
           </CheckinLead>}
       {!client.archived_at ? <SkipForm ws={ws} weeks={skipWeeks} requests={skips.data ?? []} /> : null}
+      {forms.length || docs ? (
+        <>
+          <h2 className="sectitle">Forms and documents</h2>
+          <div className="tasklist" style={{ marginBottom: 14 }}>
+            {forms.map((f) => (
+              <TaskRow key={f.id} href={`/c/${ws}/forms/${f.id}`} icon={f.answered_at ? 'checkCircle' : 'clipboard'} tone={f.answered_at ? undefined : 'em'} title={f.questionnaires?.name ?? 'Form'}
+                sub={f.answered_at ? `You answered this on ${sentOn(f.answered_at)}.` : `Sent ${sentOn(f.sent_at)}. Tap to answer.`} />
+            ))}
+            {docs ? <TaskRow href={`/c/${ws}/intake`} icon="paperclip" title={docs === 1 ? 'A document from your coach' : 'Documents from your coach'} sub="Tap to download." /> : null}
+          </div>
+        </>
+      ) : null}
       </div>
 
       <div>
@@ -128,7 +147,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
             ) : null}
             <details>
               <summary>Your answers</summary>
-              <table><tbody>
+              <table className="myanswers"><tbody>
                 {formOf(h.questionnaire_id).map((x) => { const a = h.checkin_answers.find((y) => y.question_key === x.key); return a ? <tr key={x.key}><th scope="row">{x.prompt}</th><td>{formatAnswer(x, a)}</td></tr> : null })}
               </tbody></table>
             </details>

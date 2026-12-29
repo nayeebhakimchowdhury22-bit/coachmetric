@@ -19,7 +19,7 @@ export type NutrientKey = 'kcal' | (typeof MACROS)[number]['key']
 
 export type Total = { sum: number | null; counted: number; missing: number; target: number | null; pct: number | null }
 
-export function dayTotals(meals: Meal[], targets: Targets | null): Record<NutrientKey, Total> & { meals: number } {
+export function dayTotals(meals: Pick<Meal, NutrientKey>[], targets: Targets | null): Record<NutrientKey, Total> & { meals: number } {
   const one = (k: NutrientKey): Total => {
     const vals = meals.map((m) => m[k]).filter((v): v is number => v !== null && v !== undefined)
     const sum = vals.length ? vals.reduce((a, b) => a + Number(b), 0) : null
@@ -48,4 +48,49 @@ export function optionalNumber(v: unknown, max: number, whole = false): number |
   const n = Number(s.replace(',', '.'))
   if (!Number.isFinite(n) || n < 0 || n > max || (whole && !Number.isInteger(n))) return 'invalid'
   return whole ? n : Math.round(n * 10) / 10
+}
+
+// ---------- a run of days ----------
+// One client's intake for each day, from the meals they logged here or their MyFitnessPal export. A day that came from
+// MyFitnessPal uses only that, so food logged in both places is never counted twice.
+export type Intake = Record<NutrientKey, number | null> & { source: 'log' | 'mfp' }
+type FoodRow = { local_date: string } & Record<NutrientKey, number | string | null>
+export const NUTRIENTS: { key: NutrientKey; label: string; unit: string }[] = [{ key: 'kcal', label: 'Calories', unit: 'kcal' }, ...MACROS.map((m) => ({ ...m, unit: 'g' }))]
+
+export function intakeDays(logged: FoodRow[], imported: FoodRow[]): Map<string, Intake> {
+  const out = new Map<string, Intake>()
+  const add = (rows: FoodRow[], source: Intake['source']) => {
+    for (const r of rows) {
+      const d = out.get(r.local_date) ?? { kcal: null, protein_g: null, carbs_g: null, fat_g: null, source }
+      for (const { key } of NUTRIENTS) if (r[key] !== null && r[key] !== undefined) d[key] = Math.round(((d[key] ?? 0) + Number(r[key])) * 10) / 10
+      out.set(r.local_date, d)
+    }
+  }
+  add(imported, 'mfp')
+  const fromMfp = new Set(out.keys())
+  add(logged.filter((r) => !fromMfp.has(r.local_date)), 'log')
+  return out
+}
+
+export type TargetSpan = { starts_on: string; ends_on: string | null } & Record<NutrientKey, number | string | null>
+export const targetOn = (targets: TargetSpan[], key: NutrientKey, day: string): number | null => {
+  const t = targets.find((x) => x.starts_on <= day && (!x.ends_on || x.ends_on >= day))?.[key]
+  return t === null || t === undefined ? null : Number(t)
+}
+
+// The period in figures: the average of the days with something logged, how close to target, and where calories came from.
+export function intakeSummary(days: Map<string, Intake>, targets: TargetSpan[], dates: string[]) {
+  const got = dates.flatMap((d) => (days.has(d) ? [{ d, x: days.get(d)! }] : []))
+  const mean = (key: NutrientKey) => { const v = got.map((g) => g.x[key]).filter((n): n is number => n !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
+  const near = (key: NutrientKey, ok: (v: number, t: number) => boolean) => {
+    const c = got.flatMap((g) => { const t = targetOn(targets, key, g.d), v = g.x[key]; return t && v !== null ? [ok(v, t)] : [] })
+    return { hit: c.filter(Boolean).length, of: c.length }
+  }
+  const avg = { kcal: mean('kcal'), protein_g: mean('protein_g'), carbs_g: mean('carbs_g'), fat_g: mean('fat_g') }
+  const e = [(avg.protein_g ?? 0) * 4, (avg.carbs_g ?? 0) * 4, (avg.fat_g ?? 0) * 9], total = e[0]! + e[1]! + e[2]!
+  const split = total > 0 && avg.protein_g !== null && avg.carbs_g !== null && avg.fat_g !== null
+    ? { protein: Math.round((e[0]! / total) * 100), carbs: Math.round((e[1]! / total) * 100), fat: 100 - Math.round((e[0]! / total) * 100) - Math.round((e[1]! / total) * 100) } : null
+  return { days: got.length, of: dates.length, mfp: got.filter((g) => g.x.source === 'mfp').length, avg, split,
+    // Calories within 10% either way; protein at least 90% of its target.
+    kcalHit: near('kcal', (v, t) => Math.abs(v - t) <= t * 0.1), proteinHit: near('protein_g', (v, t) => v >= t * 0.9) }
 }

@@ -20,7 +20,7 @@ export async function PreviewCheckins({ supabase, ws, clientId, clientName, toda
   next: { href: string; name: string } | null; doneHref: string
 }) {
   const { data } = await supabase.from('weekly_checkins')
-    .select('id, week_start, submitted_at, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
+    .select('id, week_start, submitted_at, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value, text_value), checkin_reviews(reviewed_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('client_id', clientId).order('week_start', { ascending: false }).limit(2)
   const list = (data ?? []) as unknown as Checkin[]
   const qids = [...new Set(list.map((c) => c.questionnaire_id))]

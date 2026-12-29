@@ -1,5 +1,5 @@
 'use client'
-import type { AnswerValue, FormQuestion } from '@/lib/app/forms'
+import { TEXT_MAX, type AnswerValue, type FormQuestion } from '@/lib/app/forms'
 
 // Renders one check-in question by field type. Used by the client form and the coach's preview.
 export function CheckinField({ q, value, onChange, disabled = false }: {
@@ -17,6 +17,17 @@ export function CheckinField({ q, value, onChange, disabled = false }: {
           ))}
         </div>
         <div className="scaleends small muted"><span>Low</span><span>High</span></div>
+      </fieldset>
+    )
+  }
+  if (q.kind === 'text') {
+    const text = typeof value === 'string' ? value : ''
+    return (
+      <fieldset className="choices freetext" disabled={disabled}>
+        {legend}
+        <textarea rows={3} maxLength={TEXT_MAX} value={text} aria-label={q.prompt} placeholder="Write your answer"
+          onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)} />
+        {TEXT_MAX - text.length <= 100 ? <span className="small muted">{TEXT_MAX - text.length} characters left</span> : null}
       </fieldset>
     )
   }

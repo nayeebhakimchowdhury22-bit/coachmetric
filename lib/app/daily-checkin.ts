@@ -4,6 +4,7 @@ import { addDays } from '@/lib/domain/dates'
 import { fromKg, weightUnit, type Units } from '@/lib/domain/units'
 import { dayStrip, type StripDay } from './daily-strip'
 import { loadMealDays } from './meal-plan-data'
+import { mealDay } from './meal-plan'
 import type { MetricRow } from '@/app/c/[ws]/MetricDay'
 
 export type { StripDay } from './daily-strip'
@@ -12,7 +13,7 @@ export type { StripDay } from './daily-strip'
 // are switched on) and the last seven days as a strip, so a phone can jump to a missed day.
 // Entries stay editable for 30 days, as before. Nothing here opens a review: the coach sees daily entries
 // inside the weekly check-in review (Day by day), never as separate tasks.
-export async function loadDailyCheckin(supabase: SupabaseClient, ws: string, clientId: string, units: Units, today: string, date: string) {
+export async function loadDailyCheckin(supabase: SupabaseClient, ws: string, clientId: string, units: Units, today: string, date: string, nutrition: boolean) {
   const from = addDays(today, -6)
   const dates = [...new Set([...Array.from({ length: 7 }, (_, i) => addDays(from, i)), date])]
   const [defs, settings, obs, targets, week, meals] = await Promise.all([
@@ -21,7 +22,8 @@ export async function loadDailyCheckin(supabase: SupabaseClient, ws: string, cli
     supabase.from('metric_observations').select('metric_key, value, version, source_provider').eq('client_id', clientId).eq('local_date', date),
     supabase.from('client_targets').select('metric_key, target').eq('client_id', clientId).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`),
     supabase.from('metric_observations').select('local_date, metric_key').eq('client_id', clientId).gte('local_date', from).lte('local_date', today).limit(500),
-    loadMealDays(supabase, ws, clientId, dates),
+    // With nutrition switched off there is no question about meals.
+    nutrition ? loadMealDays(supabase, ws, clientId, dates) : dates.map((d) => mealDay(d, [], [], { trained: new Set(), planned: new Set(), usesCalendar: false })),
   ])
   if (defs.error || settings.error || obs.error) throw new Error('load_failed')
 

@@ -6,15 +6,18 @@ import { loadDaily, dailyPoints } from '@/lib/app/client-series'
 import { ProgressTables } from '@/components/Progress'
 import { Series } from '@/components/charts/Series'
 import { PhotoCompare, type PhotoRow } from '@/components/PhotoCompare'
+import { NUTRIENTS } from '@/lib/app/nutrition'
+import { intakePoints, loadIntake } from '@/lib/app/intake-days'
 import type { Ctx } from './ctx'
 
 export const RANGES = [{ k: '4', days: 28, label: '4 weeks' }, { k: '12', days: 84, label: '12 weeks' }, { k: '26', days: 182, label: '6 months' }, { k: '52', days: 364, label: '12 months' }] as const
 
-export async function ProgressTab({ supabase, ws, id, row, today, units, range, photo }: Ctx) {
+export async function ProgressTab({ supabase, ws, id, row, today, units, range, photo, nutrition }: Ctx) {
   const r = RANGES.find((x) => x.k === range) ?? RANGES[1]
   const from = addDays(today, -(r.days - 1)), prevFrom = addDays(from, -r.days)
-  const [daily, progress, photos] = await Promise.all([loadDaily(supabase, id, prevFrom, today), loadProgress(supabase, id, today, Math.min(26, Math.ceil(r.days / 7))),
-    supabase.from('progress_photos').select('id, local_date, pose').eq('client_id', id).order('local_date', { ascending: false }).limit(600)])
+  const [daily, progress, photos, intake] = await Promise.all([loadDaily(supabase, id, prevFrom, today), loadProgress(supabase, id, today, Math.min(26, Math.ceil(r.days / 7))),
+    supabase.from('progress_photos').select('id, local_date, pose').eq('client_id', id).order('local_date', { ascending: false }).limit(600),
+    nutrition ? loadIntake(supabase, id, from, today) : null])
   // Charts start when the client joined, or at their first entry if imported history goes back further.
   const first = [...daily.obs.values()].flatMap((m) => [...m.keys()]).filter((d) => d >= from).sort()[0]
   const anchor = first && first < row.joined ? first : row.joined
@@ -59,6 +62,12 @@ export async function ProgressTab({ supabase, ws, id, row, today, units, range, 
           <div className="panelbar"><h2>Hunger</h2><span className="small muted">1 low to 5 high</span></div>
           <div className="chartbox"><Series name="Hunger" unit="" dp={1} kind="line" domain={[1, 5]} defaultGran="week" points={hu.points} prev={hu.prev} periodName={period} empty="No hunger ratings in this period." /></div>
         </section>
+        {intake?.days.size ? NUTRIENTS.filter((n) => n.key === 'kcal' || n.key === 'protein_g').map((n) => (
+          <section key={n.key} className="card panel">
+            <div className="panelbar"><h2>{n.label}</h2><Link className="small" href={`/coach/${ws}/clients/${id}?tab=nutrition`}>All macros</Link></div>
+            <div className="chartbox"><Series name={n.label} unit={n.unit} dp={0} kind="bar" points={intakePoints(intake, n.key, start, today)} periodName={period} empty={`No ${n.label.toLowerCase()} logged in this period.`} /></div>
+          </section>
+        )) : null}
       </div>
       <ProgressTables metrics={progress.metrics} training={progress.training} units={units} today={today} showWeight={daily.weightOn} />
       {photos.data?.length ? (

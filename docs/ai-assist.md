@@ -95,8 +95,9 @@ Removing the notes columns deletes coach notes already sent; export them first i
 - Cancelled sessions leave no record when the weekly plan changes, so they cannot be told apart from never planned;
   they are simply not counted. A session from yesterday not logged yet counts as pending, not missed.
 - Programmes have no end date except an assignment's `ends_on`; "programme ending" uses that.
-- Free-text check-in answers are read by the rules only to spot pain or injury words, which are flagged for the
-  coach and stop any training suggestion. They are never sent to a provider.
+- Pain or injury is spotted only in the choices a client ticks (such as "Niggle or injury"), which are flagged for the
+  coach and stop any training suggestion. Free-text answers are left out of what AI assistance reads altogether
+  (migration 0052), so neither the rules nor a provider ever see them: the coach must read those answers themselves.
 - Assistants have no access to any of this, as with the rest of the pilot.
 
 ## Tests

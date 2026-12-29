@@ -9,7 +9,10 @@ export const installSteps = (home: string): Step[] => [
   { title: 'Open it from your home screen', body: 'CoachMetric opens full screen like an app. It still needs an internet connection, and you stay signed in the same way as in the browser.', href: home, link: 'Go to Today' },
 ]
 
-export const coachGuides = (ws: string): { id: string; title: string; intro: string; steps: Step[]; install?: boolean }[] => [
+type CoachGuide = { id: string; title: string; intro: string; steps: Step[]; install?: boolean }
+// Without nutrition, its guide goes too.
+export const coachGuides = (ws: string, nutrition = true): CoachGuide[] => allCoachGuides(ws).filter((g) => nutrition || g.id !== 'nutrition')
+const allCoachGuides = (ws: string): CoachGuide[] => [
   {
     id: 'setup', title: 'Set up your workspace', intro: 'From an empty workspace to a client with a plan, in five steps.',
     steps: [
@@ -38,12 +41,24 @@ export const coachGuides = (ws: string): { id: string; title: string; intro: str
     ],
   },
   {
+    id: 'forms', title: 'Make and send your own form', intro: 'Ask anything, whenever you need it, and keep the answers with the client.',
+    steps: [
+      { title: 'Open Forms and choose New form', body: 'It sits beside Weekly check-in and New client intake. Give the form a name.', href: `/coach/${ws}/forms?form=new`, link: 'Start a new form' },
+      { title: 'Add your questions', body: 'Up to 15: free text, choices, yes or no, scales and numbers. The preview shows what your client sees.' },
+      { title: 'Publish, then send it', body: 'Pick one client, a few, or select all. They get an alert and an email, and the form shows on their Today page.' },
+      { title: 'Read the answers', body: 'You get an alert when someone answers. Answers are on the form\'s page and on the client\'s Check-ins tab.' },
+      { title: 'Give new clients your documents', body: 'Under New client intake, press Upload attachment. Each new client is emailed the documents when they send their starting answers.', href: `/coach/${ws}/forms?form=intake`, link: 'Open New client intake' },
+    ],
+  },
+  {
     id: 'nutrition', title: 'Plan a client\'s meals', intro: 'Set their meals once, then see each week whether they stuck to them.',
     steps: [
       { title: 'Open Nutrition Planning', body: 'Choose a client. Each has two lists: training days and non-training days.', href: `/coach/${ws}/nutrition`, link: 'Open Nutrition Planning' },
       { title: 'Add their meals', body: 'Meal 1, Meal 2 and so on, each with protein, carbs and fat. Calories fill in for you, or type your own. Copy one kind of day to the other and adjust it.' },
       { title: 'They answer every day', body: 'Your client sees the meals in their daily log and says Yes or No to sticking to each one, with a comment if they want.' },
       { title: 'Read it in their check-in', body: 'The weekly review shows how many days they said Yes, and each day\'s comment.', href: `/coach/${ws}/checkins`, link: 'Open Check-ins' },
+      { title: 'Track calories and macros', body: 'A client can log meals here or upload their MyFitnessPal export on their Nutrition page; you can upload it for them on their profile. Their Nutrition tab charts it against your targets.', href: `/coach/${ws}/clients`, link: 'Open Clients' },
+      { title: 'Don\'t use nutrition?', body: 'Switch it off at the top of Nutrition Planning or in Settings. It disappears from every client\'s portal and nothing is deleted.', href: `/coach/${ws}/settings`, link: 'Open Settings' },
     ],
   },
   { id: 'install', title: 'Install the app on your phone', intro: 'Add CoachMetric to your home screen so it opens like an app.', steps: installSteps(`/coach/${ws}`), install: true },

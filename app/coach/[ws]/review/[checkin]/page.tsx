@@ -17,6 +17,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
 import { statusOf } from '@/lib/app/queue'
 import { loadMealDays } from '@/lib/app/meal-plan-data'
+import { fmt, intakeSummary, targetOn, NUTRIENTS } from '@/lib/app/nutrition'
+import { loadIntake } from '@/lib/app/intake-days'
 import { mealTally } from '@/lib/app/meal-plan'
 import { MealAnswers } from '@/components/coach/MealAnswers'
 import { DeviceWeek } from '@/components/wearables/DeviceWeek'
@@ -37,7 +39,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   if (!uuid.safeParse(checkin).success) notFound()
   const { supabase, workspace, today } = await loadCoach(ws)
   const { data: c } = await supabase.from('weekly_checkins')
-    .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name, created_at), checkin_answers(question_key, option_key, option_keys, num_value), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
+    .select('id, client_id, week_start, submitted_at, questionnaire_id, client_profiles(display_name, created_at), checkin_answers(question_key, option_key, option_keys, num_value, text_value), checkin_reviews(reviewed_at, acknowledged_at, checkin_review_items(position, body_snapshot))')
     .eq('workspace_id', ws).eq('id', checkin).maybeSingle()
   if (!c) notFound()
   // The coach's personal message on the reply (the draft's, or the one sent).
@@ -72,7 +74,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     // The phase that covers this check-in's week, if any.
     supabase.from('client_phases').select('name, goal, starts_on, ends_on, planned_rate_pct, baseline_kg').eq('client_id', c.client_id)
       .lte('starts_on', addDays(c.week_start, 6)).or(`ends_on.is.null,ends_on.gte.${c.week_start}`).order('starts_on', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('weekly_checkins').select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value)')
+    supabase.from('weekly_checkins').select('id, week_start, questionnaire_id, checkin_answers(question_key, option_key, option_keys, num_value, text_value)')
       .eq('client_id', c.client_id).lt('week_start', c.week_start).order('week_start', { ascending: false }).limit(1).maybeSingle(),
     // The programme version that covered this week, with its sessions and prescriptions.
     supabase.from('programme_assignments').select('version_id, starts_on, programme_versions(version, weeks, programmes(name), programme_days(week, day, phase, session_id, rx), programme_sessions(id, name, position, session_exercises(position, exercise_id, sets, rep_low, rep_high, start_kg, load_unit, effort_kind, effort, rest_seconds, tempo, unit, per_side, rx, exercises(name, equipment))))')
@@ -154,7 +156,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
 
   // The week day by day: each measure for each of the seven days, the weekly average from
   // metric_weekly (the figure used everywhere else), and the workouts logged. A blank day is "no entry".
-  const mealsAsked = mealDays.filter((m) => m.asked)
+  const mealsAsked = workspace.nutrition_on ? mealDays.filter((m) => m.asked) : []
   const mealAnswers = mealsAsked.flatMap((m) => (m.answer ? [{ ...m.answer, local_date: m.date }] : []))
   const tally = mealTally(mealAnswers)
   const means = new Map(((week.data ?? []) as { metric_key: string; days_recorded: number; mean: number | null }[]).map((r) => [r.metric_key, r]))
@@ -169,12 +171,15 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
     { key: 'energy', name: 'Energy', unit: '1 to 5', note: null },
     { key: 'hunger', name: 'Hunger', unit: '1 to 5', note: null },
   ].filter((m) => m.key === 'weight' || (means.get(m.key)?.days_recorded ?? 0) > 0 || weekDays.some((d) => daily.obs.get(m.key)?.has(d)))
+  // Calories and macros, from meals logged here or MyFitnessPal.
+  const food = workspace.nutrition_on ? await loadIntake(supabase, c.client_id, c.week_start, weekEnd) : null
+  const eaten = food ? intakeSummary(food.days, food.targets, weekDays) : null
   const weekWorkouts = history.filter((w) => w.local_date >= c.week_start && w.local_date <= weekEnd)
   const sessionName = new Map(plan.map((ps) => [ps.id, ps.name]))
-  const loggedDays = weekDays.filter((d) => [...daily.obs.values()].some((m) => m.has(d)) || weekWorkouts.some((w) => w.local_date === d)).length
+  const loggedDays = weekDays.filter((d) => food?.days.has(d) || [...daily.obs.values()].some((m) => m.has(d)) || weekWorkouts.some((w) => w.local_date === d)).length
 
   // The week at a glance, from the same records as the sections below.
-  const changed = changes.filter((x) => x.status !== 'same' && x.status !== 'new').length
+  const changed = changes.filter((x) => !['same', 'new', 'written'].includes(x.status)).length
   const earlierDone = (earlier.data ?? []).filter((a) => a.completed_at).length
   const summary: { title: string; value: string; sub: string; define: string }[] = [
     ...(wf ? [wf.current.mean === null ? { title: 'Body weight', value: '–', sub: 'No weigh-ins this week', define: 'Average of the weigh-ins in the check-in week.' }
@@ -265,7 +270,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
                 )
               ) : null}
               {changes.length ? (() => {
-                const moved = changes.filter((x) => x.status !== 'new' && x.status !== 'same')
+                const moved = changes.filter((x) => !['same', 'new', 'written'].includes(x.status))
                 const same = changes.filter((x) => x.status === 'same')
                 const Item = ({ x }: { x: (typeof changes)[number] }) => (
                   <li><a href={`#a-${x.key}`}>{x.prompt}</a>{' '}
@@ -299,7 +304,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
                 {prior.data ? <thead><tr><th scope="col">Question</th><th scope="col">This week</th><th scope="col">Week before</th></tr></thead> : null}
                 <tbody>{form.map((q) => {
                   const ch = changeOf(q.key)
-                  const moved = ch && ch.status !== 'same' && ch.status !== 'new'
+                  const moved = ch && !['same', 'new', 'written'].includes(ch.status)
                   return (
                     <tr key={q.key} id={`a-${q.key}`} tabIndex={-1} className={`anchorrow${moved ? ' moved' : ''}`}>
                       <th scope="row">{q.prompt}</th>
@@ -340,6 +345,16 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
                       </tr>
                     )
                   })}
+                  {food ? NUTRIENTS.filter((n) => weekDays.some((d) => (food.days.get(d)?.[n.key] ?? null) !== null)).map((n) => {
+                    const target = targetOn(food.targets, n.key, weekEnd), had = weekDays.filter((d) => (food.days.get(d)?.[n.key] ?? null) !== null).length
+                    return (
+                      <tr key={n.key}>
+                        <th scope="row">{n.label}<span className="unit">{n.unit}</span>{target ? <span className="cellsub">Target {fmt(target)}</span> : null}</th>
+                        {weekDays.map((d) => { const v = food.days.get(d)?.[n.key] ?? null; return <td key={d} className={`num${v === null ? ' nd' : ''}`}>{v === null ? nd : fmt(v)}</td> })}
+                        <td className="num avg">{fmt(eaten!.avg[n.key]!)}<span className="avgn" title={`${had} of 7 days recorded`}>{had}/7</span></td>
+                      </tr>
+                    )
+                  }) : null}
                   <tr>
                     <th scope="row">Workouts</th>
                     {weekDays.map((d) => {

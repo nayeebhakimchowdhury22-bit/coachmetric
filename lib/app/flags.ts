@@ -71,11 +71,12 @@ export const signed = (n: number, digits: number) => {
 }
 
 // ---------- answer changes ----------
-export type AnswerLike = { question_key: string; option_key: string | null; option_keys?: string[] | null; num_value?: number | string | null }
-export type AnswerChange = { key: string; prompt: string; from: string; to: string; delta: number | null; status: 'down' | 'up' | 'same' | 'changed' | 'new' }
+export type AnswerLike = { question_key: string; option_key: string | null; option_keys?: string[] | null; num_value?: number | string | null; text_value?: string | null }
+export type AnswerChange = { key: string; prompt: string; from: string; to: string; delta: number | null; status: 'down' | 'up' | 'same' | 'changed' | 'new' | 'written' }
 
 // Compares this week's answer with the previous check-in's answer to the same question key.
 // Scales and numbers give a signed difference; choices compare by option order but carry no judgement.
+// Written answers differ every week, so they are 'written', never a change.
 export function answerChanges(current: Question[], cur: AnswerLike[], previous: Question[], prev: AnswerLike[]): AnswerChange[] {
   const out: AnswerChange[] = []
   for (const q of current) {
@@ -84,6 +85,7 @@ export function answerChanges(current: Question[], cur: AnswerLike[], previous: 
     const pq = previous.find((x) => x.key === q.key && x.kind === q.kind)
     const b = pq ? prev.find((x) => x.question_key === q.key) : undefined
     const text = (qq: Question, x: AnswerLike) => {
+      if (x.text_value) return x.text_value
       if (x.num_value !== null && x.num_value !== undefined) {
         const n = Number(x.num_value)
         return qq.kind === 'scale5' ? `${n}/5` : qq.kind === 'scale10' ? `${n}/10` : `${n}${qq.unit ? ' ' + qq.unit : ''}`
@@ -92,6 +94,7 @@ export function answerChanges(current: Question[], cur: AnswerLike[], previous: 
       return qq.options.find((o) => o.key === x.option_key)?.label ?? '–'
     }
     if (!b || !pq) { out.push({ key: q.key, prompt: q.prompt, from: '–', to: text(q, a), delta: null, status: 'new' }); continue }
+    if (q.kind === 'text') { out.push({ key: q.key, prompt: q.prompt, from: text(pq, b), to: text(q, a), delta: null, status: 'written' }); continue }
     let delta: number | null = null
     let status: AnswerChange['status']
     if (a.num_value != null && b.num_value != null) {

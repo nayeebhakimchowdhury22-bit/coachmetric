@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { toQuestions, formatAnswer } from '@/lib/app/forms'
+import { loadQuestions, loadRequests } from '@/lib/app/form-data'
+import { Responses } from '@/components/forms/Responses'
 import { OVERDUE_DAYS, REASONS, hoursSince } from '@/lib/app/queue'
 import { dayName } from '@/lib/app/checkin-day'
 import { EmptyState } from '@/components/PageHeader'
@@ -15,12 +17,14 @@ export async function CheckinsTab({ supabase, ws, id, tz, client }: Ctx) {
     supabase.from('weekly_checkins').select('id, week_start, submitted_at, checkin_reviews(reviewed_at, acknowledged_at), review_drafts(updated_at), client_actions(completed_at)')
       .eq('client_id', id).order('week_start', { ascending: false }).limit(26),
     supabase.from('checkin_skip_requests').select('id, week_start, reason, status, requested_at').eq('client_id', id).order('week_start', { ascending: false }).limit(10),
-    supabase.from('intake_submissions').select('questionnaire_id, submitted_at, intake_answers(question_key, option_key, option_keys, num_value)').eq('client_id', id).maybeSingle(),
+    supabase.from('intake_submissions').select('questionnaire_id, submitted_at, intake_answers(question_key, option_key, option_keys, num_value, text_value)').eq('client_id', id).maybeSingle(),
   ])
   const [iq, io] = intake.data ? await Promise.all([
     supabase.from('questionnaire_questions').select('key, prompt, position, kind, required, min_value, max_value, unit').eq('questionnaire_id', intake.data.questionnaire_id),
     supabase.from('questionnaire_options').select('question_key, key, label, position').eq('questionnaire_id', intake.data.questionnaire_id),
   ]) : [null, null]
+  const forms = await loadRequests(supabase, ws, { client: id }, 50)
+  const formQs = await loadQuestions(supabase, forms.map((f) => f.questionnaire_id))
   const intakeQs = toQuestions(iq?.data ?? [], io?.data ?? [])
   const now = new Date()
   const rows = ((checkins.data ?? []) as unknown as Ck[]).map((c) => {
@@ -59,6 +63,10 @@ export async function CheckinsTab({ supabase, ws, id, tz, client }: Ctx) {
               return <div key={q.key}><dt>{q.prompt}</dt><dd>{formatAnswer(q, a)}</dd></div>
             })}</dl>
           )}
+        </section>
+        <section className="card panel" id="forms">
+          <div className="panelbar"><h2>Forms</h2><Link className="small" href={`/coach/${ws}/forms`}>Send a form</Link></div>
+          {forms.length ? <Responses ws={ws} rows={forms} questions={formQs} heading="form" timeZone={tz} /> : <p className="panelempty">None sent yet.</p>}
         </section>
         <section className="card panel">
           <div className="panelbar"><h2>Skip requests</h2></div>

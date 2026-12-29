@@ -82,7 +82,7 @@
 .nplfind .btn { margin: 0; }
 .npl { list-style: none; margin: 0; padding: 0; }
 .npl li + li { border-top: 1px solid var(--line); }
-.npl a { display: grid; grid-template-columns: auto minmax(120px, 1.4fr) repeat(3, minmax(0, 1fr)) auto; gap: 14px; align-items: center; padding: 12px 16px; color: inherit; text-decoration: none; font-size: 14px; }
+.npl a { display: grid; grid-template-columns: auto minmax(120px, 1.3fr) repeat(4, minmax(0, 1fr)) auto; gap: 14px; align-items: center; padding: 12px 16px; color: inherit; text-decoration: none; font-size: 14px; }
 .npl a:hover { background: var(--hover); }
 .npl a:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }
 .npl strong { font-weight: 600; overflow-wrap: anywhere; }
@@ -181,3 +181,42 @@
 .nptab dt { color: var(--mut); }
 .nptab dd { margin: 0; font-variant-numeric: tabular-nums; }
 .nptab + .mans { border-top: 1px solid var(--line); }
+
+/* Calories and macros over time (coach). */
+.nintake { margin-bottom: 16px !important; }
+.nintake .panelbar { flex-wrap: wrap; }
+.nkpis { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.nkpis > div { display: grid; gap: 2px; align-content: start; padding: 12px 16px; background: var(--card); }
+.nkpis dt { font-size: 13px; color: var(--mut); }
+.nkpis dd { margin: 0; }
+.nkpis .nkpi-s { font-size: 13px; color: var(--mut); }
+.nkpis dt + dd { font-size: 20px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.nkpis small { font-size: 13px; font-weight: 500; color: var(--mut); }
+@media (min-width: 700px) { .nkpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1300px) { .nkpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.nsplit { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.nsplit p { margin: 0 0 8px; }
+.nsplit-bar { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; }
+.nsplit-bar i { display: block; height: 100%; }
+.nsplit-bar .p { background: var(--s1); } .nsplit-bar .c { background: var(--s2); } .nsplit-bar .f { background: color-mix(in srgb, var(--mut) 55%, var(--card)); }
+.ncharts { display: grid; gap: 20px 24px; padding: 14px 16px; }
+.ncharts > section { min-width: 0; }
+.ncharts h3 { margin: 0 0 4px; font-size: 15px; }
+@media (min-width: 1100px) { .ncharts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* MyFitnessPal */
+.mfp { display: grid; gap: 10px; justify-items: start; }
+.panel > .mfp { padding: 12px 16px 16px; }
+.mfp p { margin: 0; }
+.mfp p:empty { display: none; }
+.mfp .btn { margin: 0; }
+.mfp-last { display: flex; gap: 8px; align-items: center; }
+.mfp-last svg { flex: none; color: var(--em); }
+.mfp-found { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--raise); }
+.mfp details ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; }
+.mfp summary { cursor: pointer; font-size: 14px; color: var(--em); text-decoration: underline; text-underline-offset: 3px; }
+.mfpday h2 { margin: 0 0 8px; }
+.mfpday ul { list-style: none; margin: 0; padding: 0; }
+.mfpday li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.mfpday li:first-child { border-top: 0; }
+.mfpday li .muted { display: block; font-size: 14px; }

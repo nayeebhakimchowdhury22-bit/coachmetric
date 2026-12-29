@@ -43,7 +43,7 @@ export default async function CoachLayout({ children, params }: { children: Reac
     { label: 'New programme', href: `/coach/${ws}/programmes/new`, icon: 'dumbbell' as const },
     { label: 'New exercise', href: `/coach/${ws}/exercises/new`, icon: 'activity' as const },
   ]
-  const sections = coachTabs(ws, { reviews: queue.data?.length ?? 0, skips: skips.count ?? 0, requests: requests.count ?? 0, alerts, messages })
+  const sections = coachTabs(ws, { reviews: queue.data?.length ?? 0, skips: skips.count ?? 0, requests: requests.count ?? 0, alerts, messages }, workspace.nutrition_on)
   return (
     <Shell wide ws={ws} theme={theme} workspaces={workspaces} newItems={newItems} title={businessIdentity(workspace)} brand={workspace.brand_on_dashboard ? brandStyle(workspace) : undefined}
       logo={workspace.brand_on_dashboard ? shellLogo(ws, workspace) : undefined}

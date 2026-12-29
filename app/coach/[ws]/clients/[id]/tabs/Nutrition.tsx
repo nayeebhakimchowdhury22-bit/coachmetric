@@ -4,19 +4,27 @@ import { MealAnswers } from '@/components/coach/MealAnswers'
 import { addDays } from '@/lib/domain/dates'
 import { MEAL_COLS, byTime, dayTotals, fmt, hhmm, missingText, type Meal, type Targets } from '@/lib/app/nutrition'
 import { TargetsForm, MealFeedback } from '@/components/coach/NutritionCoach'
+import { loadImportState, loadIntake } from '@/lib/app/intake-days'
+import { IntakeAnalytics } from '@/components/coach/IntakeAnalytics'
+import { MfpImport } from '@/components/MfpImport'
+import { RANGES } from './Progress'
 import { dayLabel, type Ctx } from './ctx'
 
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 
 // The client's eating over the last 14 days, newest first, with daily totals against the targets and a feedback
 // box on every meal. Targets are set here, from today.
-export async function NutritionTab({ supabase, ws, id, client, today }: Ctx) {
+export async function NutritionTab({ supabase, ws, id, client, today, range }: Ctx) {
+  const r = RANGES.find((x) => x.k === range) ?? RANGES[0]
+  const start = addDays(today, -(r.days - 1)), prevFrom = addDays(start, -r.days)
   const from = addDays(today, -13)
-  const [{ data: rows }, { data: tg }, { data: plans }, { data: said }] = await Promise.all([
+  const [{ data: rows }, { data: tg }, { data: plans }, { data: said }, intake, imported] = await Promise.all([
     supabase.from('meals').select(MEAL_COLS).eq('client_id', id).gte('local_date', from).order('local_date', { ascending: false }).order('eaten_at'),
     supabase.from('nutrition_targets').select('kcal, protein_g, carbs_g, fat_g').eq('client_id', id).is('ends_on', null).maybeSingle(),
     supabase.from('meal_plans').select('day_type, meals').eq('client_id', id).is('ends_on', null),
     supabase.from('meal_adherence').select(ANSWER_COLS).eq('client_id', id).gte('local_date', addDays(today, -6)).order('local_date', { ascending: false }),
+    loadIntake(supabase, id, prevFrom, today),
+    loadImportState(supabase, id),
   ])
   const planFor = (t: DayType) => ((plans ?? []) as { day_type: DayType; meals: PlanMeal[] }[]).find((p) => p.day_type === t)?.meals ?? null
   const answers = (said ?? []) as unknown as MealAnswer[]
@@ -24,10 +32,17 @@ export async function NutritionTab({ supabase, ws, id, client, today }: Ctx) {
   const targets: Targets | null = tg ? { kcal: tg.kcal, protein_g: n(tg.protein_g), carbs_g: n(tg.carbs_g), fat_g: n(tg.fat_g) } : null
   const days = [...new Set(meals.map((m) => m.local_date))]
   const logged = days.length
+  const base = `/coach/${ws}/clients/${id}?tab=nutrition`
   return (
+    <>
+    <section className="card panel nintake" aria-labelledby="nint-h">
+      <div className="panelbar"><h2 id="nint-h">Calories and macros</h2>
+        <nav className="segl" aria-label="Period">{RANGES.map((x) => <Link key={x.k} href={x.k === '4' ? base : `${base}&range=${x.k}`} aria-current={x.k === r.k ? 'page' : undefined}>{x.label}</Link>)}</nav></div>
+      <IntakeAnalytics data={intake} from={start} to={today} prevFrom={prevFrom} periodName={`over the last ${r.label}`} />
+    </section>
     <div className="tabgrid">
       <section className="card panel">
-        <div className="panelbar"><h2>Meals, last 14 days</h2><span className="small muted">{logged ? `${logged} of 14 days logged` : ''}</span></div>
+        <div className="panelbar"><h2>Meals logged here, last 14 days</h2><span className="small muted">{logged ? `${logged} of 14 days logged` : ''}</span></div>
         {!meals.length ? <p className="panelempty">No meals logged in the last 14 days. Days without meals are shown as not logged, never as zero.</p> : (
           <div className="ncoach">
             {days.map((d) => {
@@ -74,10 +89,15 @@ export async function NutritionTab({ supabase, ws, id, client, today }: Ctx) {
         {answers.length ? <MealAnswers rows={answers} /> : null}
       </section>
       <section className="card panel">
+        <div className="panelbar"><h2>MyFitnessPal</h2></div>
+        <MfpImport ws={ws} client={id} today={today} last={imported} readOnly={!!client.archived_at} />
+      </section>
+      <section className="card panel">
         <div className="panelbar"><h2>Daily targets</h2><span className="small muted">{targets ? 'Current' : 'None set'}</span></div>
         <TargetsForm ws={ws} client={id} today={today} current={targets} readOnly={!!client.archived_at} />
       </section>
       </div>
     </div>
+    </>
   )
 }

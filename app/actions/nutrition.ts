@@ -77,3 +77,33 @@ export async function setNutritionTargets(ws: string, client: string, starts: st
   revalidatePath(`/coach/${ws}/clients/${client}`)
   return { ok: true }
 }
+
+// ---------- MyFitnessPal ----------
+const amount = (top: number) => z.number().min(0).max(top).nullable()
+const diary = z.array(z.object({ date: isoDate, meal: z.string().trim().min(1).max(60), kcal: amount(20000), protein_g: amount(2000), carbs_g: amount(3000), fat_g: amount(2000) })).min(1).max(2500)
+
+// Saves days read from a MyFitnessPal export, replacing those days. `client` is null when clients do it themselves.
+export async function importNutrition(ws: string, client: string | null, items: z.infer<typeof diary>): Promise<R> {
+  const p = z.object({ ws: uuid, client: uuid.nullable(), items: diary }).safeParse({ ws, client, items })
+  if (!p.success) return { ok: false, error: friendlyError('import_file_invalid') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('import_nutrition', p.data)
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  refreshIntake(p.data.ws, client)
+  return { ok: true }
+}
+
+export async function clearNutritionImport(ws: string, client: string | null): Promise<R> {
+  const p = z.object({ ws: uuid, client: uuid.nullable() }).safeParse({ ws, client })
+  if (!p.success) return { ok: false, error: friendlyError(undefined) }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('clear_nutrition_import', p.data)
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  refreshIntake(p.data.ws, client)
+  return { ok: true }
+}
+
+function refreshIntake(ws: string, client: string | null) {
+  if (client) revalidatePath(`/coach/${ws}/clients/${client}`)
+  else revalidatePath(`/c/${ws}`, 'layout')
+}

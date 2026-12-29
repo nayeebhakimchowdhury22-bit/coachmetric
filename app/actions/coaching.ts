@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
 import { friendlyError, COACH_PLAN_FULL } from '@/lib/validation'
+import { formProblem, formSchema, type FormQuestionInput } from '@/lib/app/form-schema'
 import { withUsual, MAX_SECONDS } from '@/lib/app/weekly'
 
 // Coach actions. Each one is checked again in the database: owner of this workspace.
@@ -159,24 +160,11 @@ export async function decideSkip(ws: string, requestId: string, approve: boolean
   return { ok: true }
 }
 
-const formQuestion = z.object({
-  key: z.string().regex(/^[a-z_]{2,32}$/).optional(),
-  prompt: z.string().trim().min(1).max(140),
-  kind: z.enum(['choice', 'multi', 'yesno', 'scale5', 'scale10', 'number']),
-  required: z.boolean(),
-  options: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
-  min: z.number().finite().optional(), max: z.number().finite().optional(), unit: z.string().trim().max(12).optional(),
-})
-export type FormQuestionInput = z.infer<typeof formQuestion>
-
 // Saves the check-in form draft; publishing makes it the form clients fill in from then on.
 export async function saveCheckinForm(ws: string, name: string, questions: FormQuestionInput[], publish: boolean, purpose: 'checkin' | 'intake' = 'checkin'): Promise<R> {
   if (purpose !== 'checkin' && purpose !== 'intake') return { ok: false, error: friendlyError('form_questions_invalid') }
-  const p = z.object({ ws: uuid, name: z.string().trim().min(1).max(60), q: z.array(formQuestion).min(1).max(15) }).safeParse({ ws, name, q: questions })
-  if (!p.success) {
-    const path = p.error.issues[0]?.path ?? []
-    return { ok: false, error: friendlyError(path[0] === 'name' ? 'form_name_invalid' : path.includes('options') ? 'form_options_invalid' : 'form_questions_invalid') }
-  }
+  const p = formSchema.safeParse({ ws, name, q: questions })
+  if (!p.success) return { ok: false, error: friendlyError(formProblem(p.error)) }
   const supabase = await userClient()
   const saved = await supabase.rpc('save_form', { ws: p.data.ws, purpose, form_name: p.data.name, questions: p.data.q })
   if (saved.error) return { ok: false, error: friendlyError(saved.error.message) }

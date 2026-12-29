@@ -415,6 +415,8 @@ a.qrow:hover .qmain strong { color: var(--em); }
 .choices legend span, .choices > span.small, .choices .numfield span, .choices .scaleends span { display: inline; min-height: 0; padding: 0; border: 0; background: none; border-radius: 0; cursor: default; }
 .choices .scalerow span { display: grid; place-items: center; min-height: 0; height: 44px; padding: 0; border-radius: 10px; }
 .choices .numfield input { position: static; opacity: 1; width: 140px; height: auto; }
+.choices.freetext { display: block; }
+.choices.freetext textarea { width: 100%; margin: 0; min-height: 88px; font: inherit; font-size: 16px; resize: vertical; }
 .choices:has(.numfield) { flex-direction: column; align-items: flex-start; }
 /* Keep each hidden radio over its own pill, so a click on it always lands on the right label. */
 .choices label { position: relative; }

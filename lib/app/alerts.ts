@@ -12,7 +12,9 @@ export const KINDS: Record<string, { role: Role | 'both'; icon: IconName; settin
   rights_requested: { role: 'coach', icon: 'shield', setting: 'A client makes a data request' },
   client_joined: { role: 'coach', icon: 'userPlus', setting: 'A client accepts your invitation' },
   intake_completed: { role: 'coach', icon: 'check', setting: 'A client finishes their starting questions' },
+  form_answered: { role: 'coach', icon: 'clipboard', setting: 'A client answers a form you sent' },
   feedback_sent: { role: 'client', icon: 'mail', setting: 'Your coach sends feedback' },
+  form_sent: { role: 'client', icon: 'clipboard', setting: 'Your coach sends you a form' },
   programme_assigned: { role: 'client', icon: 'dumbbell', setting: 'Your coach gives you a programme' },
   board_posted: { role: 'client', icon: 'megaphone', setting: 'Your coach posts on the board' },
   reminder: { role: 'client', icon: 'bell', setting: 'Reminders' },
@@ -30,6 +32,8 @@ export function alertText(kind: string, name: string | null, week?: string, titl
     case 'rights_requested': return `${who} made a data request`
     case 'client_joined': return `${who} accepted your invitation`
     case 'intake_completed': return `${who} finished their starting questions`
+    case 'form_answered': return title ? `${who} answered ${title}` : `${who} answered your form`
+    case 'form_sent': return title ? `Your coach sent you a form: ${title}` : 'Your coach sent you a form'
     case 'feedback_sent': return `Your coach sent feedback on your check-in${weekText(week)}`
     case 'programme_assigned': return 'Your coach gave you a programme'
     case 'board_posted': return title ? `New on the board: ${title}` : 'Your coach posted on the board'
@@ -48,6 +52,8 @@ export function alertLink(ws: string, a: Pick<AlertRow, 'kind' | 'client_id' | '
     case 'rights_requested': return `${coach}/requests`
     case 'client_joined': return a.client_id ? `${coach}/clients/${a.client_id}` : `${coach}/clients`
     case 'intake_completed': return a.client_id ? `${coach}/clients/${a.client_id}#intake` : `${coach}/clients`
+    case 'form_answered': return a.client_id ? `${coach}/clients/${a.client_id}?tab=checkins#forms` : `${coach}/forms`
+    case 'form_sent': return a.subject_id ? `${client}/forms/${a.subject_id}` : `${client}/checkin`
     case 'feedback_sent': return `${client}/checkin`
     case 'programme_assigned': return `${client}/train`
     case 'board_posted': return a.subject_id ? `${client}/board/${a.subject_id}` : `${client}/board`
