@@ -8,11 +8,11 @@ export const dynamic = 'force-dynamic'
 // CM21 help: short guides that can be replayed any time.
 export default async function Help({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
-  await loadCoach(ws)
+  const { workspace } = await loadCoach(ws)
   return (
     <>
       <PageHeader title="Help" />
-      <div className="guidelist">{coachGuides(ws).map((g) => <Guide key={g.id} {...g} />)}</div>
+      <div className="guidelist">{coachGuides(ws, workspace.nutrition_on).map((g) => <Guide key={g.id} {...g} />)}</div>
     </>
   )
 }

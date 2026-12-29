@@ -10,7 +10,7 @@ export type Tab = { href: string; label: string; icon: IconName; exact?: boolean
 export type NavSection = { title: string; tabs: Tab[] }
 
 // `messages` is the unread count when the coach has turned messages on for this client, otherwise null.
-export const clientTabs = (ws: string, alerts = 0, messages: number | null = null): NavSection[] => [
+export const clientTabs = (ws: string, alerts = 0, messages: number | null = null, nutrition = true): NavSection[] => [
   {
     title: 'My coaching',
     tabs: [
@@ -19,7 +19,7 @@ export const clientTabs = (ws: string, alerts = 0, messages: number | null = nul
       { href: `/c/${ws}/checkin`, label: 'Check-in', icon: 'check', mobile: true },
       { href: `/c/${ws}/progress`, label: 'Progress', icon: 'chart', mobile: true },
       ...(messages === null ? [] : [{ href: `/c/${ws}/messages`, label: 'Messages', icon: 'message' as const, badge: messages || undefined }]),
-      { href: `/c/${ws}/nutrition`, label: 'Nutrition', icon: 'utensils' },
+      ...(nutrition ? [{ href: `/c/${ws}/nutrition`, label: 'Nutrition', icon: 'utensils' as const }] : []),
       { href: `/c/${ws}/photos`, label: 'Photos', icon: 'image' },
       { href: `/c/${ws}/board`, label: 'Board', icon: 'megaphone' },
     ],
@@ -30,7 +30,7 @@ export const clientTabs = (ws: string, alerts = 0, messages: number | null = nul
 
 // Coach portal. Admin pages (billing, data requests, list import) live inside Settings, so the sidebar
 // stays short; Settings carries the data-request counter so an open request is never hidden.
-export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; alerts?: number; messages?: number } = {}): NavSection[] => [
+export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number; requests?: number; alerts?: number; messages?: number } = {}, nutrition = true): NavSection[] => [
   {
     title: 'Workspace',
     tabs: [
@@ -51,7 +51,8 @@ export const coachTabs = (ws: string, badges: { reviews?: number; skips?: number
       { href: `/coach/${ws}/programmes`, label: 'Programmes', icon: 'dumbbell', key: 'p' },
       { href: `/coach/${ws}/exercises`, label: 'Exercises', icon: 'activity', key: 'e' },
       { href: `/coach/${ws}/habits`, label: 'Habits', icon: 'flame', key: 'h' },
-      { href: `/coach/${ws}/nutrition`, label: 'Nutrition Planning', short: 'Nutrition', icon: 'utensils', key: 'n' },
+      // Switched off, it leaves the sidebar; search and Settings still lead to the switch.
+      { href: `/coach/${ws}/nutrition`, label: 'Nutrition Planning', short: 'Nutrition', icon: 'utensils', key: 'n', hide: !nutrition },
       { href: `/coach/${ws}/wearables`, label: 'Wearable insights', short: 'Wearables', icon: 'watch', key: 'w' },
       { href: `/coach/${ws}/forms`, label: 'Forms', icon: 'check', key: 'f' },
       { href: `/coach/${ws}/board`, label: 'Noticeboard', short: 'Board', icon: 'megaphone', key: 'b' },

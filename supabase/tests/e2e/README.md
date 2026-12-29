@@ -38,5 +38,7 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
 - `run-landing-tour.mjs`: the public website: menus, hero steps, product tour, full-size view, pricing, FAQs, widths 360 to 1440.
 - `run-demo.mjs`: booking a demo from the website: times on offer, a time that goes, both emails, diary links, a visitor abroad (same setup as run-emails.mjs).
 - `run-emails.mjs`: emails about new messages, sent soon after and not while the conversation is open (setup in its header).
+- `run-custom-forms.mjs`: the coach's own forms, free text answers and intake documents, including both emails (same setup as run-emails.mjs).
+- `run-mfp.mjs`: MyFitnessPal import, its analytics, and the nutrition switch.
 - `run-meal-plan.mjs`: Nutrition Planning, from the coach's meals to the client's daily answer and the weekly review.
 - `run-new-version.mjs`: an open tab picks up a new release: it reloads on the next page change, or offers a refresh.

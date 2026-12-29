@@ -52,7 +52,7 @@ export function fileProblem(f: { type: string; size: number }, durationS: number
 }
 
 // The upload address Storage gives for a signed upload, made absolute.
-export function signedUploadUrl(supabaseUrl: string, path: string, token: string): string {
+export function signedUploadUrl(supabaseUrl: string, path: string, token: string, bucket: string = VIDEO_BUCKET): string {
   const base = supabaseUrl.replace(/\/+$/, '')
-  return `${base}/storage/v1/object/upload/sign/${VIDEO_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}?token=${encodeURIComponent(token)}`
+  return `${base}/storage/v1/object/upload/sign/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}?token=${encodeURIComponent(token)}`
 }

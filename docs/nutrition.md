@@ -17,6 +17,29 @@ Coaches see them and set targets on the client's **Nutrition** tab.
   client's data download and are removed when a client is erased.
 - Tests: `supabase/tests/nutrition.test.mjs` (database), `supabase/tests/e2e/run-nutrition.mjs` (browser), `lib/app/nutrition.test.ts`.
 
+## Switching nutrition off
+
+`workspaces.nutrition_on` (on by default), set by the coach at the top of Nutrition Planning or in Settings
+(`set_nutrition`). Off hides Nutrition Planning from the menu, the Nutrition tab on each client, meals and calories in
+reviews and on Progress, and in every client's portal the Nutrition page, the Food row and the question about meals.
+Nothing is deleted: switching it back on brings everything back.
+
+## MyFitnessPal
+
+MyFitnessPal is not taking requests for API access, so there is no live connection. A client (or the coach, for them)
+uploads the file from MyFitnessPal's own Export Data: the ZIP as emailed, or the nutrition CSV inside it.
+
+- `lib/app/mfp.ts` reads the file in the browser. Only the day, meal name, calories, protein, carbs and fat are sent.
+  Column names are matched loosely; kilojoules are converted; dates whose day and month can't be told apart are refused.
+- Up to 400 days back. A day added again is replaced, so nothing doubles.
+- A day from MyFitnessPal stands in for meals logged here on that day, everywhere totals are shown (`intakeDays`).
+- Analytics (coach): the client's Nutrition tab (averages, days logged, days within 10% of the calorie target, protein
+  reached, where calories came from, charts of each against its target, 4 weeks to 12 months), calories and protein on
+  Progress, day by day in the weekly review, and the 7-day average on Nutrition Planning. Clients see plain totals only.
+- Database: `nutrition_imports`, `import_nutrition`, `clear_nutrition_import` (migration `20261218000052_forms_files_nutrition.sql`).
+- Not yet tried with a real export. The invented files in the tests follow the published column names.
+- Tests: `lib/app/mfp.test.ts`, `supabase/tests/custom-forms.test.mjs`, `supabase/tests/e2e/run-mfp.mjs`.
+
 ## Nutrition Planning (meal plans)
 
 Coaches set meals at **Nutrition Planning** (`/coach/[ws]/nutrition`, then one client). Each client has up to two

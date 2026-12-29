@@ -15,7 +15,8 @@ choices marked "needs approval" must be confirmed by a UK privacy specialist bef
 | Erasure | Coach > client page > Their data | Client must be archived first; the owner retypes the client's name. Deletes measurements, check-ins, feedback, workouts, targets, choices, notifications, their invitation and reminder emails, and removes their access. Writes a deletion ledger row (ids only). |
 | Retention job | `/api/jobs/retention`, daily 03:30 UTC | Reports counts only. Deletes nothing unless `app_controls.retention_delete` is switched on. |
 | Restore reconciliation | `job_reapply_erasures` | After any restore, erases again every client in the deletion ledger that came back. |
-| Not built, so off | Photos, free-text notes, analytics, session replay, marketing | No tables, no routes, no scripts. |
+| Free-text answers | Weekly check-in, intake and the coach's own forms | Up to 1,000 characters each. Read only by the client and the workspace owner, in the client's data download, removed on erasure, never sent to AI assistance. See docs/forms.md. |
+| Not built, so off | Analytics, session replay, marketing | No tables, no routes, no scripts. |
 
 ## Proposed retention periods (needs approval)
 

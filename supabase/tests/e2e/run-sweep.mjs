@@ -28,6 +28,7 @@ if (process.env.CATALOGUE_PACK) await seedCatalogue(db)
 const seeded = await seedClientHistory(db, ws)
 const avery = seeded.client
 await seedRoster(db, ws, 40)
+const sentForm = { form: '', request: '' }
 const coachId = (await one("select user_id from public.memberships where workspace_id = $1 and role = 'owner'", [ws])).user_id
 {
   const ex = (await db.query("select id from public.exercises where workspace_id is null and name in ('Back squat', 'Bench press') order by name")).rows
@@ -37,6 +38,12 @@ const coachId = (await one("select user_id from public.memberships where workspa
   await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: coachId, aal: 'aal2' })])
   const vid = (await c.query("select public.save_programme($1, null, 'Sweep plan', $2::jsonb, true) id", [ws, JSON.stringify([{ name: 'Day A', exercises: ex.map((e) => row(e.id)) }])])).rows[0].id
   await c.query('select public.assign_programme($1, $2, app.local_today($3))', [avery, vid, ws])
+  // A form of the coach's own, sent to Avery with free text, and a few days from MyFitnessPal.
+  sentForm.form = (await c.query("select public.save_custom_form($1, null, 'Injury report', $2::jsonb) id", [ws, JSON.stringify([{ prompt: 'What happened?', kind: 'text', required: true }, { prompt: 'Can you still train?', kind: 'yesno', required: true }])])).rows[0].id
+  await c.query('select public.publish_custom_form($1, $2)', [ws, sentForm.form])
+  await c.query('select public.send_custom_form($1, $2, $3::uuid[])', [ws, sentForm.form, [avery]])
+  sentForm.request = (await c.query('select id from public.form_requests where form_id = $1', [sentForm.form])).rows[0].id
+  await c.query('select public.import_nutrition($1, $2, (select jsonb_agg(jsonb_build_object(\'date\', app.local_today($1) - g, \'meal\', \'Dinner\', \'kcal\', 1800 + g * 20, \'protein_g\', 130, \'carbs_g\', 180, \'fat_g\', 60)) from generate_series(0, 20) g))', [ws, avery])
   await c.query('commit'); c.release()
 }
 await db.query('insert into public.platform_admins (user_id) values ($1) on conflict do nothing', [coachId])
@@ -53,11 +60,11 @@ const pages = [
   ...['', '?view=feedback', '/checkins', `/review/${waiting?.id}`, '/clients', '/clients?layout=cards', `/clients?preview=${client.id}`,
     ...['overview', 'progress', 'checkins', 'training', 'nutrition', 'habits', 'goals', 'account'].map((t) => `/clients/${client.id}?tab=${t}`),
     `/clients/${client.id}/report`, '/programmes', `/programmes/${prog.id}`, '/programmes/new', '/programmes/templates', '/programmes/templates/big-three', `/programmes/${prog.id}/preview`, '/exercises', `/exercises/${exId}`, '/exercises/new',
-    '/habits', '/forms', '/calendar', '/calendar?view=month', '/alerts', '/settings', '/billing', '/requests', '/import', '/invite', '/help',
+    '/habits', '/forms', '/forms?form=intake', '/forms?form=new', `/forms?form=${sentForm.form}`, `/clients/${avery}?tab=nutrition`, `/clients/${avery}?tab=progress`, `/clients/${avery}?tab=checkins`, '/calendar', '/calendar?view=month', '/alerts', '/settings', '/billing', '/requests', '/import', '/invite', '/help',
     '/messages', '/messages/new', `/messages/${client.id}`, '/board', '/board/new?kind=event', '/wearables', '/nutrition', `/nutrition/${client.id}`,
   ].filter((p) => !p.includes('undefined') && p !== '?view=feedback').map((p) => ['coach', `/coach/${ws}${p}`]),
   ...['', '/train', '/train/library', '/train/library?m=chest', `/train/library/${exId}`, '/progress', '/progress/weight', '/nutrition', '/checkin',
-    '/photos', '/messages', '/board', '/alerts', '/devices', '/settings', '/help', '/intake'].map((p) => ['client', `/c/${ws}${p}`]),
+    '/photos', '/messages', '/board', '/alerts', '/devices', '/settings', '/help', '/intake', `/forms/${sentForm.request}`].map((p) => ['client', `/c/${ws}${p}`]),
   ['admin', '/admin/coaches'], ['admin', '/admin/motion'], ['admin', '/admin/muscle-map'],
   ...(asset ? [['admin', `/admin/motion/${asset.id}`]] : []),
 ].filter(([, p]) => !ONLY || ONLY.test(p))

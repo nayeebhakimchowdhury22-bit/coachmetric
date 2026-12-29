@@ -2,6 +2,8 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { userClient } from '@/lib/supabase/server'
+import { answersSchema } from '@/lib/app/form-schema'
+import { INTAKE_BUCKET } from '@/lib/app/intake-files'
 import { friendlyError, NOTICE_VERSION } from '@/lib/validation'
 import { fromKg, type Units } from '@/lib/domain/units'
 
@@ -65,8 +67,7 @@ export async function setMetricEnabled(ws: string, metric: string, on: boolean):
 }
 
 export async function submitCheckin(ws: string, week: string, answers: Record<string, string | string[] | number>): Promise<{ ok: boolean; error?: string }> {
-  const value = z.union([z.string().regex(/^[a-z0-9_]{1,32}$/), z.array(z.string().regex(/^[a-z0-9_]{1,32}$/)).min(1).max(8), z.number().finite()])
-  const p = z.object({ ws: uuid, week: isoDate, answers: z.record(z.string().regex(/^[a-z_]{2,32}$/), value) })
+  const p = z.object({ ws: uuid, week: isoDate, answers: answersSchema })
     .safeParse({ ws, week, answers })
   if (!p.success) return { ok: false, error: friendlyError('answers_incomplete') }
   const supabase = await userClient()
@@ -144,11 +145,36 @@ export async function withdrawSkip(ws: string, requestId: string): Promise<{ ok:
 }
 
 export async function submitIntake(ws: string, answers: Record<string, string | string[] | number>): Promise<{ ok: boolean; error?: string }> {
-  const value = z.union([z.string().regex(/^[a-z0-9_]{1,32}$/), z.array(z.string().regex(/^[a-z0-9_]{1,32}$/)).min(1).max(8), z.number().finite()])
-  const p = z.object({ ws: uuid, answers: z.record(z.string().regex(/^[a-z_]{2,32}$/), value) }).safeParse({ ws, answers })
+  const p = z.object({ ws: uuid, answers: answersSchema }).safeParse({ ws, answers })
   if (!p.success) return { ok: false, error: friendlyError('answers_incomplete') }
   const supabase = await userClient()
   const { error } = await supabase.rpc('submit_intake', { ws: p.data.ws, answers: p.data.answers })
+  if (error) return { ok: false, error: friendlyError(error.message) }
+  await linkIntakeFiles(supabase, p.data.ws)
+  revalidatePath(`/c/${p.data.ws}`, 'layout')
+  return { ok: true }
+}
+
+// The documents the client was just given go out by email. The email job has no access to the files, so the client's
+// own session makes a link to each that lasts a week. If this fails the email still goes, with a link to the page.
+async function linkIntakeFiles(supabase: Awaited<ReturnType<typeof userClient>>, ws: string) {
+  try {
+    const { data: files } = await supabase.from('intake_files').select('id, object_path').eq('workspace_id', ws).eq('status', 'ready').limit(10)
+    if (!files?.length) return
+    const links = await Promise.all(files.map(async (f) => {
+      const { data } = await supabase.storage.from(INTAKE_BUCKET).createSignedUrl(f.object_path, 7 * 86400)
+      return [f.id, data ? new URL(data.signedUrl, 'http://x').searchParams.get('token') : null] as const
+    }))
+    await supabase.rpc('save_intake_links', { ws, links: Object.fromEntries(links.filter(([, t]) => t)) })
+  } catch { console.error('intake document links not made') }
+}
+
+// A form the coach made and sent to this client.
+export async function submitCustomForm(ws: string, request: string, answers: Record<string, string | string[] | number>): Promise<{ ok: boolean; error?: string }> {
+  const p = z.object({ ws: uuid, request: uuid, answers: answersSchema }).safeParse({ ws, request, answers })
+  if (!p.success) return { ok: false, error: friendlyError('answers_incomplete') }
+  const supabase = await userClient()
+  const { error } = await supabase.rpc('submit_custom_form', p.data)
   if (error) return { ok: false, error: friendlyError(error.message) }
   revalidatePath(`/c/${p.data.ws}`, 'layout')
   return { ok: true }

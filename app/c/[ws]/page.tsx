@@ -41,8 +41,8 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const ckWeek = openWeek(today, ckDay), ckDue = dueDate(ckWeek, ckDay)
 
   const thisWeek = weekStart(today)
-  const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan, thread] = await Promise.all([
-    loadDailyCheckin(supabase, ws, client.id, workspace.units, today, date),
+  const [daily, dayPhotos, lastCheckin, unread, recent, trained, actions, intake, habits, plan, lastWorkout, todayPlan, thread, openForms] = await Promise.all([
+    loadDailyCheckin(supabase, ws, client.id, workspace.units, today, date, workspace.nutrition_on),
     supabase.from('progress_photos').select('id, pose').eq('client_id', client.id).eq('local_date', date),
     supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('week_start', ckWeek).maybeSingle(),
     supabase.from('checkin_reviews').select('checkin_id').is('acknowledged_at', null).limit(5),
@@ -61,7 +61,9 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     // A session the coach planned for today on the calendar comes first.
     supabase.rpc('calendar_sessions', { ws, client: client.id, from_d: thisWeek, to_d: addDays(thisWeek, 6) }),
     myThread(supabase, ws),
+    supabase.from('form_requests').select('id, questionnaires(name)').eq('client_id', client.id).is('answered_at', null).order('sent_at').limit(10),
   ])
+  const forms = (openForms.data ?? []) as unknown as { id: string; questionnaires: { name: string } | null }[]
   const newMsgs = thread?.unread ?? 0
   const rows = daily.rows
   // Connected devices: what they recorded for this day, offered for the client to confirm.
@@ -121,13 +123,16 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
   const short = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' }).replace(',', '')
   const habitsLeft = habits.filter((h) => h.starts_on <= today && !h.paused && !h.locked && !h.linked && h.todayValue === null).length
   // Food: a tile only when the client logs meals or the coach set targets. Unlogged meals never count as zero.
-  const [{ data: foodRows }, { data: foodTarget }] = await Promise.all([
+  // A day brought in from MyFitnessPal uses that alone.
+  const [{ data: ownRows }, { data: mfpRows }, { data: foodTarget }] = !workspace.nutrition_on ? [{ data: null }, { data: null }, { data: null }] : await Promise.all([
     supabase.from('meals').select('kcal').eq('client_id', client.id).eq('local_date', date),
+    supabase.from('nutrition_imports').select('kcal').eq('client_id', client.id).eq('local_date', date),
     supabase.from('nutrition_targets').select('id').eq('client_id', client.id).lte('starts_on', date).or(`ends_on.is.null,ends_on.gte.${date}`).limit(1).maybeSingle(),
   ])
+  const foodRows = mfpRows?.length ? mfpRows : ownRows
   const foodK = (foodRows ?? []).map((r) => r.kcal).filter((v): v is number => v !== null)
   const food = (foodRows ?? []).length || foodTarget ? {
-    sum: foodK.length ? foodK.reduce((x, y) => x + Number(y), 0) : null, meals: (foodRows ?? []).length,
+    sum: foodK.length ? Math.round(foodK.reduce((x, y) => x + Number(y), 0)) : null, meals: (foodRows ?? []).length,
   } : null
   const sessionNames = Object.fromEntries(planSessions.map((x) => [x.id, x.name]))
   const tile = (r: (typeof rows)[number]) => {
@@ -174,10 +179,11 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
             ))}
             {food ? (
               <li>
-                <Link href={isToday ? `/c/${ws}/nutrition` : `/c/${ws}/nutrition?date=${date}`} className="dtile" aria-label={`Food: ${food.sum !== null ? `${food.sum.toLocaleString('en-GB')} kcal` : food.meals ? `${food.meals} meals, no calories logged` : 'nothing logged'}. Open nutrition`}>
+                <Link href={isToday ? `/c/${ws}/nutrition` : `/c/${ws}/nutrition?date=${date}`} className="dtile">
                   <span className="dtile-l">Food</span>
                   <strong className={food.sum !== null ? '' : 'none'}>{food.sum !== null ? food.sum.toLocaleString('en-GB') : '–'}</strong>
                   <span className="dtile-s">{food.sum !== null ? 'kcal' : food.meals ? `${food.meals} meal${food.meals === 1 ? '' : 's'}, no calories` : 'Not logged'}</span>
+                  <span className="sr"> Open nutrition</span>
                 </Link>
               </li>
             ) : null}
@@ -211,9 +217,10 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
 
         </div>
         <div className="cside">
-          {(!intake.data && !archived) || unread.data?.length || newMsgs || (!lastCheckin.data && !archived) ? (
+          {(!intake.data && !archived) || unread.data?.length || newMsgs || (forms.length && !archived) || (!lastCheckin.data && !archived) ? (
             <div className="tasklist" aria-label="To do">
               {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
+              {!archived ? forms.map((f) => <TaskRow key={f.id} href={`/c/${ws}/forms/${f.id}`} icon="clipboard" tone="em" title={`${f.questionnaires?.name ?? 'Form'}.`} sub="Your coach sent you this form to fill in." />) : null}
               {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
               {unread.data?.length ? <TaskRow className={hero.kind === 'feedback' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon={hasVideo ? 'video' : 'mail'} tone="em" title={hasVideo ? 'Your coach sent you a video.' : 'Your coach sent feedback.'} sub={hasVideo ? 'Tap to watch it.' : 'Tap to read it.'} /> : null}
               {!lastCheckin.data && !archived ? <TaskRow className={hero.kind === 'checkin' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon="clipboard" title={hero.kind === 'checkin' ? 'Your weekly check-in is ready.' : "Last week's check-in is ready."} sub={hero.kind === 'checkin' ? `${ckDue === today ? 'Due today.' : ckDue > today ? `Due on ${weekdayName(ckDay)}.` : `Was due on ${weekdayName(ckDay)}.`}` : 'It takes about a minute.'} /> : null}

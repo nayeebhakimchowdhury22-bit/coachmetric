@@ -11,6 +11,7 @@ export async function sendViaResend(opts: {
   apiKey?: string; from?: string; to: string; subject: string; text: string; html: string
   replyTo?: string; unsubscribe?: string; attachments?: { filename: string; content: string; content_type: string }[] // content is base64
   idempotencyKey: string; label: string; fetchImpl?: typeof fetch
+  timeoutMs?: number // longer when there are documents to send
 }): Promise<ProviderResult> {
   if (!opts.apiKey || !opts.from) return { sent: false, reason: 'not_configured', status: 0 }
   try {
@@ -27,7 +28,7 @@ export async function sendViaResend(opts: {
         ...(opts.attachments ? { attachments: opts.attachments } : {}),
         // The mail app's own Unsubscribe button (RFC 8058): it posts to this address, no sign-in needed.
         ...(opts.unsubscribe ? { headers: { 'List-Unsubscribe': `<${opts.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
     })
     if (!res.ok) {
       console.error(`${opts.label} email failed`, { status: res.status })

@@ -1,8 +1,11 @@
 'use client'
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { saveCheckinForm, discardCheckinFormDraft, type FormQuestionInput } from '@/app/actions/coaching'
+import { saveCheckinForm, discardCheckinFormDraft } from '@/app/actions/coaching'
+import { discardCustomDraft, saveCustomForm } from '@/app/actions/forms'
+import type { FormQuestionInput } from '@/lib/app/form-schema'
 import { CheckinField } from '@/components/CheckinFields'
+import { toast } from '@/lib/toast'
 import { KINDS, type AnswerValue, type FieldKind, type FormQuestion } from '@/lib/app/forms'
 
 type Draft = { id: number; key?: string; prompt: string; kind: FieldKind; required: boolean; options: string[]; min: string; max: string; unit: string }
@@ -13,7 +16,7 @@ const fromQ = (q: FormQuestion): Draft => ({
 })
 // New questions get a random letters-only key so they never clash with questions already on the form.
 const newKey = () => 'q_' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => String.fromCharCode(97 + (b % 26))).join('')
-const blank = (): Draft => ({ id: ++seq, key: newKey(), prompt: '', kind: 'choice', required: true, options: ['', ''], min: '0', max: '10', unit: '' })
+const blank = (kind: FieldKind = 'choice'): Draft => ({ id: ++seq, key: newKey(), prompt: '', kind, required: true, options: ['', ''], min: '0', max: '10', unit: '' })
 
 // Turns the editor rows into what the preview shows.
 function toPreview(d: Draft, i: number): FormQuestion {
@@ -25,12 +28,14 @@ function toPreview(d: Draft, i: number): FormQuestion {
   }
 }
 
-export function FormBuilder({ ws, purpose = 'checkin', initialName, initial, hasDraft, liveVersion }: {
-  ws: string; purpose?: 'checkin' | 'intake'; initialName: string; initial: FormQuestion[]; hasDraft: boolean; liveVersion: number | null
+// `formId` is the coach's own form being edited, missing until a new one is first saved. `attachments` sits at the bottom
+// of the form and saves on its own.
+export function FormBuilder({ ws, purpose = 'checkin', formId = null, initialName, initial, hasDraft, liveVersion, attachments }: {
+  ws: string; purpose?: 'checkin' | 'intake' | 'custom'; formId?: string | null; attachments?: ReactNode; initialName: string; initial: FormQuestion[]; hasDraft: boolean; liveVersion: number | null
 }) {
   const router = useRouter()
   const [name, setName] = useState(initialName)
-  const [rows, setRows] = useState<Draft[]>(() => initial.map(fromQ))
+  const [rows, setRows] = useState<Draft[]>(() => initial.length ? initial.map(fromQ) : [blank('text')])
   const [dirty, setDirty] = useState(false)
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null)
   const [tab, setTab] = useState<'edit' | 'preview'>('edit')
@@ -64,10 +69,17 @@ export function FormBuilder({ ws, purpose = 'checkin', initialName, initial, has
     const bad = check(); if (bad) return setMsg({ text: bad })
     start(async () => {
       try {
-        const r = await saveCheckinForm(ws, name, payload(), publish, purpose)
+        const r = purpose === 'custom' ? await saveCustomForm(ws, formId, name, payload(), publish) : await saveCheckinForm(ws, name, payload(), publish, purpose)
+        const saved = 'form' in r ? r.form : undefined
+        // A new form now has its own tab. It opens there, ready to send.
+        if (purpose === 'custom' && !formId && saved) {
+          setDirty(false)
+          toast(publish && r.ok ? 'Form published. Choose who to send it to.' : 'Draft saved')
+          return router.replace(`/coach/${ws}/forms?form=${saved}`)
+        }
         if (!r.ok) return setMsg({ text: r.error })
         setDirty(false)
-        setMsg({ ok: true, text: publish ? purpose === 'intake' ? 'Published. New clients answer these when they join.' : 'Published. Clients see this form from their next check-in.' : 'Draft saved. Clients still see the live form until you publish.' })
+        setMsg({ ok: true, text: publish ? purpose === 'custom' ? 'Published. Clients you send it to from now on get this version.' : purpose === 'intake' ? 'Published. New clients answer these when they join.' : 'Published. Clients see this form from their next check-in.' : purpose === 'custom' ? 'Draft saved. Publish it before you send it.' : 'Draft saved. Clients still see the live form until you publish.' })
         router.refresh()
       } catch { setMsg({ text: "We couldn't save. Check your connection and try again." }) }
     })
@@ -82,7 +94,7 @@ export function FormBuilder({ ws, purpose = 'checkin', initialName, initial, has
       <div className="buildgrid">
         <section className={`card ${tab === 'preview' ? 'hide-phone' : ''}`} aria-label="Edit form">
           <label className="field"><span>Form name</span>
-            <input value={name} maxLength={60} onChange={(e) => { setDirty(true); setName(e.target.value) }} />
+            <input value={name} maxLength={60} placeholder={purpose === 'custom' ? 'e.g. Injury report' : undefined} onChange={(e) => { setDirty(true); setName(e.target.value) }} />
           </label>
           <ol className="qlist">
             {rows.map((d, i) => (
@@ -130,21 +142,30 @@ export function FormBuilder({ ws, purpose = 'checkin', initialName, initial, has
               </li>
             ))}
           </ol>
-          {rows.length < 15 ? <button type="button" className="btn secondary" onClick={() => { setDirty(true); setRows((r) => [...r, blank()]) }}>+ Add question</button> : null}
-          <p className="small muted">Free-text answers and photos aren't available yet. They're waiting for a privacy review.</p>
+          {rows.length < 15 ? (
+            <div className="row">
+              <button type="button" className="btn secondary" onClick={() => { setDirty(true); setRows((r) => [...r, blank()]) }}>+ Add question</button>
+              <button type="button" className="btn secondary" onClick={() => { setDirty(true); setRows((r) => [...r, blank('text')]) }}>+ Add free text question</button>
+            </div>
+          ) : null}
+          {attachments}
           <p role="alert" className={msg?.ok ? 'okmsg' : undefined}>{msg?.text}</p>
           <div className="row">
             <button type="button" className="btn secondary" disabled={pending} onClick={() => save(false)}>Save draft</button>
             <button type="button" className="btn" disabled={pending} onClick={() => save(true)}>{pending ? 'Saving…' : liveVersion ? `Publish as version ${liveVersion + 1}` : 'Publish form'}</button>
             {hasDraft ? (
-              <button type="button" className="link" disabled={pending} onClick={() => start(async () => { const r = await discardCheckinFormDraft(ws, purpose); if (!r.ok) setMsg({ text: r.error }); else window.location.reload() })}>Discard draft</button>
+              <button type="button" className="link" disabled={pending} onClick={() => start(async () => { 
+                if (purpose !== 'custom') { const r = await discardCheckinFormDraft(ws, purpose); if (!r.ok) setMsg({ text: r.error }); else window.location.reload(); return }
+                // A form that was never published goes with its draft.
+                const r = await discardCustomDraft(ws, formId!); if (!r.ok) setMsg({ text: r.error }); else if (r.kept) window.location.reload(); else window.location.assign(`/coach/${ws}/forms`)
+              })}>Discard draft</button>
             ) : null}
           </div>
           {dirty ? <p className="small muted">You have unsaved changes.</p> : null}
         </section>
         <section className={`card preview ${tab === 'edit' ? 'hide-phone' : ''}`} aria-label="Preview">
           <p className="eyebrow">Preview: what your client sees</p>
-          <h2 style={{ marginTop: 4 }}>{name || (purpose === 'intake' ? 'Getting started' : 'Weekly check-in')}</h2>
+          <h2 style={{ marginTop: 4 }}>{name || (purpose === 'custom' ? 'Your form' : purpose === 'intake' ? 'Getting started' : 'Weekly check-in')}</h2>
           {preview.map((q, i) => (
             <CheckinField key={rows[i]!.id} q={q} value={answers[q.key]}
               onChange={(v) => setAnswers((a) => { const n = { ...a }; if (v === undefined) delete n[q.key]; else n[q.key] = v; return n })} />

@@ -42,7 +42,7 @@ export default async function ClientLayout({ children, params }: { children: Rea
   // The coach's frame (design tokens, top bar, account menu with light/dark), in its client form:
   // a bottom tab bar with "More" on phones, the coach's brand colour and logo throughout.
   return (
-    <Shell wide client ws={ws} theme={theme} title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts, thread ? thread.unread : null)} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}
+    <Shell wide client ws={ws} theme={theme} title={businessIdentity(workspace)} brand={brandStyle(workspace)} logo={shellLogo(ws, workspace)} role="Client" person={me?.display_name ?? 'You'} sections={clientTabs(ws, alerts, thread ? thread.unread : null, workspace.nutrition_on)} alerts={{ href: `/c/${ws}/alerts`, unread: alerts }}
       messages={thread ? { href: `/c/${ws}/messages`, unread: thread.unread } : undefined}
       newLabel="Log" newItems={[
         { label: 'Daily log', href: `/c/${ws}#daily`, icon: 'activity' },
