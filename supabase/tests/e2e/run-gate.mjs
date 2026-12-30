@@ -35,6 +35,12 @@ await d.goto(link, { waitUntil: 'networkidle' })
 await d.fill('#email', 'gate-dana@example.com'); await d.getByRole('button', { name: 'Email me a code' }).click()
 await d.fill('#code', '123456'); await d.getByRole('button', { name: 'Continue' }).click()
 await d.fill('#new-password', 'kettle river lamp'); await d.getByRole('button', { name: 'Save and continue' }).click()
+// The words around the privacy link must read as one paragraph, not as narrow columns beside each other.
+await d.locator('#notice').waitFor()
+ok('privacy notice tick-box text reads as one paragraph on a phone', await d.locator('label:has(#notice)').evaluate((l) => {
+  const link = l.querySelector('a'), left = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().left }
+  return Math.abs(left(link.nextSibling) - left(link.previousSibling)) < 2
+}))
 await d.fill('#name', 'Dana Example'); await d.check('#adult'); await d.check('#notice')
 await d.getByRole('button', { name: 'Join' }).click()
 await d.waitForURL(`**/c/${ws}`)

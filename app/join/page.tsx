@@ -62,7 +62,7 @@ export default function Join() {
           <input id="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
           <p />
           <label className="check"><input id="adult" type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I confirm I am 18 or over.</label>
-          <label className="check"><input id="notice" type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> I have read the <Link href="/privacy" target="_blank">privacy notice</Link> explaining how my coach and CoachMetric use my information.</label>
+          <label className="check"><input id="notice" type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> <span>I have read the <Link href="/privacy" target="_blank">privacy notice</Link> explaining how my coach and CoachMetric use my information.</span></label>
           <p role="alert">{msg}</p>
           <button className="btn" disabled={pending} type="submit">{pending ? 'Joining…' : 'Join'}</button>
         </form>

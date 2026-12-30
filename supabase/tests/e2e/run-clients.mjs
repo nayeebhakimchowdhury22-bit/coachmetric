@@ -124,6 +124,15 @@ await go(q, `/clients/${pick.id}`)
 ok('profile header shows the same status as the list', (await q.locator('.pagetitle .sbadge').innerText()) === listStatus)
 ok('header names the phase goal and programme', /^Losing weight · .+ · With you since/.test(await q.locator('.profhead p').innerText()))
 ok('at-a-glance strip has seven facts, check-in day included', (await q.locator('.factstrip > div').count()) === 7 && (await q.locator('.factstrip').innerText()).includes('Check-in day'))
+const blank = []
+for (const width of [360, 768, 1024, 1200, 1440]) {
+  await q.setViewportSize({ width, height: 900 })
+  // A last row that is not full must look like the cards, not like a grey block.
+  if (!await q.locator('.factstrip').evaluate((s) => getComputedStyle(s).backgroundColor === getComputedStyle(s.firstElementChild).backgroundColor
+    || s.lastElementChild.getBoundingClientRect().right >= s.getBoundingClientRect().right - 2)) blank.push(width)
+}
+await q.setViewportSize({ width: 1440, height: 900 })
+ok('at-a-glance strip has no grey empty block at any width', !blank.length, blank.join(', '))
 ok('overview has the logging calendar and weight trend', (await q.locator('.daygrid').count()) === 1 && (await q.getByRole('heading', { name: 'Body weight' }).count()) === 1)
 await q.screenshot({ path: `${shots}/59-profile-overview.png`, fullPage: true })
 
