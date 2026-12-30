@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 import fs from 'node:fs'
 import pg from 'pg'
 import { seedRoster } from './seed-roster.mjs'
+import { openPart } from './phone.mjs'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
 const B = 'http://localhost:3000'
@@ -232,7 +233,7 @@ ok('inline target saves and says so', Number((await one(`select target from publ
   && (await q.locator('.drawer .inlineval', { hasText: '9,500 steps' }).count()) === 1)
 // Reply in place and move on.
 const aCheckin = (await one(`select k.id from public.weekly_checkins k where k.client_id = $1 and not exists (select 1 from public.checkin_reviews r where r.checkin_id = k.id)`, [aId])).id
-await q.locator('.drawer .composer .group input[type=checkbox]').first().check()
+await openPart(q, 'Saved replies'); await q.locator('.drawer .composer .group input[type=checkbox]').first().check()
 ok('composer offers to go on to the next client in the view', (await q.locator('.drawer .nextpick').isChecked()) && (await q.locator('.drawer .composerfoot').innerText()).includes(`next client (${Bn})`))
 await q.locator('.drawer').getByRole('button', { name: 'Send to client' }).click()
 await q.waitForFunction((nm) => document.querySelector('.drawer .pvname')?.textContent === nm, Bn, { timeout: 15000 })

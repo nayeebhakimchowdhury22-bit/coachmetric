@@ -41,3 +41,10 @@ test('last week’s check-in is only missed once the client’s own check-in day
   const rows = attentionQueue({ ...base, today: '2026-12-16', intakeDone: new Set(['tue', 'thu']), clients: [c('tue', { checkinDay: 2 }), c('thu', { checkinDay: 4 })], waiting: [] })
   assert.deepEqual(rows.map((r) => [r.client.id, r.reasons.map((x) => x.kind)]), [['tue', ['missed']]])
 })
+
+test('with the same reasons, whoever has waited longest comes first', () => {
+  const rows = attentionQueue({ ...base, intakeDone: new Set(['a', 'b']), clients: [c('a'), c('b')],
+    waiting: [{ checkin_id: 'k1', client_id: 'a', submitted_at: '2026-12-17T09:00:00Z' }, { checkin_id: 'k2', client_id: 'b', submitted_at: '2026-12-15T09:00:00Z' }] })
+  assert.deepEqual(rows.map((r) => r.client.id), ['b', 'a'])
+  assert.equal(Math.floor(rows[0]!.waited!), 99)
+})

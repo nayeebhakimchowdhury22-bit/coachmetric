@@ -7,6 +7,7 @@ import { chromium, devices } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
+import { openPart } from './phone.mjs'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
 // Pages are awaited to 'load', not network idle: a video element keeps its connection open while it buffers.
@@ -64,7 +65,8 @@ const loads = (p, sel = 'video.vidplayer') => p.locator(sel).first().evaluate((v
 const coach = await page('coach')
 await coach.goto(`${B}/coach/${ws}/review/${K.avery}`, { waitUntil: 'load' }); await settle(coach)
 const sec = coach.locator('section.vidsec')
-ok('reply panel has a Video message section', await sec.getByRole('heading', { name: 'Video message' }).isVisible())
+ok('the reply offers a Video message', await coach.locator('.composer .extra').getByRole('heading', { name: /Video message/ }).isVisible())
+await openPart(coach, 'Video message')
 ok('desktop offers camera, screen and file', await sec.getByRole('button', { name: 'Record with camera' }).isVisible()
   && await sec.getByRole('button', { name: 'Record your screen' }).isVisible() && await sec.getByRole('button', { name: 'Choose a video' }).isVisible())
 const pp = (await coach.request.get(`${B}/coach/${ws}/review/${K.avery}`)).headers()['permissions-policy'] ?? ''
@@ -154,11 +156,12 @@ ok('removing deletes the row and the stored file, and clears the queue', !(await
   && !fs.existsSync(path.join(FILES, 'checkin-videos', v2.object_path)) && !(await one('select 1 x from public.video_purge where object_path = $1', [v2.object_path])))
 // With no video and no message the send asks for one.
 await coach.getByRole('button', { name: /^Send/ }).click()
-ok('nothing chosen asks for a message or a video', /message or record a video/.test(await coach.locator('.composerfoot .formerr').innerText().catch(() => '')))
+ok('nothing chosen asks for a message or a video', /saved reply or record a video/.test(await coach.locator('.composerfoot .formerr').innerText().catch(() => '')))
 
 // 8. Phone coach: the recorder fits and offers no screen recording.
 const cphone = await page('coach', { ...devices['iPhone 13'] })
 await cphone.goto(`${B}/coach/${ws}/review/${K.blake}`, { waitUntil: 'load' }); await settle(cphone)
+await cphone.getByRole('button', { name: /^(Write|Continue) reply$/ }).click(); await openPart(cphone, 'Video message')
 await cphone.locator('section.vidsec').scrollIntoViewIfNeeded()
 ok('coach phone: no screen recording, camera and file offered', await cphone.locator('section.vidsec').getByRole('button', { name: 'Record your screen' }).count() === 0
   && await cphone.locator('section.vidsec').getByRole('button', { name: 'Record with camera' }).isVisible())

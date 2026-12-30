@@ -2,7 +2,7 @@
 // at 320 to 440px, on a short screen, in light and dark, with other brand colours, large text and no connection.
 // Run after reset.sh. AXE_PATH is optional; SHOTS=<dir> saves screenshots. Everything here is emulated Chromium.
 import { chromium } from 'playwright'
-import { finishWorkout, logRow, logSet, openRow, rowText, setRow, startCheckin } from './phone.mjs'
+import { finishWorkout, logRow, logSet, openRow, rowText, setRow, tickSet, startCheckin, openPart } from './phone.mjs'
 import { seedMobile } from './seed-mobile.mjs'
 import fs from 'node:fs'
 import pg from 'pg'
@@ -62,7 +62,7 @@ const inView = async (loc) => { const b = await loc.boundingBox(), nav = await p
 ok('390x700: the workout, its button, the log count and two rows show without scrolling',
   await inView(p.locator('.wk .wk-t')) && await inView(p.locator('.wk-go')) && await inView(p.locator('.dcicount')) && await inView(p.locator('.dlog-row').nth(0)) && await inView(p.locator('.dlog-row').nth(1)),
   JSON.stringify(await p.locator('.dlog-row').nth(1).boundingBox()))
-ok('the card names the next session and its real size', /Day 3 \/ /i.test(await p.locator('.wk-e').innerText()) && (await p.locator('.wk-t').innerText()) === 'Conditioning and mobility' && /7 exercises.*19 sets/.test(await p.locator('.wk-m').innerText()), (await p.locator('.wk').innerText()).replace(/\s+/g, ' '))
+ok('the card names the next session and its real size', (await p.locator('.wk-t').innerText()) === 'Conditioning and mobility' && /7 exercises.*19 sets/.test(await p.locator('.wk-m').innerText()), (await p.locator('.wk').innerText()).replace(/\s+/g, ' '))
 ok('one h1, "Today"', (await p.locator('main h1').count()) === 1 && (await p.locator('main h1').innerText()) === 'Today')
 ok('nothing is logged yet: 0 of 5', (await p.locator('.dcicount').innerText()) === '0 of 5')
 await shot(p, 'today-short')
@@ -149,7 +149,7 @@ await p.unroute('**/*'); await dialog(p).getByRole('button', { name: 'Try again'
 ok('Try again saves it', (await stored('hunger')).v === 3)
 
 // ---- 7. The workout: start, log, rest timer, edit, swap, leave, resume, finish ----
-await go(p); await p.locator('.wk-go').tap(); await p.waitForURL(/train\?session=/); await p.locator('.aw-tick').first().waitFor(); await p.waitForLoadState('networkidle')
+await go(p); await p.locator('.wk-go').tap(); await p.waitForURL(/train\?session=/); await p.locator('.aw-row').first().waitFor(); await p.waitForLoadState('networkidle')
 ok('Start workout opens the workout on its own, one exercise at a time', p.url().endsWith(sessions[2].id) && (await p.locator('#aw-h').innerText()) === 'Kettlebell deadlift' && !(await p.locator('.logger, .progcard, .libentry').first().isVisible()) && !(await p.locator('.topbar').isVisible()))
 ok('the position and set count are real', new RegExp(`Exercise 1 of 7`, 'i').test(await p.locator('.aw-n').innerText()) && (await p.locator('.aw-pos').innerText()).includes(`0 of ${SETS} sets`))
 const demoless = await p.getByRole('button', { name: 'Watch demo' }).count()
@@ -158,7 +158,7 @@ ok('the first set has the planned weight, and no reps are made up', (await setRo
 await shot(p, 'workout')
 ok('the workout has no small targets', !(await small(p)).length, (await small(p)).join('; '))
 ok('the workout passes axe', !(await axe(p)).length, (await axe(p)).join('; '))
-await setRow(p, 1).locator('.aw-tick').tap()
+await tickSet(p, 1)
 ok('ticking without reps asks for them and logs nothing', await p.locator('#aw-need').isVisible() && (await p.locator('.aw-row.did').count()) === 0)
 await logSet(p, 1, { reps: 12 })
 ok('a logged set is ticked and starts the rest timer', (await setRow(p, 1).locator('.aw-tick').getAttribute('aria-pressed')) === 'true' && /^1:1\d$/.test(await p.getByRole('timer').innerText()), await p.getByRole('timer').innerText())
@@ -174,10 +174,10 @@ ok('a reload keeps the set and the rest timer', (await setRow(p, 1).locator('inp
 await p.getByRole('button', { name: /^Skip/ }).tap()
 ok('Skip clears the timer', !(await p.getByRole('timer').count()))
 await logSet(p, 2, { reps: 10 }); await setRow(p, 2).locator('.aw-tick').tap()
-ok('a set can be un-ticked', (await setRow(p, 2).locator('.aw-tick').getAttribute('aria-pressed')) === 'false')
-await setRow(p, 2).locator('.aw-tick').tap()
+ok('a set can be un-ticked', (await p.locator('.aw-row.did').count()) === 1 && (await p.locator('.aw-log').innerText()) === 'Log set 2')
+await tickSet(p, 2)
 await p.getByRole('button', { name: /^Warm-up/ }).tap(); await p.getByRole('button', { name: /set 1 is a warm-up/ }).tap()
-await p.locator('.aw-next').tap()
+await p.locator('.aw-next').first().tap()
 ok('Up next moves on and moves the focus', (await p.locator('#aw-h').innerText()) === 'DB row' && await p.waitForFunction(() => document.activeElement?.id === 'aw-h', null, { timeout: 3000 }).then(() => true, () => false))
 ok('coach notes show', (await p.locator('.aw-coach').innerText()).includes('Keep your hips level.'))
 await p.getByRole('button', { name: 'Technique' }).tap(); await p.locator('.aw-swap select').selectOption({ index: 1 })
@@ -186,7 +186,7 @@ await logSet(p, 1, { kg: 30, reps: 10 })
 await p.locator('.aw-x').first().tap(); await p.waitForURL(/\/train$/); await p.waitForLoadState('networkidle')
 ok('leaving returns to Train, which shows it in progress', await seen(p.locator('.aw-sess').getByText('In progress')))
 await go(p)
-ok('Today offers to resume with the sets really logged', (await p.locator('.wk-go').innerText()) === 'Resume workout' && (await p.locator('.wk-m').innerText()) === `3 of ${SETS} sets logged`, await p.locator('.wk-m').innerText())
+ok('Today offers to resume with the sets really logged', (await p.locator('.wk-go').innerText()) === 'Resume workout' && (await p.locator('.wk-m').innerText()).endsWith(`In progress · 3 of ${SETS} sets logged`), await p.locator('.wk-m').innerText())
 await shot(p, 'today-resume')
 await p.locator('.wk-go').tap(); await p.locator('.aw-row.did').first().waitFor({ timeout: 10000 })
 await p.locator('#aw-list').tap(); await dialog(p).waitFor()
@@ -195,13 +195,13 @@ await p.keyboard.press('Escape')
 await p.context().setOffline(true); await finishWorkout(p); await p.getByText('No connection').first().waitFor()
 ok('finishing offline keeps the workout and says so', (await one('select count(*)::int n from public.workout_logs where client_id = $1 and local_date = $2', [avery, today])).n === 0)
 await p.context().setOffline(false)
-await dialog(p).getByRole('button', { name: 'Save workout' }).click(); await p.getByText('Workout saved. Nice work.').waitFor()
+await dialog(p).getByRole('button', { name: 'Save workout' }).click(); await p.getByText('Workout saved. 3 sets across 2 exercises, sent to your coach.').waitFor()
 const log = (await db.query('select e.name, s.set_number n, s.kg::float kg, s.reps, s.warmup, s.substitute_for is not null sub from public.set_logs s join public.workout_logs w on w.id = s.workout_id join public.exercises e on e.id = s.exercise_id where w.client_id = $1 and w.local_date = $2 order by e.name, s.set_number', [avery, today])).rows
 ok('one workout is stored with exactly the sets that were done', log.length === 3 && log[0].reps === 11 && log[0].kg === 16 && log[0].warmup && log[1].reps === 10 && log[2].sub && log[2].kg === 30, JSON.stringify(log))
 await shot(p, 'workout-done')
 ok('the finished screen passes axe', !(await axe(p)).length, (await axe(p)).join('; '))
 await p.getByRole('link', { name: 'Back to Today' }).tap(); await p.waitForURL(new RegExp(`/c/${ws}$`)); await p.waitForLoadState('networkidle')
-ok('Today shows it done, with its summary', /done/i.test(await p.locator('.wk-e').innerText()) && (await p.locator('.wk-go').innerText()) === 'View summary', (await p.locator('.wk').innerText()).replace(/\s+/g, ' '))
+ok('Today shows it done, with its summary', /Done today · 3 of 19 sets/.test(await p.locator('.wk-m').innerText()) && (await p.locator('.wk-go').innerText()) === 'View summary', (await p.locator('.wk').innerText()).replace(/\s+/g, ' '))
 await p.locator('.wk-go').tap(); await p.waitForURL(/summary=/); await p.waitForLoadState('networkidle')
 ok('View summary opens that workout', (await p.locator('.wlist details[open]').innerText()).includes('Seated cable row'))
 
@@ -218,7 +218,7 @@ ok('the check-in is sent', !!ck)
 const coach = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 await coach.addCookies([{ name: 'sb-127-auth-token', value: cookies.coach, domain: 'localhost', path: '/' }])
 const q = await coach.newPage(); await q.goto(`${B}/coach/${ws}/review/${ck.id}`, { waitUntil: 'networkidle' })
-await q.locator('form.composer .group input[type=checkbox]').first().check(); await q.getByText(/Draft saved at/).waitFor()
+await openPart(q, 'Saved replies'); await q.locator('form.composer .group input[type=checkbox]').first().check(); await q.getByText(/Draft saved at/).waitFor()
 await q.getByRole('button', { name: 'Send to client' }).click(); await q.waitForURL((u) => !u.pathname.endsWith(ck.id)); await coach.close()
 await go(p, '/checkin')
 ok('the coach’s feedback is open and can be acknowledged', await p.locator('.wkfold.open').first().isVisible() && await p.getByRole('button', { name: 'Got it' }).isVisible())
@@ -289,7 +289,7 @@ await sweep('320px: long session names fit', { width: 320, height: 700 }, ['', '
   ok('with every measurement off, Today says so and links to Settings', await p.getByText('All measurements are switched off.').isVisible() && await p.getByRole('link', { name: 'Choose what to track' }).isVisible() && !(await p.locator('#dl-all').count()))
   await shot(p, 'no-metrics')
   const b = await open('blake'); await go(b)
-  ok('a client with no programme sees no workout card and leads with the log', !(await b.locator('.wk').count()) && await b.locator('#dl-steps').isVisible())
+  ok('a client with no programme is told so plainly, with no button, and can still log', /plan is on its way/.test(await b.locator('.wk').innerText()) && !(await b.locator('.wk-go').count()) && await b.locator('#dl-steps').isVisible())
 }
 ok('no page errors', !errors.length, [...new Set(errors)].slice(0, 4).join(' | '))
 

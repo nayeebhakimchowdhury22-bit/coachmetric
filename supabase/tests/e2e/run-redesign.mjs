@@ -4,6 +4,7 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import pg from 'pg'
+import { openPart } from './phone.mjs'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
 const B = 'http://localhost:3000'
@@ -133,7 +134,7 @@ ok('next opens the next waiting check-in', await q.getByText('2 of 4 waiting for
 await q.locator('.pager a', { hasText: 'Previous' }).click(); await q.waitForURL(`**/review/${C.blake}`)
 ok('previous goes back', true)
 await q.screenshot({ path: `${shots}/48-coach-review.png`, fullPage: true })
-await q.locator('form.composer .group input[type=checkbox]').first().check()
+await openPart(q, 'Saved replies'); await q.locator('form.composer .group input[type=checkbox]').first().check()
 await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
 ok('send-and-next is ticked by default', await q.locator('input.nextpick').isChecked())
 await q.getByRole('button', { name: 'Send to client' }).click(); await q.waitForURL((u) => u.pathname.includes('/review/') && !u.pathname.endsWith(C.blake))

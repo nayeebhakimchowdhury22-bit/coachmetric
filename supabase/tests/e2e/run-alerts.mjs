@@ -1,7 +1,7 @@
 // CM18 in-app alerts in a real browser. Run after reset.sh. Invented people only.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
-import { startCheckin } from './phone.mjs'
+import { startCheckin, openPart } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const B = 'http://localhost:3000'
@@ -57,7 +57,7 @@ ok('the check-in is still waiting for a reply', await q.getByRole('link', { name
 
 // 4. Feedback reaches Avery as an alert with a bell count on the phone.
 await q.getByRole('link', { name: /Avery Example/ }).first().click(); await q.waitForURL(`**/review/${cid.id}`)
-await q.locator('form.composer .group input[type=checkbox]').first().check()
+await openPart(q, 'Saved replies'); await q.locator('form.composer .group input[type=checkbox]').first().check()
 await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
 await q.getByRole('button', { name: 'Send to client' }).click(); await q.waitForURL((u) => u.pathname.endsWith('/checkins') || (u.pathname.includes('/review/') && !u.pathname.endsWith(cid.id)))
 await c.goto(`${B}/c/${ws}`, { waitUntil: 'networkidle' })

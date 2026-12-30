@@ -151,12 +151,12 @@ ok('main pages still refuse framing', /frame-ancestors 'none'/.test((await clien
 // 6. Phone with reduced motion: nothing moves until asked, and half speed.
 const phone = await as('avery', { ...devices['iPhone 13'], reducedMotion: 'reduce' })
 await phone.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
-await phone.locator('.wk-go').click(); await phone.locator('.aw-tick').first().waitFor()
+await phone.locator('.wk-go').click(); await phone.locator('.aw-row').first().waitFor()
 await phone.locator('#aw-list').click(); await phone.locator('.aw-ex button', { hasText: '3/4 Sit-Up' }).click()
 await phone.getByRole('button', { name: 'Watch demo' }).click()
 await ready(phone)
 ok('reduced motion: does not start by itself', await phone.getByRole('button', { name: 'Play', exact: true }).isVisible())
-ok('reduced motion: slow motion on', await phone.getByRole('button', { name: 'Slow motion on' }).isVisible())
+ok('reduced motion: slow motion on', (await phone.getByRole('button', { name: 'Slow motion' }).getAttribute('aria-pressed')) === 'true')
 await phone.getByRole('button', { name: 'Play', exact: true }).click()
 await phone.waitForTimeout(800)
 await shot(phone, 'm5-client-phone.png')
@@ -187,8 +187,9 @@ ok('biceps and triceps replace arms', mopts.includes('Biceps') && mopts.includes
 
 // 9. The programme builder offers approved animated exercises by plain name, and not unapproved catalogue ones.
 await coach.goto(`${B}/coach/${ws}/programmes/new`, { waitUntil: 'networkidle' })
-await coach.getByRole('button', { name: /add exercise/i }).first().click().catch(() => {})
-const opts = await coach.locator('select option').allInnerTexts()
+await coach.getByRole('button', { name: 'Add session' }).click(); await coach.locator('#e-0-0').click(); await coach.locator('dialog[open] input').fill('3/4 sit')
+await coach.locator('dialog[open] [role=option]').first().waitFor()
+const opts = await coach.locator('dialog[open] [role=option]').allInnerTexts()
 ok('builder offers the approved animated exercise by its plain name', opts.some((t) => t.startsWith('3/4 Sit-Up')) && !opts.some((t) => /animation/i.test(t)))
 ok('builder leaves out unapproved catalogue exercises', !opts.some((t) => t.startsWith('Ab Wheel Plank')))
 

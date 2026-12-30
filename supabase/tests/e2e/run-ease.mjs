@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import pg from 'pg'
 import { seedCatalogue } from './seed-catalogue.mjs'
+import { openPart } from './phone.mjs'
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
 const B = 'http://localhost:3000', SHOTS = process.env.SHOTS
@@ -112,7 +113,7 @@ const wk = (await db.query("select (app.local_today($1) - extract(isodow from ap
 await db.query('insert into public.weekly_checkins (workspace_id, client_id, questionnaire_id, week_start) values ($1, $2, app.active_form($1), $3)', [ws, nia, wk])
 ok('a waiting check-in is offered', await state() === '2 of 3 done / Reply now', await state())
 await list.getByRole('link', { name: 'Reply now' }).click(); await c.waitForURL(/review/); await c.waitForTimeout(500)
-await c.getByLabel('Great consistency this week. Keep it rolling.').check(); await c.getByRole('button', { name: 'Send to client' }).click()
+await openPart(c, 'Saved replies'); await c.getByLabel('Great consistency this week. Keep it rolling.').check(); await c.getByRole('button', { name: 'Send to client' }).click()
 for (let i = 0; i < 40 && !(await db.query('select 1 from public.checkin_reviews where workspace_id = $1', [ws])).rows.length; i++) await c.waitForTimeout(150)
 ok('the list goes after the first reply', await state() === 'gone', await state())
 

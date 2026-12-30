@@ -93,6 +93,13 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
       }
       return null
     }
+    // Every earlier workout with this exercise, oldest first, by its heaviest working set: the line behind "last time".
+    const historyOf = (exId: string) => (logs ?? []).flatMap((l) => {
+      const sets = l.set_logs.filter((x) => x.exercise_id === exId && !x.warmup && wasDone(x)).sort((a, b) => a.set_number - b.set_number)
+      if (!sets.length) return []
+      const top = [...sets].sort((a, b) => Number(b.kg) - Number(a.kg) || b.reps - a.reps || Number(b.seconds ?? 0) - Number(a.seconds ?? 0))[0]!
+      return [{ date: l.local_date as string, top: { kg: Number(top.kg), reps: top.reps, seconds: top.seconds as number | null }, sets: sets.map((x) => ({ kg: Number(x.kg), reps: x.reps, seconds: x.seconds as number | null })) }]
+    }).reverse()
     const info = (id: string) => exercises.find((x) => x.id === id)
     // A scheduled programme: each session shows this week's numbers. A session planned for today counts as the
     // week it was planned in, so one moved over a weekend keeps its own numbers.
@@ -106,8 +113,8 @@ export default async function ClientTrain({ params, searchParams }: { params: Pr
         const { rx: _rx, ...e } = applyRx(toEditorExercise(row), numberFor(x.id))
         return {
           ...e, name: exName(e.exercise_id), muscle: info(e.exercise_id)?.muscle_group ?? null, equipment: info(e.exercise_id)?.equipment ?? null, cues: cuesFor(e.exercise_id), own_cues: !!info(e.exercise_id)?.workspace_id, demo_video: demoVideo(e.exercise_id), video: info(e.exercise_id)?.video_url ?? null, motion: demo(e.exercise_id),
-          kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id),
-          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: cuesFor(a), own_cues: !!info(a)?.workspace_id, demo_video: demoVideo(a), video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a) })),
+          kg: lastKg(e.exercise_id) ?? e.start_kg, last: lastResult(e.exercise_id), history: historyOf(e.exercise_id),
+          alternatives: e.alternatives.filter((a) => info(a)).map((a) => ({ id: a, name: exName(a), muscle: info(a)?.muscle_group ?? null, equipment: info(a)?.equipment ?? null, cues: cuesFor(a), own_cues: !!info(a)?.workspace_id, demo_video: demoVideo(a), video: info(a)?.video_url ?? null, motion: demo(a), kg: lastKg(a), last: lastResult(a), history: historyOf(a) })),
         }
       }),
     }))

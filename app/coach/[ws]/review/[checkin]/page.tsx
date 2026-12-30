@@ -13,6 +13,8 @@ import { KG_PER_LB } from '@/lib/domain/units'
 import { Series } from '@/components/charts/Series'
 import { loadDaily, dailyPoints } from '@/lib/app/client-series'
 import { weekTraining, previousSets, setText, prescribed, type PlanSession, type Workout } from '@/lib/app/training'
+import { Trace } from '@/components/charts/Trace'
+import { answerHighlights, dailyHighlight, topHighlights, weightHighlight } from '@/lib/app/highlights'
 import { PageHeader } from '@/components/PageHeader'
 import { Icon } from '@/components/Icon'
 import { statusOf } from '@/lib/app/queue'
@@ -179,6 +181,20 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
   const loggedDays = weekDays.filter((d) => food?.days.has(d) || [...daily.obs.values()].some((m) => m.has(d)) || weekWorkouts.some((w) => w.local_date === d)).length
 
   // The week at a glance, from the same records as the sections below.
+  const lastWeek = (key: string) => Array.from({ length: 7 }, (_, i) => daily.obs.get(key)?.get(addDays(c.week_start, i - 7))).filter((v): v is number => v !== undefined)
+  const thisWeek = (key: string) => weekDays.map((d) => daily.obs.get(key)?.get(d)).filter((v): v is number => v !== undefined)
+  const highlights = topHighlights([
+    ...answerHighlights(changes, form),
+    weightHighlight(wf, wv, wu),
+    dailyHighlight('steps', thisWeek('steps'), lastWeek('steps')),
+    dailyHighlight('sleep_hours', thisWeek('sleep_hours'), lastWeek('sleep_hours')),
+  ])
+  // The fortnight behind a highlight: last week, then this one. A missing day is a gap.
+  const TRACE_NAME: Record<string, string> = { weight: 'Body weight', steps: 'Steps', sleep_hours: 'Hours slept', energy: 'Daily energy, 1 to 5' }
+  const fortnight = (key: string) => Array.from({ length: 14 }, (_, i) => {
+    const d = addDays(c.week_start, i - 7), v = daily.obs.get(key)?.get(d)
+    return { label: `${wkday(d)} ${label(d)}`, value: v ?? null, text: v === undefined ? 'No entry' : `${cell(key, v)}${key === 'weight' ? ` ${wu}` : key === 'steps' ? ' steps' : key === 'sleep_hours' ? ' h' : ' of 5'}` }
+  })
   const changed = changes.filter((x) => !['same', 'new', 'written'].includes(x.status)).length
   const earlierDone = (earlier.data ?? []).filter((a) => a.completed_at).length
   const summary: { title: string; value: string; sub: string; define: string }[] = [
@@ -229,16 +245,6 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
         </>} />
       <ReviewKeys next={next ? reviewHref(next.checkin_id) : null} prev={prev ? reviewHref(prev.checkin_id) : null} />
 
-      <div className="statgrid" style={{ '--n': summary.length } as React.CSSProperties}>
-        {summary.map((x) => (
-          <div key={x.title} className="statcard card">
-            <span className="stattop" title={x.define}>{x.title}</span>
-            <span className="statval">{x.value}</span>
-            <span className="statsub">{x.sub}</span>
-          </div>
-        ))}
-      </div>
-
       <nav className="jumpnav" aria-label="On this page">
         <a href="#changed-h">What changed</a>
         <a href="#answers-h">Answers</a>
@@ -246,13 +252,29 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
         <a href="#training-h">Training</a>
         {mealsAsked.length ? <a href="#meals-h">Meals</a> : null}
         {weightOn && days.length ? <a href="#trend-h">Weight trend</a> : null}
-        <a href="#reply" className="tojump">{review ? 'Feedback sent' : 'Your reply'}</a>
+        {review ? <a href="#reply" className="tojump">Feedback sent</a> : null}
       </nav>
       <div className="reviewgrid">
         <div className="reviewmain">
-          <section className="card panel" aria-labelledby="changed-h">
+          <section className="card panel changedpanel" aria-labelledby="changed-h">
             <header className="panelbar"><h2 id="changed-h">What changed</h2><span className="small muted">Only you see this</span></header>
             <div className="panelbody">
+              {highlights.length ? (
+                <ul className="hls">
+                  {highlights.map((h) => {
+                    const pts = h.metric ? fortnight(h.metric) : []
+                    const drawn = pts.filter((q) => q.value !== null).length >= 4
+                    return (
+                      <li key={h.key} className={h.tone}>
+                        <a href={h.href}>{h.text}</a>
+                        {drawn ? <div className="hltrace"><span className="small muted">{TRACE_NAME[h.metric!]}, two weeks</span><Trace name={`${TRACE_NAME[h.metric!]}, last two weeks`} points={pts} from={7} height={40} /></div> : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : <p className="hlnone">{prior.data ? 'Nothing moved enough to call out this week.' : 'This is their first check-in, so there is nothing to compare yet.'}</p>}
+              <details className="alldiff">
+              <summary>{wf ? (changes.length ? 'Every change and the weight calculation' : 'The weight calculation') : 'Every change'}</summary>
               {wf ? (
                 wf.current.mean === null ? <p className="small">No weigh-ins this week.</p> : (
                   <div className="flagblock">
@@ -289,13 +311,24 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
                     ) : null}
                   </>
                 )
-              })() : <p className="small muted">{prior.data ? 'No answers to compare.' : 'This is their first check-in, so there is nothing to compare yet.'}</p>}
+              })() : <p className="small muted">No answers to compare.</p>}
               <details className="howto">
                 <summary>How this is worked out</summary>
                 <p className="small muted">Weekly change compares the average weigh-in of each week: 100 × (this week − week before) ÷ week before. Pace needs at least {MIN_DAYS_FOR_PACE} weigh-ins in each week.</p>
               </details>
+              </details>
             </div>
           </section>
+
+          <div className="statgrid" style={{ '--n': summary.length } as React.CSSProperties}>
+            {summary.map((x) => (
+              <div key={x.title} className="statcard card">
+                <span className="stattop" title={x.define}>{x.title}</span>
+                <span className="statval">{x.value}</span>
+                <span className="statsub">{x.sub}</span>
+              </div>
+            ))}
+          </div>
 
           <section className="card panel" aria-labelledby="answers-h">
             <header className="panelbar"><h2 id="answers-h">Answers</h2>{prior.data ? <span className="small muted">{changed === 1 ? '1 changed' : `${changed} changed`}</span> : null}</header>
@@ -460,6 +493,7 @@ export default async function Review({ params }: { params: Promise<{ ws: string;
             <ReviewWorkspace ws={ws} checkinId={c.id} clientName={name} templates={templates.data ?? []} actionTemplates={actionTemplates.data ?? []}
               draft={(draft.data ? { ...draft.data, note: noteDraft?.data?.note ?? null } : null) as Parameters<typeof ReviewWorkspace>[0]['draft']} today={today}
               currentSteps={steps.data ? Number(steps.data.target) : null}
+              page cues={highlights.map((h) => h.text)}
               next={nextUp ? { href: reviewHref(nextUp.checkin_id), name: nextUp.display_name } : null}
               video={video ? { id: video.id, duration_s: video.duration_s, size_bytes: Number(video.size_bytes) } : null} />
           )}

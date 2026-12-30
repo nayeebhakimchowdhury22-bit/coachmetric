@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useRef, useState, useTransition } from 'react'
-import { Icon } from '@/components/Icon'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { flushSync } from 'react-dom'
+import { Icon, type IconName } from '@/components/Icon'
 import { useRouter } from 'next/navigation'
 import { saveReviewDraft, saveReviewNote, sendReview, type DraftInput } from '@/app/actions/coaching'
 import { VideoRecorder, type ReplyVideo } from '@/components/video/VideoRecorder'
@@ -16,7 +17,23 @@ const addDays = (iso: string, n: number) => {
 }
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in', video: initialVideo = null }: {
+const shortDay = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+// One optional part of the reply: a quiet row with its count, opened when it is wanted. Hidden, not removed, when
+// closed, so a recording or a half-typed search is still there on reopening.
+function Extra({ icon, label, count, open, onToggle, children }: { icon: IconName; label: string; count: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  const id = useId()
+  return (
+    <section className={`extra${open ? ' open' : ''}`}>
+      <h3><button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <Icon name={icon} size={16} /><span>{label}</span><em>{count}</em><Icon name="chevronDown" size={15} />
+      </button></h3>
+      <div id={id} className="extrabody" hidden={!open}>{children}</div>
+    </section>
+  )
+}
+
+export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTemplates, draft, today, currentSteps, next, doneHref, nextLabel = 'check-in', video: initialVideo = null, page = false, cues = [] }: {
   ws: string; checkinId: string; clientName: string; templates: Template[]; actionTemplates: ActionT[]; draft: Draft; today: string; currentSteps: number | null
   // The next check-in still waiting for a reply, if any, so the coach can carry on straight away.
   next: { href: string; name: string } | null
@@ -24,6 +41,9 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   nextLabel?: 'check-in' | 'client'
   // A video already recorded for this reply (not sent yet).
   video?: ReplyVideo | null
+  // On the review page, narrow screens keep the reply behind a "Write reply" button that opens it full screen.
+  page?: boolean
+  cues?: string[] // what changed, repeated above the editor there, for the coach only
 }) {
   const router = useRouter()
   const [picked, setPicked] = useState<string[]>(draft?.template_ids ?? [])
@@ -41,6 +61,14 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   const [noteDirty, setNoteDirty] = useState(false)
   const [video, setVideo] = useState<ReplyVideo | null>(initialVideo)
   const [videoBusy, setVideoBusy] = useState<string | null>(null)
+  const [openPart, setOpenPart] = useState<string | null>(initialVideo ? 'video' : null)
+  const flip = (k: string) => setOpenPart((x) => (x === k ? null : k))
+  const [findAct, setFindAct] = useState('')
+  const [writing, setWriting] = useState(false)
+  const wrap = useRef<HTMLDivElement>(null)
+  const noteEl = useRef<HTMLTextAreaElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const readAt = useRef(0)
   const sendKey = useRef<string>('')
   const revRef = useRef(revision)
   revRef.current = revision
@@ -112,6 +140,34 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  // The full-screen editor: the page behind it can't be reached, Escape closes it, and closing goes back to the same
+  // place on the page with the button focused.
+  function openEditor() {
+    readAt.current = window.scrollY
+    flushSync(() => setWriting(true))
+    noteEl.current?.focus({ preventScroll: true })
+  }
+  function closeEditor() {
+    flushSync(() => setWriting(false))
+    window.scrollTo(0, readAt.current)
+    opener.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (!writing) return
+    const off: HTMLElement[] = []
+    for (let el: HTMLElement | null = wrap.current; el && el !== document.body; el = el.parentElement) {
+      for (const x of el.parentElement?.children ?? []) if (x !== el && x instanceof HTMLElement && !x.inert && !x.classList.contains('toasts')) { x.inert = true; off.push(x) }
+    }
+    const root = document.documentElement, was = root.style.overflow
+    root.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) closeEditor() }
+    // Turning a tablet or widening the window puts the editor back beside the evidence.
+    const wide = window.matchMedia('(min-width: 1100px)')
+    const onWide = () => { if (wide.matches) setWriting(false) }
+    document.addEventListener('keydown', onKey); wide.addEventListener('change', onWide)
+    return () => { off.forEach((x) => { x.inert = false }); root.style.overflow = was; document.removeEventListener('keydown', onKey); wide.removeEventListener('change', onWide) }
+  }, [writing])
+
   const toggle = (id: string) => { touch(); setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id])) }
   const toggleAction = (id: string) => {
     touch()
@@ -125,13 +181,24 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
   const words = find.trim().toLocaleLowerCase('en-GB').split(/\s+/).filter(Boolean)
   const shows = (t: Template) => !words.length || picked.includes(t.id) || words.every((w) => t.body.toLocaleLowerCase('en-GB').includes(w))
   const shown = templates.filter(shows).length
+  const actBody = new Map(actionTemplates.map((t) => [t.id, t.body]))
+  const actWords = findAct.trim().toLocaleLowerCase('en-GB').split(/\s+/).filter(Boolean)
+  const showsAct = (t: ActionT) => !actWords.length || actions.some((a) => a.template_id === t.id) || actWords.every((w) => t.body.toLocaleLowerCase('en-GB').includes(w))
+  const started = !!(note.trim() || picked.length || actions.length || steps || video)
   const first = clientName.split(/\s+/)[0] || clientName
 
   return (
-    <form className="card panel composer" aria-labelledby="reply-h" onSubmit={(e) => {
+    <div ref={wrap} className={page ? `replywrap${writing ? ' writing' : ''}` : undefined}
+      {...(writing ? { role: 'dialog', 'aria-modal': true, 'aria-label': `Reply to ${clientName}` } : {})}>
+    {page ? (
+      <div className="writebar">
+        <button ref={opener} type="button" className="btn" onClick={openEditor}><Icon name="edit" size={16} /> {started ? 'Continue reply' : 'Write reply'}</button>
+      </div>
+    ) : null}
+    <form className="card panel composer replyform" aria-labelledby="reply-h" onSubmit={(e) => {
       e.preventDefault(); setMsg(null)
       if (videoBusy) return setMsg(videoBusy)
-      if (!picked.length && !note.trim() && !video) return setMsg('Choose a message, write a personal message or record a video.')
+      if (!picked.length && !note.trim() && !video) return setMsg('Write a message, choose a saved reply or record a video.')
       if (stepsBad) return setMsg('Enter a steps target between 1,000 and 40,000, or leave it empty.')
       start(async () => {
         const rev = dirty || revRef.current === null ? await save() : revRef.current
@@ -144,88 +211,97 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
       })
     }}>
       <header className="panelbar">
-        <h2 id="reply-h">Your reply</h2>
+        <h2 id="reply-h">Reply to {first}</h2>
         <span className={`savestate${dirty ? ' dirty' : ''}`} aria-live="polite">{status}</span>
+        {page ? <button type="button" className="iconbtn closewrite" onClick={closeEditor} aria-label="Close reply" title="Close"><Icon name="x" size={18} /></button> : null}
       </header>
 
       <div className="composerbody">
-        <section className="cmpsec" aria-labelledby="msg-h">
-          <div className="cmphead"><h3 id="msg-h"><Icon name="list" size={16} />Messages</h3><span className="small muted">{picked.length} of 3{video ? ', optional with a video' : ''}</span></div>
-          {picked.length ? (
-            <div className="replyprev">
-              <span className="small muted">{first} will read</span>
-              <ol>{picked.map((id) => (
-                <li key={id}><span>{body.get(id)}</span>
-                  <button type="button" className="iconbtn" aria-label={`Remove: ${body.get(id)}`} title="Remove" onClick={() => toggle(id)}><Icon name="x" size={14} /></button></li>
-              ))}</ol>
-            </div>
-          ) : null}
-          <label className="sr" htmlFor="tpl-find">Filter messages</label>
-          <span className="inputicon tplfind"><Icon name="search" size={15} />
-            <input id="tpl-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Filter messages" autoComplete="off" maxLength={60} /></span>
-          {Object.entries(GROUPS).map(([g, name]) => {
-            const list = templates.filter((t) => t.grp === g)
-            const vis = list.filter(shows)
-            return (
-              <fieldset key={g} className="group" hidden={!vis.length}>
-                <legend>{name}</legend>
-                {list.map((t) => (
-                  <label className="check" key={t.id} hidden={!shows(t)}>
-                    <input type="checkbox" checked={picked.includes(t.id)} disabled={!picked.includes(t.id) && picked.length >= 3} onChange={() => toggle(t.id)} />
-                    <span>{t.body}</span>
-                  </label>
-                ))}
-              </fieldset>
-            )
-          })}
-          {!shown ? <p className="small muted">No messages match “{find}”.</p> : null}
-        </section>
-
-        <VideoRecorder ws={ws} checkinId={checkinId} clientFirst={first} initial={initialVideo}
-          onChange={(v) => { setVideo(v); setMsg(null) }} onBusy={setVideoBusy} />
-
-        <section className="cmpsec" aria-labelledby="note-h">
-          <div className="cmphead"><h3 id="note-h"><Icon name="edit" size={16} />Personal message</h3><span className="small muted">optional, shown above your messages</span></div>
-          <label className="field">
-            <span className="sr">Your message to {first}</span>
-            <textarea value={note} maxLength={1200} rows={4} style={{ width: '100%' }} onChange={(e) => { touch(); setNoteDirty(true); setNote(e.target.value) }}
-              placeholder={`Write to ${first} in your own words: what went well, what to focus on next week.`} />
-          </label>
+        {cues.length ? <div className="cues"><span className="small muted">What changed, only you see this</span><ul>{cues.map((x) => <li key={x}>{x}</li>)}</ul></div> : null}
+        <label className="notefield">
+          <span className="sr">Your message to {first}</span>
+          <textarea ref={noteEl} value={note} maxLength={1200} rows={7} onChange={(e) => { touch(); setNoteDirty(true); setNote(e.target.value) }}
+            placeholder={`Write to ${first} in your own words: what went well, what to focus on next week.`} />
           <span className="small muted">{note.length} / 1,200</span>
-        </section>
+        </label>
 
-        <section className="cmpsec" aria-labelledby="act-h">
-          <div className="cmphead"><h3 id="act-h"><Icon name="target" size={16} />Actions for this week</h3><span className="small muted">{actions.length} of 5, optional</span></div>
-          <ul className="actpick">
-            {actionTemplates.map((t) => {
-              const a = actions.find((x) => x.template_id === t.id)
+        {picked.length || actions.length || (stepsNum && !stepsBad) ? (
+          <div className="replyprev">
+            <span className="small muted">{note.trim() ? `After your message, ${first} will see` : `${first} will see`}</span>
+            {picked.length ? <ol>{picked.map((id) => (
+              <li key={id}><span>{body.get(id) ?? 'A saved reply you have since removed'}</span>
+                <button type="button" className="iconbtn" aria-label={`Remove: ${body.get(id) ?? 'saved reply'}`} title="Remove" onClick={() => toggle(id)}><Icon name="x" size={14} /></button></li>
+            ))}</ol> : null}
+            {actions.length ? <ul className="prevacts">{actions.map((a) => (
+              <li key={a.template_id}><span className="tick" aria-hidden="true" />
+                <span>{actBody.get(a.template_id) ?? 'An action you have since removed'}
+                  <label className="due"><span className="small muted">Due</span>
+                    <input type="date" aria-label={`Due date: ${actBody.get(a.template_id) ?? 'action'}`} title={shortDay(a.due_on)} value={a.due_on} min={today} max={addDays(today, 28)} onChange={(e) => { if (e.target.value) setDue(a.template_id, e.target.value) }} /></label></span>
+                <button type="button" className="iconbtn" aria-label={`Remove: ${actBody.get(a.template_id) ?? 'action'}`} title="Remove" onClick={() => toggleAction(a.template_id)}><Icon name="x" size={14} /></button></li>
+            ))}</ul> : null}
+            {stepsNum && !stepsBad ? <p className="prevsteps">New steps target: {stepsNum.toLocaleString('en-GB')} a day, from today</p> : null}
+          </div>
+        ) : null}
+
+        <div className="extras">
+          <Extra icon="list" label="Saved replies" count={`${picked.length} of 3`} open={openPart === 'replies'} onToggle={() => flip('replies')}>
+            <label className="sr" htmlFor="tpl-find">Search saved replies</label>
+            <span className="inputicon tplfind"><Icon name="search" size={15} />
+              <input id="tpl-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search saved replies" autoComplete="off" maxLength={60} /></span>
+            {picked.length >= 3 ? <p className="small muted">Three is the most in one reply. Remove one to choose another.</p> : null}
+            {Object.entries(GROUPS).map(([g, name]) => {
+              const list = templates.filter((t) => t.grp === g)
+              const vis = list.filter(shows)
               return (
-                <li key={t.id} className={a ? 'on' : ''}>
-                  <label className="check">
-                    <input type="checkbox" checked={!!a} disabled={!a && actions.length >= 5} onChange={() => toggleAction(t.id)} />
-                    <span>{t.body}</span>
-                  </label>
-                  {a ? (
-                    <label className="due">
-                      <span className="small muted">Due</span>
-                      <input type="date" value={a.due_on} min={today} max={addDays(today, 28)} onChange={(e) => setDue(t.id, e.target.value)} />
+                <fieldset key={g} className="group" hidden={!vis.length}>
+                  <legend>{name}</legend>
+                  {list.map((t) => (
+                    <label className="check" key={t.id} hidden={!shows(t)}>
+                      <input type="checkbox" checked={picked.includes(t.id)} disabled={!picked.includes(t.id) && picked.length >= 3} onChange={() => toggle(t.id)} />
+                      <span>{t.body}</span>
                     </label>
-                  ) : null}
-                </li>
+                  ))}
+                </fieldset>
               )
             })}
-          </ul>
-        </section>
+            {!shown ? <p className="small muted">{templates.length ? <>No saved replies match “{find}”.</> : 'No saved replies yet.'}</p> : null}
+          </Extra>
 
-        <section className="cmpsec" aria-labelledby="plan-h">
-          <div className="cmphead"><h3 id="plan-h"><Icon name="clipboard" size={16} />Plan change</h3><span className="small muted">optional</span></div>
-          <label className="field">
-            <span>New daily steps target, from today</span>
-            <input inputMode="numeric" placeholder={currentSteps ? `Now ${currentSteps.toLocaleString('en-GB')}` : 'No target yet'} value={steps}
-              onChange={(e) => { touch(); setSteps(e.target.value.replace(/[^\d]/g, '')) }} aria-invalid={stepsBad} />
-          </label>
-          {stepsBad ? <p className="small" role="alert">Use a number between 1,000 and 40,000.</p> : null}
-        </section>
+          <Extra icon="target" label="Weekly actions" count={`${actions.length} of 5`} open={openPart === 'actions'} onToggle={() => flip('actions')}>
+            <label className="sr" htmlFor="act-find">Search weekly actions</label>
+            <span className="inputicon tplfind"><Icon name="search" size={15} />
+              <input id="act-find" type="search" value={findAct} onChange={(e) => setFindAct(e.target.value)} placeholder="Search weekly actions" autoComplete="off" maxLength={60} /></span>
+            {actions.length >= 5 ? <p className="small muted">Five is the most in one reply. Remove one to choose another.</p> : null}
+            <ul className="actpick">
+              {actionTemplates.map((t) => {
+                const on = actions.some((x) => x.template_id === t.id)
+                return (
+                  <li key={t.id} className={on ? 'on' : ''} hidden={!showsAct(t)}>
+                    <label className="check">
+                      <input type="checkbox" checked={on} disabled={!on && actions.length >= 5} onChange={() => toggleAction(t.id)} />
+                      <span>{t.body}</span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+            {!actionTemplates.some(showsAct) ? <p className="small muted">{actionTemplates.length ? <>No weekly actions match “{findAct}”.</> : 'No weekly actions yet.'}</p> : null}
+          </Extra>
+
+          <Extra icon="video" label="Video message" count={videoBusy ? 'In progress' : video ? 'Ready' : 'Optional'} open={openPart === 'video' || !!videoBusy} onToggle={() => { if (!videoBusy) flip('video') }}>
+            <VideoRecorder ws={ws} checkinId={checkinId} clientFirst={first} initial={initialVideo}
+              onChange={(v) => { setVideo(v); setMsg(null) }} onBusy={(b) => { setVideoBusy(b); if (b) setOpenPart('video') }} />
+          </Extra>
+
+          <Extra icon="clipboard" label="Steps target" count={stepsNum && !stepsBad ? stepsNum.toLocaleString('en-GB') : currentSteps ? `Now ${currentSteps.toLocaleString('en-GB')}` : 'None set'} open={openPart === 'steps' || stepsBad} onToggle={() => flip('steps')}>
+            <label className="field">
+              <span>New daily steps target, from today</span>
+              <input inputMode="numeric" placeholder={currentSteps ? `Now ${currentSteps.toLocaleString('en-GB')}` : 'No target yet'} value={steps}
+                onChange={(e) => { touch(); setSteps(e.target.value.replace(/[^\d]/g, '')) }} aria-invalid={stepsBad} />
+            </label>
+            {stepsBad ? <p className="small" role="alert">Use a number between 1,000 and 40,000.</p> : null}
+          </Extra>
+        </div>
       </div>
 
       <footer className="composerfoot">
@@ -242,5 +318,6 @@ export function ReviewWorkspace({ ws, checkinId, clientName, templates, actionTe
         </div>
       </footer>
     </form>
+    </div>
   )
 }

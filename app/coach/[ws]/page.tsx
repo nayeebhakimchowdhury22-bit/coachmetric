@@ -14,6 +14,7 @@ import { Icon, type IconName } from '@/components/Icon'
 import { Kpi } from '@/components/Kpi'
 import { EmptyState } from '@/components/PageHeader'
 import { GetStarted } from '@/components/GetStarted'
+import { reviewSignals } from '@/lib/app/review-signals'
 import { startSteps } from '@/lib/app/get-started'
 import { AdherenceChart } from '@/components/AdherenceChart'
 import { aiOn } from '@/lib/ai/server'
@@ -130,6 +131,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     clients: list.map((c) => ({ id: c.client_id, name: c.display_name, joined: joined.get(c.client_id) ?? today, daysLogged7: c.days_logged_7, lastEntry: c.last_entry, checkinDay: days.get(c.client_id) })),
     waiting: reviews, drafts: draftIds, skips: new Set((skips.data ?? []).map((s) => s.client_id as string)), overdueActions: lateBy, coveredLastWeek: covered, intakeDone,
   }).map((r) => ({ ...r, reasons: r.reasons.filter((x) => x.kind !== 'intake') })).filter((r) => r.reasons.length)
+  // What each waiting check-in is about, in one line, for the rows on screen.
+  const signalOf = await reviewSignals(supabase, ws, attention.slice(0, 10).flatMap((r) => (r.checkinId ? [r.checkinId] : []))).catch(() => new Map())
   const noIntake = list.filter((c) => !intakeDone.has(c.client_id)).length
   // Same rule as the Clients "Check-ins due" view: their check-in day has come, and no check-in or approved skip for that week.
   const settled = new Set([...checkins, ...(approvedSkips.data ?? [])].map((k) => `${k.client_id}|${k.week_start}`))
@@ -173,14 +176,15 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   // A failed read hides the list rather than telling an established coach to start again.
   const start = everInvited.error || everAssigned.error || everReplied.error ? null : startSteps(ws, {
     invited: !!everInvited.data.length, joined: profiles.map((p) => p.id), assigned: !!everAssigned.data.length, replied: !!everReplied.data.length, waiting: firstReview?.checkin_id ?? null })
-  const subline = `${longDate(today)} · ${reviews.length ? `${reviews.length} check-in${reviews.length === 1 ? '' : 's'} waiting${overdue ? `, ${overdue} overdue` : ''}` : 'No check-ins waiting'}`
+  const n = reviews.length
+  const headline = n ? `${n} check-in${n === 1 ? '' : 's'} waiting` : 'No check-ins waiting'
 
   return (
     <div className="today">
       <header className="welcome" aria-labelledby="today-h">
         <div className="wtext">
-          <h1 id="today-h">Today</h1>
-          <p className="wsub">{subline}</p>
+          <h1 id="today-h"><span className="sr">Today: </span>{headline}{overdue ? <span className="hl-late"><span className="sr">, </span>{overdue} overdue</span> : null}</h1>
+          <p className="wsub">{longDate(today)}</p>
         </div>
         <div className="wacts">
           <Link className="btn secondary" href={`/coach/${ws}/invite`}>Invite client</Link>
@@ -194,26 +198,9 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
 
       {start ? <GetStarted steps={start} /> : null}
 
-      <section className="statgrid stat5" aria-label="Key numbers">
-        <Kpi label="Active clients" value={String(active)} sub={places ? `${Math.max(0, places - active)} of ${places} places free` : 'Today'}
-          trend={weeks.map((w) => w.active)} delta={{ value: change(active, activeAgo), unit: 'count', vs: 'vs 4 weeks ago' }} href={`/coach/${ws}/clients`}
-          define="Clients who have joined and are not archived, today." />
-        <Kpi label="Awaiting feedback" value={String(awaiting)} sub={`${reviews.length} check-in${reviews.length === 1 ? '' : 's'}${overdue ? `, ${overdue} waiting ${OVERDUE_DAYS}+ days` : ', none overdue'}`} href={view('feedback')}
-          define={`Clients with a check-in waiting for your reply (the Clients "Awaiting feedback" view). Overdue means waiting ${OVERDUE_DAYS} days or more.`} />
-        <Kpi label="Check-in rate" value={pct(nowWk.checkinRate)} sub={`Week of ${label(nowWk.start)}`} trend={weeks.map((w) => w.checkinRate)}
-          delta={{ value: change(nowWk.checkinRate, prevWk?.checkinRate ?? null), unit: 'pts', vs: 'vs week before' }} href={`/coach/${ws}/checkins?view=missing`}
-          define="Share of clients active all week who sent that week's check-in." />
-        <Kpi label="Days logged" value={pct(loggingNow)} sub="Last 7 days, all clients" trend={weeks.map((w) => w.loggingRate)}
-          delta={{ value: change(loggingNow, nowWk.loggingRate), unit: 'pts', vs: 'vs last full week' }} href={`/coach/${ws}/clients?sort=logged`}
-          define="Days with any entry, divided by 7 days for each active client." />
-        <Kpi label="Workouts logged" value={String(workouts7)} sub="Last 7 days" trend={weeks.map((w) => w.workouts)}
-          delta={{ value: workouts7 - workoutsPrev7, unit: 'count', vs: 'vs 7 days before' }} href={`/coach/${ws}/calendar`}
-          define="Workouts clients logged, by the day they trained." />
-      </section>
-
       <div className="todaygrid">
         <div className="todaymain">
-          <section className="card panel" aria-labelledby="attn-h">
+          <section className="card panel attnpanel" aria-labelledby="attn-h">
             <header className="panelbar">
               <h2 id="attn-h">Needs your attention</h2>
               {ai ? (
@@ -268,41 +255,51 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
               </EmptyState>
             ) : (
               <ul className="attn">
-                {attention.slice(0, 10).map((r) => (
-                  <li key={r.client.id}>
-                    <span className="avatar" aria-hidden="true">{initials(r.client.name)}</span>
-                    <span className="attnwho">
-                      <Link href={`/coach/${ws}/clients/${r.client.id}`} className="attnname">{r.client.name}</Link>
-                      <span className="attnwhy">{r.reasons.map((x) => <span key={x.kind} className={`sbadge ${TONE[x.tone]}`}>{x.text}</span>)}</span>
-                    </span>
-                    {r.checkinId
-                      ? <Link className="btn small secondary" href={`/coach/${ws}/review/${r.checkinId}`}>Review</Link>
-                      : <Link className="btn small secondary" href={`/coach/${ws}/clients/${r.client.id}`} aria-label={`Open ${r.client.name}`}>Open</Link>}
-                    <Link className="iconbtn" id={`pv-${r.client.id}`} href={`/coach/${ws}?${keep}preview=${r.client.id}`} scroll={false}
-                      aria-label={`Preview ${r.client.name}`} title="Preview"><Icon name="panel" size={16} /></Link>
-                  </li>
-                ))}
+                {attention.slice(0, 10).map((r) => {
+                  // Waiting time first, then the one thing worth knowing before opening it.
+                  const wait = r.checkinId ? r.reasons.find((x) => x.kind === 'overdue' || x.kind === 'waiting' || x.kind === 'draft') : undefined
+                  const other = r.reasons.filter((x) => x !== wait).map((x) => x.text)
+                  const signal = r.checkinId ? signalOf.get(r.checkinId)?.text ?? other[0] ?? `${r.client.daysLogged7} of the last 7 days logged` : other.join(' · ')
+                  return (
+                    <li key={r.client.id} className={wait?.kind === 'overdue' ? 'late' : undefined}>
+                      <span className="avatar" aria-hidden="true">{initials(r.client.name)}</span>
+                      <span className="attnwho">
+                        <Link href={`/coach/${ws}/clients/${r.client.id}`} className="attnname">{r.client.name}</Link>
+                        <span className="attnsig">{signal}</span>
+                      </span>
+                      {wait ? <span className={`attnwait ${TONE[wait.tone]}`}>{wait.text}</span> : null}
+                      {r.checkinId
+                        ? <Link className="btn small secondary" href={`/coach/${ws}/review/${r.checkinId}`}>Review<span className="sr"> {r.client.name}</span></Link>
+                        : <Link className="btn small secondary" href={`/coach/${ws}/clients/${r.client.id}`} aria-label={`Open ${r.client.name}`}>Open</Link>}
+                      <Link className="iconbtn" id={`pv-${r.client.id}`} href={`/coach/${ws}?${keep}preview=${r.client.id}`} scroll={false}
+                        aria-label={`Preview ${r.client.name}`} title="Preview"><Icon name="panel" size={16} /></Link>
+                    </li>
+                  )
+                })}
               </ul>
             )}
             {attention.length > 10 ? <p className="panelfoot"><Link href={view('needsyou')}>{attention.length - 10} more in Clients</Link></p> : null}
           </section>
-
-          <section className="card panel" aria-labelledby="adh">
-            <header className="panelbar">
-              <h2 id="adh">Client adherence</h2>
-              <nav className="segl" aria-label="Weeks shown">
-                {RANGES.map((r) => <Link key={r} href={`/coach/${ws}?range=${r}`} aria-current={r === range ? 'page' : undefined} scroll={false}>{r}w</Link>)}
-              </nav>
-            </header>
-            <p className="small muted panelnote">Last {WEEKS} full weeks: share of active clients who sent their check-in, and share of days with any entry.</p>
-            {active || profiles.length ? (
-              <AdherenceChart names={['Check-ins sent', 'Days logged']}
-                points={weeks.map((w) => ({ label: label(w.start), a: w.checkinRate, b: w.loggingRate }))} />
-            ) : <p className="empty">The chart fills in once your first client starts logging.</p>}
-          </section>
         </div>
 
-        <aside className="todayside" aria-label="Coming up and recent">
+        <aside className="todayside" aria-label="Numbers, coming up and recent">
+          <section className="statgrid stat5" aria-label="Key numbers">
+            <Kpi label="Active clients" value={String(active)} sub={places ? `${Math.max(0, places - active)} of ${places} places free` : 'Today'}
+              trend={weeks.map((w) => w.active)} delta={{ value: change(active, activeAgo), unit: 'count', vs: 'vs 4 weeks ago' }} href={`/coach/${ws}/clients`}
+              define="Clients who have joined and are not archived, today." />
+            <Kpi label="Awaiting feedback" value={String(awaiting)} sub={`${reviews.length} check-in${reviews.length === 1 ? '' : 's'}${overdue ? `, ${overdue} waiting ${OVERDUE_DAYS}+ days` : ', none overdue'}`} href={view('feedback')}
+              define={`Clients with a check-in waiting for your reply (the Clients "Awaiting feedback" view). Overdue means waiting ${OVERDUE_DAYS} days or more.`} />
+            <Kpi label="Check-in rate" value={pct(nowWk.checkinRate)} sub={`Week of ${label(nowWk.start)}`} trend={weeks.map((w) => w.checkinRate)}
+              delta={{ value: change(nowWk.checkinRate, prevWk?.checkinRate ?? null), unit: 'pts', vs: 'vs week before' }} href={`/coach/${ws}/checkins?view=missing`}
+              define="Share of clients active all week who sent that week's check-in." />
+            <Kpi label="Days logged" value={pct(loggingNow)} sub="Last 7 days, all clients" trend={weeks.map((w) => w.loggingRate)}
+              delta={{ value: change(loggingNow, nowWk.loggingRate), unit: 'pts', vs: 'vs last full week' }} href={`/coach/${ws}/clients?sort=logged`}
+              define="Days with any entry, divided by 7 days for each active client." />
+            <Kpi label="Workouts logged" value={String(workouts7)} sub="Last 7 days" trend={weeks.map((w) => w.workouts)}
+              delta={{ value: workouts7 - workoutsPrev7, unit: 'count', vs: 'vs 7 days before' }} href={`/coach/${ws}/calendar`}
+              define="Workouts clients logged, by the day they trained." />
+          </section>
+
           <section className="card panel" aria-labelledby="todo-h">
             <header className="panelbar"><h2 id="todo-h">Also waiting</h2></header>
             {todos.length ? (
@@ -349,6 +346,20 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
             ) : <p className="panelempty">Check-ins, skip requests and new clients appear here as they happen.</p>}
           </section>
         </aside>
+
+        <section className="card panel todaychart" aria-labelledby="adh">
+          <header className="panelbar">
+            <h2 id="adh">Client adherence</h2>
+            <nav className="segl" aria-label="Weeks shown">
+              {RANGES.map((r) => <Link key={r} href={`/coach/${ws}?range=${r}`} aria-current={r === range ? 'page' : undefined} scroll={false}>{r}w</Link>)}
+            </nav>
+          </header>
+          <p className="small muted panelnote">Last {WEEKS} full weeks: share of active clients who sent their check-in, and share of days with any entry.</p>
+          {active || profiles.length ? (
+            <AdherenceChart names={['Check-ins sent', 'Days logged']}
+              points={weeks.map((w) => ({ label: label(w.start), a: w.checkinRate, b: w.loggingRate }))} />
+          ) : <p className="empty">The chart fills in once your first client starts logging.</p>}
+        </section>
       </div>
       {previewEl}
     </div>

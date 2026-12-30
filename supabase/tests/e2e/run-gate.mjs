@@ -4,7 +4,7 @@
 // Invented people only. Email sending is off, so the invitation link is read from the page.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
-import { startCheckin } from './phone.mjs'
+import { startCheckin, openPart } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
@@ -69,8 +69,8 @@ ok('check-in submitted', !!cid)
 // 5. The coach reviews: drafts, leaves, comes back, sends with a double click.
 await q.goto(`${B}/coach/${ws}/checkins`, { waitUntil: 'networkidle' })
 await q.getByRole('link', { name: /Dana Example/ }).first().click(); await q.waitForURL(`**/review/${cid}`)
-await q.locator('form.composer .group input[type=checkbox]').first().check()
-await q.locator('.actpick input[type=checkbox]').nth(1).check()
+await openPart(q, 'Saved replies'); await q.locator('form.composer .group input[type=checkbox]').first().check()
+await openPart(q, 'Weekly actions'); await q.locator('.actpick input[type=checkbox]').nth(1).check()
 await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
 await q.goto(`${B}/coach/${ws}`, { waitUntil: 'networkidle' })
 await q.goto(`${B}/coach/${ws}/checkins?view=drafts`, { waitUntil: 'networkidle' })

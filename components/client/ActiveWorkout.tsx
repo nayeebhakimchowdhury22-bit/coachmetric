@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { Icon } from '@/components/Icon'
 import { MotionPlayer } from '@/components/MotionPlayer'
 import { DemoVideo } from '@/components/DemoVideo'
-import { doneText, entryUnit, restText, setsText, type DraftRow } from '@/lib/app/plan'
+import { doneText, entryUnit, fromStoredKg, restText, setsText, toEntry, type DraftRow } from '@/lib/app/plan'
 import { cap, toLines } from '@/lib/app/exercises'
 import { plural, splitSessionName } from '@/lib/app/session-name'
-import type { Session, SessionExercise } from '@/app/c/[ws]/train/WorkoutLogger'
+import type { Finished, Session, SessionExercise } from '@/app/c/[ws]/train/WorkoutLogger'
+import { Trace } from '@/components/charts/Trace'
 import { Sheet } from './Sheet'
+import { SetLine } from './SetLine'
 
 export type ActiveProps = {
   ws: string; session: Session; ready: boolean
@@ -17,8 +19,8 @@ export type ActiveProps = {
   toggleDone: (i: number) => void; toggleWarmup: (i: number) => void
   swap: (slot: string, alt: string) => void; offered: (x: SessionExercise) => { id: string; name: string }[]
   startOver: () => void; submit: () => void; pending: boolean; msg: string | null
-  resumedAt: string | null; unsent: boolean; finished: { id: string; exercises: number; sets: number } | null
-  resting: boolean; restLeft: number; addRest: () => void; skipRest: () => void
+  resumedAt: string | null; unsent: boolean; finished: Finished | null
+  resting: boolean; restLeft: number; restTotal: number | null; addRest: () => void; skipRest: () => void
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -33,12 +35,13 @@ export function ActiveWorkout(p: ActiveProps) {
   const setsOf = (slot: string) => rows.map((r, i) => ({ r, i })).filter((x) => x.r.slot === slot)
   const firstOpen = () => { const i = rows.findIndex((_, k) => !done.includes(k)); return i < 0 ? list.length - 1 : list.findIndex((x) => x.exercise_id === rows[i]!.slot) }
   const [at, setAt] = useState(0)
-  const [panel, setPanel] = useState<'demo' | 'tech' | 'warm' | null>(null)
+  const [panel, setPanel] = useState<'tech' | 'warm' | null>(null)
   const [effortHelp, setEffortHelp] = useState(false)
-  const [sheet, setSheet] = useState<'list' | 'finish' | null>(null)
+  const [sheet, setSheet] = useState<'list' | 'finish' | 'demo' | 'past' | null>(null)
   const [again, setAgain] = useState(false)
   const [need, setNeed] = useState<number | null>(null)
   const head = useRef<HTMLHeadingElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
   const placed = useRef(false)
 
   // Opens at the first exercise with a set left to do, once the kept sets have been read.
@@ -49,6 +52,20 @@ export function ActiveWorkout(p: ActiveProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready])
 
+  // The dock with "Log set" and the rest clock stays above the on-screen keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const fit = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+      dock.current?.style.setProperty('--kb', `${kb}px`)
+      dock.current?.classList.toggle('kb', kb > 80)
+    }
+    fit()
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit)
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) }
+  }, [])
+
   const go = (n: number) => {
     setAt(n); setPanel(null); setEffortHelp(false); setNeed(null); setSheet(null)
     window.scrollTo({ top: 0 })
@@ -56,15 +73,22 @@ export function ActiveWorkout(p: ActiveProps) {
   }
   const closeSheet = useCallback(() => { setSheet(null); setAgain(false) }, [])
   const back = useCallback(() => document.getElementById('aw-list'), [])
+  const backDemo = useCallback(() => document.getElementById('aw-demo'), [])
+  const backPast = useCallback(() => document.getElementById('aw-past'), [])
 
   const { day: dayLabel, title } = splitSessionName(session.name)
   if (p.finished) {
     return (
       <div className="aw ph-only awdone">
-        <span className="awdone-i" aria-hidden="true"><Icon name="tick" size={30} /></span>
         <h1 tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>{title}</h1>
-        <p role="status">Workout saved. Nice work.</p>
-        <p className="aw-meta">{plural(p.finished.exercises, 'exercise')} · {plural(p.finished.sets, 'set')} sent to your coach</p>
+        <p role="status" className="awdone-s">Workout saved. {plural(p.finished.sets, 'set')} across {plural(p.finished.exercises, 'exercise')}, sent to your coach.</p>
+        <ul className="awdone-l" role="list">
+          {p.finished.lines.map((l, i) => (
+            <li key={i}><span><strong>{l.name}</strong><small className="tnum">{l.sets.replace(/ /g, '\u00a0').replace(/,\u00a0/g, ', ')}</small></span>
+              <em className={l.change.dir === 1 ? 'up' : undefined}>{l.change.dir === 1 ? <Icon name="arrowUp" size={16} /> : l.change.dir === -1 ? <Icon name="arrowDown" size={16} /> : null}{l.change.text}</em></li>
+          ))}
+        </ul>
+        {p.finished.lines.some((l) => l.change.dir !== null) ? <p className="aw-meta">Compared with the last time you did each exercise.</p> : null}
         <Link className="btn" href={`/c/${ws}`}>Back to Today</Link>
         <Link className="btn secondary" href={`/c/${ws}/train?summary=${p.finished.id}#w-${p.finished.id}`}>View summary</Link>
       </div>
@@ -89,6 +113,22 @@ export function ActiveWorkout(p: ActiveProps) {
   const filled = rows.filter((r) => r.reps.trim() !== '').length
   const complete = mine.length > 0 && active < 0
   const rxRest = [x.rest_seconds ? `${restText(x.rest_seconds)} rest` : null, x.tempo ? `tempo ${x.tempo}` : null].filter(Boolean)
+  const past = it.history ?? []
+  const prevOf = (n: number) => it.last?.sets[n - 1] ?? null
+  const prevAmount = (n: number) => { const l = prevOf(n); return l ? (timed ? toEntry(l.seconds ?? 0, u) : String(l.reps)) : null }
+  const usePrev = (i: number) => {
+    const l = prevOf(rows[i]!.set_number)
+    if (!l) return
+    if (!timed) type(i, 'kg', String(fromStoredKg(l.kg, unit)))
+    type(i, 'reps', prevAmount(rows[i]!.set_number)!)
+  }
+  // From an empty box the first press gives last time's number (or the target), so nothing is ever filled in unasked.
+  const step = (i: number, f: 'kg' | 'reps', dir: 1 | -1) => {
+    const row = rows[i]!, v = row[f].trim()
+    if (f === 'reps' && v === '') return type(i, f, prevAmount(row.set_number) ?? String(target(x.rep_low)))
+    const inc = f === 'reps' ? (u === 's' ? 5 : 1) : unit === 'lb' ? 5 : 2.5
+    type(i, f, String(Math.round(Math.max(0, Number(v || 0) + dir * inc) * 100) / 100))
+  }
   const warm = mine.filter((s) => s.r.warmup).length
 
   const tick = (i: number) => {
@@ -96,9 +136,23 @@ export function ActiveWorkout(p: ActiveProps) {
     if (!done.includes(i) && (v === '' || !(Number(v) > 0))) {
       setNeed(i); document.getElementById(`aw-r-${i}`)?.focus(); return
     }
-    setNeed(null); (document.activeElement as HTMLElement | null)?.blur?.(); p.toggleDone(i)
+    setNeed(null); (document.activeElement as HTMLElement | null)?.blur?.(); const was = done.includes(i)
+    p.toggleDone(i)
+    if (was) return
+    try { navigator.vibrate?.(12) } catch { /* not supported */ }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    requestAnimationFrame(() => document.querySelector('.aw-row.on')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }))
   }
   const type = (i: number, f: 'kg' | 'reps', v: string) => { if (need === i) setNeed(null); p.update(i, f, v) }
+
+  // The rest clock: in the dock, and again under an open demonstration, always the same clock.
+  const rest = (inDemo: boolean) => (p.resting ? (
+    <div className="aw-rest" role="group" aria-label="Rest timer">
+      {p.restTotal ? <i className="aw-rest-l" aria-hidden="true" style={{ scale: `${Math.min(1, p.restLeft / p.restTotal)} 1` }} /> : null}
+      <span className="aw-rest-t"><span>Rest</span><strong role={inDemo || sheet !== 'demo' ? 'timer' : undefined} aria-live="off">{clock(p.restLeft)}</strong></span>
+      <button type="button" onClick={p.addRest}>+15 s</button><button type="button" onClick={p.skipRest}>Skip<span className="sr"> rest</span></button>
+    </div>
+  ) : null)
 
   return (
     <div className="aw ph-only">
@@ -107,7 +161,7 @@ export function ActiveWorkout(p: ActiveProps) {
         <h1>{title}{dayLabel ? <span className="sr">, {dayLabel}</span> : null}</h1>
         <button type="button" id="aw-list" className="aw-x" aria-haspopup="dialog" onClick={() => setSheet('list')}><Icon name="list" size={24} /><span className="sr">Exercise list and finish</span></button>
       </header>
-      <div className="aw-seg" aria-hidden="true">{list.map((e, n) => <i key={e.exercise_id} className={n === at ? 'on' : setsOf(e.exercise_id).every((s) => done.includes(s.i)) ? 'did' : ''} />)}</div>
+      <SetLine sets={list.map((e) => e.sets)} done={done} current={active} />
       <div className="aw-pos"><span className="aw-n">Exercise {at + 1} of {list.length}</span><span className="tnum" aria-live="polite">{done.length} of {rows.length} sets</span></div>
       {p.resumedAt && done.length < rows.length ? <p className="sr" role="status">Your earlier sets are kept on this phone.</p> : null}
       {p.unsent && !p.pending ? <p className="aw-note" role="status">This workout was not sent yet. Open Finish to send it again.</p> : null}
@@ -127,14 +181,11 @@ export function ActiveWorkout(p: ActiveProps) {
         ) : null}
 
         <div className="aw-tools">
-          {it.motion || it.demo_video ? <button type="button" className="go" aria-expanded={panel === 'demo'} onClick={() => setPanel(panel === 'demo' ? null : 'demo')}><Icon name="play" size={18} /> Watch demo</button>
+          {it.motion || it.demo_video ? <button type="button" id="aw-demo" className="go" aria-haspopup="dialog" onClick={() => setSheet('demo')}><Icon name="play" size={18} /> Watch demo</button>
             : hasDemo ? <a className="go" href={it.video!} target="_blank" rel="noopener noreferrer"><Icon name="play" size={18} /> Watch demo<span className="sr"> (opens in a new tab)</span></a> : null}
           <button type="button" aria-expanded={panel === 'tech'} onClick={() => setPanel(panel === 'tech' ? null : 'tech')}>Technique <Icon name="chevronDown" size={18} /></button>
           <button type="button" className="quiet" aria-expanded={panel === 'warm'} onClick={() => setPanel(panel === 'warm' ? null : 'warm')}>Warm-up{warm ? ` (${warm})` : ''}</button>
         </div>
-        {panel === 'demo' ? (
-          <div className="aw-panel">{it.motion ? <MotionPlayer key={it.motion} ws={ws} asset={it.motion} name={it.name} compact autoStart /> : it.demo_video ? <DemoVideo key={it.demo_video.id} video={it.demo_video.id} channel={it.demo_video.channel} name={it.name} compact autoStart /> : null}</div>
-        ) : null}
         {panel === 'tech' ? (
           <div className="aw-panel">
             {it.muscle || it.equipment ? <p className="aw-meta">{[it.muscle, it.equipment].filter(Boolean).map((v) => cap(v!)).join(' · ')}</p> : null}
@@ -156,19 +207,39 @@ export function ActiveWorkout(p: ActiveProps) {
           </div>
         ) : null}
 
-        <p className="aw-last">{it.last ? <>Last time, {day(it.last.date)}: <span className="tnum">{it.last.sets.map((s) => doneText(s, unit)).join(', ')}</span></> : 'No earlier result'}</p>
+        <div className="aw-lasthd">
+          {it.last ? (past.length > 1
+            ? <button type="button" id="aw-past" className="aw-last" aria-haspopup="dialog" onClick={() => setSheet('past')}><span>Last time, {day(it.last.date)}</span><span className="aw-lastgo">History<Icon name="chevron" size={16} /></span></button>
+            : <p className="aw-last">Last time, {day(it.last.date)}</p>) : <p className="aw-last">No earlier result</p>}
+        </div>
 
         <div className={`aw-grid${timed ? ' timed' : ''}`} aria-busy={!ready}>
-          <div className="aw-row aw-hd" aria-hidden="true"><span>Set</span>{timed ? null : <span>{unit}</span>}<span>{HEAD[u]}</span><span>Done</span></div>
+          <div className="aw-row aw-hd" aria-hidden="true"><span>Set</span><span>Last</span>{timed ? null : <span>{unit}</span>}<span>{HEAD[u]}</span><span /></div>
           {mine.map(({ r, i }) => {
-            const did = done.includes(i)
+            const did = done.includes(i), on = i === active, prev = prevOf(r.set_number)
+            const kg = timed ? null : <input disabled={!ready} aria-label={`${it.name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step="any" placeholder="–" value={ready ? r.kg : ''} onChange={(e) => type(i, 'kg', e.target.value)} onFocus={(e) => e.target.select()} />
+            const amount = <input disabled={!ready} id={`aw-r-${i}`} aria-label={`${it.name} set ${r.set_number} ${HEAD[u].toLowerCase()}`} aria-invalid={need === i || undefined} aria-describedby={need === i ? 'aw-need' : undefined} inputMode={u === 'min' ? 'decimal' : 'numeric'} type="number" min={0} max={timed ? 7200 : 200} step={u === 'min' ? 'any' : 1}
+              placeholder={hint} value={ready ? r.reps : ''} onChange={(e) => type(i, 'reps', e.target.value)} onFocus={(e) => e.target.select()} />
+            const label = `Set ${r.set_number}${r.warmup ? ', warm-up' : ''}${did ? ', done' : on ? ', current' : ''}`
+            if (on) {
+              return (
+                <div key={i} className="aw-row on" role="group" aria-label={label}>
+                  <div className="aw-cur"><strong>Set {r.set_number}</strong>{r.warmup ? <small>Warm-up</small> : null}
+                    {prev ? <button type="button" className="aw-use" disabled={!ready} onClick={() => usePrev(i)}>Last time <b className="tnum">{doneText(prev, unit)}</b><i>Use</i></button> : null}</div>
+                  <div className="aw-steps">
+                    {timed ? null : <div className="aw-step"><button type="button" disabled={!ready} aria-label="Less weight" onClick={() => step(i, 'kg', -1)}><Icon name="minus" size={20} /></button><label>{kg}<span>{unit}</span></label><button type="button" disabled={!ready} aria-label="More weight" onClick={() => step(i, 'kg', 1)}><Icon name="plus" size={20} /></button></div>}
+                    <div className="aw-step"><button type="button" disabled={!ready} aria-label={timed ? 'Less time' : 'Fewer reps'} onClick={() => step(i, 'reps', -1)}><Icon name="minus" size={20} /></button><label>{amount}<span>{HEAD[u].toLowerCase()}</span></label><button type="button" disabled={!ready} aria-label={timed ? 'More time' : 'More reps'} onClick={() => step(i, 'reps', 1)}><Icon name="plus" size={20} /></button></div>
+                  </div>
+                  {need === i ? <p id="aw-need" className="aw-need" role="alert">Enter the {HEAD[u].toLowerCase()} you did, then log the set.</p> : null}
+                </div>
+              )
+            }
             return (
-              <div key={i} className={`aw-row${did ? ' did' : ''}${i === active ? ' on' : ''}`} role="group" aria-label={`Set ${r.set_number}${r.warmup ? ', warm-up' : ''}${did ? ', done' : i === active ? ', current' : ''}`}>
+              <div key={i} className={`aw-row${did ? ' did' : ''}`} role="group" aria-label={label}>
                 <span className="aw-s">{r.set_number}{r.warmup ? <small>Warm-up</small> : null}</span>
-                {timed ? null : <input disabled={!ready} aria-label={`${it.name} set ${r.set_number} ${unit}`} inputMode="decimal" type="number" min={0} max={unit === 'lb' ? 2204 : 1000} step="any" placeholder="–" value={ready ? r.kg : ''} onChange={(e) => type(i, 'kg', e.target.value)} onFocus={(e) => e.target.select()} />}
-                <input disabled={!ready} id={`aw-r-${i}`} aria-label={`${it.name} set ${r.set_number} ${HEAD[u].toLowerCase()}`} aria-invalid={need === i || undefined} aria-describedby={need === i ? 'aw-need' : undefined} inputMode={u === 'min' ? 'decimal' : 'numeric'} type="number" min={0} max={timed ? 7200 : 200} step={u === 'min' ? 'any' : 1}
-                  placeholder={hint} value={ready ? r.reps : ''} onChange={(e) => type(i, 'reps', e.target.value)} onFocus={(e) => e.target.select()} />
-                <button type="button" className="aw-tick" disabled={!ready} aria-pressed={did} aria-label={`${it.name} set ${r.set_number} logged`} onClick={() => tick(i)}><i><Icon name="tick" size={20} /></i></button>
+                <span className="aw-prev tnum">{prev ? <><span className="sr">Last time </span>{timed ? doneText(prev, unit) : `${fromStoredKg(prev.kg, unit)} × ${prev.reps}`}</> : '–'}</span>
+                {kg}{amount}
+                <button type="button" className="aw-tick" disabled={!ready} aria-pressed={did} aria-label={`${it.name} set ${r.set_number} logged`} onClick={() => tick(i)}><i><Icon name="tick" size={18} /></i></button>
                 {need === i ? <p id="aw-need" className="aw-need" role="alert">Enter the {HEAD[u].toLowerCase()} you did, then tick the set.</p> : null}
               </div>
             )
@@ -176,18 +247,25 @@ export function ActiveWorkout(p: ActiveProps) {
         </div>
       </section>
 
-      {p.resting ? (
-        <div className="aw-rest" role="group" aria-label="Rest timer">
-          <Icon name="stopwatch" size={26} /><span>Rest</span><strong role="timer" aria-live="off">{clock(p.restLeft)}</strong>
-          <button type="button" onClick={p.addRest}>+15 s</button><button type="button" onClick={p.skipRest}>Skip<span className="sr"> rest</span></button>
-        </div>
+      {next && !complete ? (
+        <button type="button" className="aw-next" onClick={() => go(at + 1)}><span><small>Up next</small><strong>{nextName}</strong></span><Icon name="chevron" size={22} /></button>
       ) : null}
 
-      {next ? (
-        <button type="button" className={`aw-next${complete ? ' ready' : ''}`} onClick={() => go(at + 1)}><span><small>Up next</small><strong>{nextName}</strong></span><Icon name="chevron" size={22} /></button>
-      ) : null}
-      {!next || done.length === rows.length ? <button type="button" className="btn aw-fin" disabled={!ready} onClick={() => setSheet('finish')}>Finish workout</button> : null}
+      <div className="aw-dock deep" ref={dock}>
+        {rest(false)}
+        {active >= 0 ? <button type="button" className="btn aw-log" disabled={!ready} onClick={() => tick(active)}>Log set {rows[active]!.set_number}</button>
+          : next ? <button type="button" className="btn aw-next ready" onClick={() => go(at + 1)}><span className="aw-nx">Next: {nextName}</span><Icon name="arrowRight" size={20} /></button>
+          : <button type="button" className="btn aw-fin" disabled={!ready} onClick={() => setSheet('finish')}>Finish workout</button>}
+      </div>
 
+      <Sheet open={sheet === 'demo'} onClose={closeSheet} returnTo={backDemo} className="demo" title={it.name} sub={complete ? undefined : `Set ${rows[active]?.set_number} of ${mine.length} is next`}
+        foot={<div className="deep demo-foot">{rest(true)}<button type="button" className="btn secondary" onClick={closeSheet}>{complete ? 'Back to your workout' : `Back to set ${rows[active]?.set_number}`}</button></div>}>
+        {it.motion ? <MotionPlayer key={it.motion} ws={ws} asset={it.motion} name={it.name} stage autoStart /> : it.demo_video ? <DemoVideo key={it.demo_video.id} video={it.demo_video.id} channel={it.demo_video.channel} name={it.name} autoStart /> : null}
+      </Sheet>
+      <Sheet open={sheet === 'past'} onClose={closeSheet} returnTo={backPast} className="tall" title={it.name} sub={timed ? 'Your longest set each time' : 'Your heaviest set each time'}>
+        <Trace big height={150} name={`${it.name}, ${timed ? 'longest' : 'heaviest'} set each time`} points={past.map((h) => ({ label: day(h.date), value: timed ? h.top.seconds ?? 0 : fromStoredKg(h.top.kg, unit), text: doneText(h.top, unit) }))} />
+        <ol className="aw-past" reversed>{[...past].reverse().map((h, i) => <li key={i}><span>{day(h.date)}</span><span className="tnum">{h.sets.map((k) => doneText(k, unit)).join(', ')}</span></li>)}</ol>
+      </Sheet>
       <Sheet open={sheet === 'list'} onClose={closeSheet} returnTo={back} title={title} sub={`${done.length} of ${rows.length} sets logged`} className="tall"
         foot={<button type="button" className="btn csheet-save" onClick={() => setSheet('finish')}>Finish workout</button>}>
         <ol className="aw-ex">

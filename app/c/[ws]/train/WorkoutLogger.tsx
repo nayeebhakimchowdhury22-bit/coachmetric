@@ -5,25 +5,28 @@ import Link from 'next/link'
 import { logWorkout } from '@/app/actions/client'
 import { MotionPlayer } from '@/components/MotionPlayer'
 import { DemoVideo } from '@/components/DemoVideo'
-import { fromStoredKg, toStoredKg, rxFacts, usableDraft, doneText, entryUnit, toEntry, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
+import { fromStoredKg, toStoredKg, rxFacts, usableDraft, doneText, entryUnit, toEntry, wasDone, type DraftRow, type LoadUnit, type EffortKind } from '@/lib/app/plan'
 import { toLines, toneOf, cap } from '@/lib/app/exercises'
 import type { Unit } from '@/lib/app/weekly'
+import { changeSince, type Change } from '@/lib/app/outcome'
 import { usePhone } from '@/components/client/use-phone'
 import { ActiveWorkout, SessionList } from '@/components/client/ActiveWorkout'
 import { WorkoutCard } from '@/components/client/WorkoutCard'
 
+export type Past = { date: string; top: { kg: number; reps: number; seconds: number | null }; sets: { kg: number; reps: number; seconds: number | null }[] }
 type Last = { date: string; sets: { kg: number; reps: number; seconds?: number | null }[] } | null
-export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; own_cues?: boolean; video: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null; kg: number | null; last: Last }
+export type Alt = { id: string; name: string; muscle?: string | null; equipment?: string | null; cues: string | null; own_cues?: boolean; video: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null; kg: number | null; last: Last; history?: Past[] }
 export type SessionExercise = {
   exercise_id: string; name: string; sets: number; rep_low: number; rep_high: number; kg: number | null
   muscle?: string | null; equipment?: string | null
   id?: undefined // an alternative has one; the planned exercise is known by exercise_id
   cues?: string | null; own_cues?: boolean; video?: string | null; motion?: string | null; demo_video?: { id: string; channel: string } | null
   load_unit: LoadUnit; effort_kind: EffortKind | null; effort: number | null; rest_seconds: number | null; tempo: string | null; note: string | null; unit?: Unit; per_side?: boolean
-  alternatives: Alt[]; last: Last
+  alternatives: Alt[]; last: Last; history?: Past[]
 }
 export type Session = { id: string; name: string; exercises: SessionExercise[] }
 type SetRow = DraftRow
+export type Finished = { id: string; exercises: number; sets: number; lines: { name: string; sets: string; change: Change }[] }
 type Swaps = Record<string, string>
 
 const key = (ws: string, session: string) => `cm-workout:${ws}:${session}`
@@ -71,7 +74,9 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
   const [now, setNow] = useState(() => Date.now())
   const [ready, setReady] = useState(false)
   const [unsent, setUnsent] = useState(false)
-  const [finished, setFinished] = useState<{ id: string; exercises: number; sets: number } | null>(null)
+  const [finished, setFinished] = useState<Finished | null>(null)
+  // How long the current rest is in all, so it can be drawn as a line. Not known for a rest picked up after a reload.
+  const [restTotal, setRestTotal] = useState<number | null>(null)
   const [kept, setKept] = useState<Record<string, 'unsent' | 'open'>>({})
   const dirty = useRef(false)
   const slots = (s: Session) => s.exercises.map((x) => ({ exercise_id: x.exercise_id, alternatives: x.alternatives.map((a) => a.id) }))
@@ -197,7 +202,12 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
         if (!r.ok) return setMsg(r.error)
         for (const k of [key, startKey, draftKey, doneKey, restKey]) localStorage.removeItem(k(ws, sid))
         dirty.current = false; setUnsent(false)
-        if (phone) setFinished({ id: r.id, exercises: new Set(sets.map((s) => s.exercise_id)).size, sets: sets.length })
+        // Compared with the results this screen opened with, before the refresh below makes today "last time".
+        if (phone) setFinished({ id: r.id, exercises: new Set(sets.map((s) => s.exercise_id)).size, sets: sets.length, lines: session.exercises.flatMap((x) => {
+          const alt = x.alternatives.find((a) => a.id === swaps[x.exercise_id])
+          const mine = sets.filter((s) => (s.substitute_for ?? s.exercise_id) === x.exercise_id && !s.warmup && wasDone(s))
+          return mine.length ? [{ name: (alt ?? x).name, sets: mine.map((s) => doneText(s, x.load_unit)).join(', '), change: changeSince(mine, (alt ?? x).last?.sets, x.load_unit) }] : []
+        }) })
         router.refresh()
         setRows(blank(session)); setSwaps({}); setDone([]); setRestEnd(null); setResumedAt(null)
         setMsg('Workout saved. Nice work.')
@@ -208,7 +218,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
     })
   }
 
-  const info = useMemo(() => Object.fromEntries(sessions.map((s) => [s.id, { name: s.name, exercises: s.exercises.length, sets: s.exercises.reduce((a, x) => a + x.sets, 0) }])), [sessions])
+  const info = useMemo(() => Object.fromEntries(sessions.map((s) => [s.id, { name: s.name, exercises: s.exercises.length, sets: s.exercises.reduce((a, x) => a + x.sets, 0), per: s.exercises.map((x) => x.sets) }])), [sessions])
 
   // An alternative already prescribed in this session, or already chosen for another exercise, is not offered.
   const taken = (slot: string) => new Set([...session.exercises.map((x) => x.exercise_id), ...Object.entries(swaps).filter(([s]) => s !== slot).map(([, a]) => a)])
@@ -241,7 +251,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
       const x = exOf(rows[i].slot)
       // No rest set by the coach means the usual 90 seconds; a rest of 0 means none.
       const rest = x.rest_seconds ?? 90
-      setNow(Date.now()); setRestEnd(rest > 0 ? Date.now() + rest * 1000 : null)
+      setNow(Date.now()); setRestEnd(rest > 0 ? Date.now() + rest * 1000 : null); setRestTotal(rest)
     }
   }
   const resting = restEnd !== null && restEnd > now
@@ -254,7 +264,7 @@ export function WorkoutLogger({ ws, today, sessions, suggested, chosen }: { ws: 
       <ActiveWorkout ws={ws} session={session} ready={ready} rows={rows} done={done} swaps={swaps} update={update} toggleDone={toggleDone} toggleWarmup={toggleWarmup} swap={swap}
         offered={(x) => x.alternatives.filter((a) => a.id === swaps[x.exercise_id] || !taken(x.exercise_id).has(a.id))}
         startOver={startOver} submit={submit} pending={pending} msg={msg} resumedAt={resumedAt} unsent={unsent} finished={finished}
-        resting={resting} restLeft={restLeft} addRest={() => setRestEnd((e) => (e ?? Date.now()) + 15000)} skipRest={() => setRestEnd(null)} />
+        resting={resting} restLeft={restLeft} restTotal={restTotal} addRest={() => { setRestEnd((e) => (e ?? Date.now()) + 15000); setRestTotal((t) => (t === null ? t : t + 15)) }} skipRest={() => setRestEnd(null)} />
     ) : (
       <div className="trainlead ph-only">
         <WorkoutCard ws={ws} state={{ kind: 'next', session: suggested, when: 'Next session', href: `/c/${ws}/train?session=${suggested}` }} sessions={info} />

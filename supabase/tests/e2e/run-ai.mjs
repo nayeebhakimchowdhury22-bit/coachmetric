@@ -64,7 +64,7 @@ await go(p, URLS.training)
 ok('off: Training has no plateau or programme review', (await p.locator('#ai-plateau, #ai-review').count()) === 0)
 await go(p, URLS.review)
 // Since 22 Dec every coach gets a plain personal message box and no suggested reply, AI on or off.
-ok('off: review has a personal message box and no suggested reply', (await p.getByRole('heading', { name: 'Personal message' }).count()) === 1 && (await p.getByRole('button', { name: 'Draft reply' }).count()) === 0)
+ok('off: review has a personal message box and no suggested reply', (await p.getByRole('textbox', { name: /^Your message to / }).count()) === 1 && (await p.getByRole('button', { name: 'Draft reply' }).count()) === 0)
 ok('off: send button keeps its label', (await p.getByRole('button', { name: 'Send to client' }).count()) === 1)
 const pc = await page('avery', { width: 390, height: 844 })
 await go(pc, `/c/${ws}/checkin`)
@@ -170,7 +170,7 @@ await p.setViewportSize({ width: 1440, height: 900 })
 
 // 7. Personal message (the suggested reply was removed on 22 Dec: the coach writes their own words).
 await go(p, URLS.review)
-ok('review: personal message box, no suggested reply, even with AI on', (await p.getByRole('heading', { name: 'Personal message' }).count()) === 1
+ok('review: personal message box, no suggested reply, even with AI on', (await p.getByRole('textbox', { name: /^Your message to / }).count()) === 1
   && (await p.getByRole('button', { name: 'Draft reply' }).count()) === 0 && (await p.locator('[data-ai="draft"]').count()) === 0)
 await p.getByLabel('Your message to Avery').fill('Hi Avery, strong week. See you Thursday.')
 ok('review: nothing sent by typing', (await one('select count(*)::int n from public.checkin_reviews where checkin_id = $1', [checkin])).n === 0)
