@@ -282,6 +282,11 @@ dialog.expickdlg { height: min(560px, calc(100dvh - 96px)); }
 @media (max-width: 767px) {
   .expick { min-height: 44px; font-size: 16px; }
   .pgb-pick .expick { flex-basis: 100%; }
+  /* The name gets the full width, under its number and the move buttons. */
+  .pgb-exhead { flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .pgb-exhead .pgb-exnum { margin-top: 0; }
+  .pgb-exhead .pgb-tools { margin-left: auto; }
+  .pgb-exhead .pgb-pick { order: 3; flex-basis: 100%; }
   dialog.expickdlg { margin-top: 12px; height: min(560px, calc(100dvh - 24px)); max-height: calc(100dvh - 24px); }
   .expickdlg .palin input { font-size: 16px; }
   .expickdlg .palopt { min-height: 44px; }
