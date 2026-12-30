@@ -92,6 +92,9 @@ ok('double click sent once, with one action, draft cleared', sent.r === 1 && sen
 await q.goto(`${B}/coach/${ws}/programmes/new`, { waitUntil: 'networkidle' })
 await q.fill('#p-name', 'Starter strength')
 await q.getByRole('button', { name: 'Add session' }).click()
+for (const [row, name] of [['#e-0-0', 'Back squat'], ['#e-1-0', 'Bench press']]) {
+  await q.locator(row).click(); await q.locator('dialog[open] input').fill(name); await q.keyboard.press('Enter'); await q.locator('dialog[open]').waitFor({ state: 'detached' })
+}
 await q.getByRole('button', { name: 'Publish' }).click()
 await q.waitForURL(/programmes\/[0-9a-f-]{36}$/)
 ok('programme published', await q.getByText('Version 1 is live').isVisible())

@@ -36,6 +36,6 @@ export const TOUR_STOPS: Stop[] = [
   { key: 'messages', tab: 'Messages', shot: 'coach-messaging', narrow: 'pocket-messaging',
     alt: 'Conversation between a coach and a client about swapping an exercise',
     h: 'Quick questions, kept with the client',
-    p: 'Turn messages on client by client and show the hours you reply. The conversation stays out of your personal chats.',
+    p: 'Choose who can message you and show the hours you reply. The conversation stays out of your personal chats.',
     instead: 'Client questions between family messages', gain: 'One place to answer, and somewhere to look back' },
 ]

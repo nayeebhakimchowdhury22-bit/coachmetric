@@ -13,6 +13,8 @@ import { OVERDUE_DAYS, hoursSince } from '@/lib/app/queue'
 import { Icon, type IconName } from '@/components/Icon'
 import { Kpi } from '@/components/Kpi'
 import { EmptyState } from '@/components/PageHeader'
+import { GetStarted } from '@/components/GetStarted'
+import { startSteps } from '@/lib/app/get-started'
 import { AdherenceChart } from '@/components/AdherenceChart'
 import { aiOn } from '@/lib/ai/server'
 import { SignalActions, CheckNow } from '@/components/ai/SignalActions'
@@ -62,7 +64,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   const starts = weekStarts(last, WEEKS)
   const from = starts[0]!
 
-  const [queue, list, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, approvedSkips, intakes, lateActions, sessions, activity] = await Promise.all([
+  const [queue, list, requests, profiles, checkins, invites, planned, sub, entries, workouts, drafts, skips, approvedSkips, intakes, lateActions, sessions, activity, everInvited, everAssigned, everReplied] = await Promise.all([
     supabase.rpc('review_queue', { ws, max_rows: 99 }),
     allClients(supabase, ws),
     supabase.from('rights_requests').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).in('status', ['open', 'in_progress']),
@@ -89,6 +91,10 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
     supabase.from('client_actions').select('client_id').eq('workspace_id', ws).is('completed_at', null).lt('due_on', today).limit(3000),
     supabase.rpc('calendar_sessions', { ws, client: null, from_d: today, to_d: addDays(today, 6) }),
     latestAlerts(supabase, ws, true, 8).catch(() => []),
+    // Whether the first jobs are done, for a new coach's list.
+    supabase.from('invitations').select('id').eq('workspace_id', ws).limit(1),
+    supabase.from('programme_assignments').select('id').eq('workspace_id', ws).limit(1),
+    supabase.from('checkin_reviews').select('checkin_id').eq('workspace_id', ws).limit(1),
   ])
   if (queue.error) throw new Error('load_failed')
   // AI assistance: the "Needs review" filter reads stored signals; nothing is computed or sent on page load.
@@ -164,6 +170,9 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
   }
 
   const firstReview = [...reviews].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))[0]
+  // A failed read hides the list rather than telling an established coach to start again.
+  const start = everInvited.error || everAssigned.error || everReplied.error ? null : startSteps(ws, {
+    invited: !!everInvited.data.length, joined: profiles.map((p) => p.id), assigned: !!everAssigned.data.length, replied: !!everReplied.data.length, waiting: firstReview?.checkin_id ?? null })
   const subline = `${longDate(today)} · ${reviews.length ? `${reviews.length} check-in${reviews.length === 1 ? '' : 's'} waiting${overdue ? `, ${overdue} overdue` : ''}` : 'No check-ins waiting'}`
 
   return (
@@ -182,6 +191,8 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
       {requests.count ? (
         <p className="card notice"><strong>{requests.count === 1 ? '1 data request' : `${requests.count} data requests`}</strong> from clients need a reply within one month. <Link href={`/coach/${ws}/requests`}>See requests</Link></p>
       ) : null}
+
+      {start ? <GetStarted steps={start} /> : null}
 
       <section className="statgrid stat5" aria-label="Key numbers">
         <Kpi label="Active clients" value={String(active)} sub={places ? `${Math.max(0, places - active)} of ${places} places free` : 'Today'}
@@ -248,7 +259,7 @@ export default async function CoachToday({ params, searchParams }: { params: Pro
                 <p className="panelfoot"><span className="small muted">{lastChecked ? `Last checked ${ago(lastChecked, now)}` : 'Not checked yet'}</span> <CheckNow ws={ws} /></p>
               </>
             ) : !list.length ? (
-              <EmptyState photo="together" icon="userPlus" title="No clients yet" action={<Link className="btn" href={`/coach/${ws}/invite`}>Invite your first client</Link>}>
+              <EmptyState photo="together" icon="userPlus" title="No clients yet" action={start ? undefined : <Link className="btn" href={`/coach/${ws}/invite`}>Invite your first client</Link>}>
                 <p>Clients you invite show up here when a check-in is waiting or they go quiet.</p>
               </EmptyState>
             ) : !attention.length ? (

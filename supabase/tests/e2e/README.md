@@ -42,3 +42,4 @@ WCAG 2.2 A/AA violation at 360 and 1440. `CATALOGUE_PACK=<folder>` loads the 1,5
 - `run-mfp.mjs`: MyFitnessPal import, its analytics, and the nutrition switch.
 - `run-meal-plan.mjs`: Nutrition Planning, from the coach's meals to the client's daily answer and the weekly review.
 - `run-new-version.mjs`: an open tab picks up a new release: it reloads on the next page change, or offers a refresh.
+- `run-ease.mjs`: the builder's exercise search, a new coach's Get started list from sign-up to their first reply, and messages being on for a client who has just joined.

@@ -3,6 +3,7 @@ import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveProgramme } from '@/app/actions/coaching'
 import { fromStoredKg, toStoredKg, move, restText, REST_OPTIONS, repsText, type LoadUnit, type EffortKind, type Prescription } from '@/lib/app/plan'
+import { ExercisePicker, type PickItem } from '@/components/programmes/ExercisePicker'
 import { sessionTone, sessionMinutes, totalSets } from '@/lib/app/programmes'
 import { toneOf, cap } from '@/lib/app/exercises'
 import { amountText, weeksByRx, weeksText, weekTotals, usualRx, PHASES, PHASE_LABEL, MODES, MODE_LABEL, MAX_SECONDS, type Mode, type Phase, type Plan, type PlanWeek, type RxRow, type Unit } from '@/lib/app/weekly'
@@ -11,6 +12,7 @@ type Ex = {
   uid: number; exercise_id: string; sets: string; rep_low: string; rep_high: string; load: string; load_unit: LoadUnit
   effort_kind: '' | EffortKind; effort: string; rest: string; tempo: string; alt1: string; alt2: string; note: string
   unit: Unit; per_side: boolean; mode: Mode; rx: Rx[]
+  more: boolean // starts with swaps and note unfolded
 }
 // One weekly prescription while it is being typed.
 type Rx = { sets: string; low: string; high: string; rest: string; effort: string }
@@ -19,21 +21,20 @@ type Week = { uid: number; phase: Phase; cells: Cell[] }
 type Sess = { uid: number; name: string; exercises: Ex[] }
 export type EditorExercise = Prescription & { exercise_id: string; alternatives: string[]; note: string | null; mode?: Mode; rx?: RxRow[] | null }
 export type EditorInput = { programmeId: string | null; name: string; sessions: { name: string; exercises: EditorExercise[] }[]; plan?: Plan }
-type LibraryItem = { id: string; name: string; muscle_group: string; archived_at?: string | null; animated?: boolean }
 
-export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }: { ws: string; initial: EditorInput; library: LibraryItem[]; liveVersion: number | null; defaultUnit?: LoadUnit }) {
+export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }: { ws: string; initial: EditorInput; library: PickItem[]; liveVersion: number | null; defaultUnit?: LoadUnit }) {
   const router = useRouter()
   const nextId = useRef(0)
   const uid = () => ++nextId.current
-  const blankEx = (count = 0): Ex => ({ uid: uid(), exercise_id: library.find((x) => !x.archived_at)?.id ?? '', sets: '3', rep_low: '8', rep_high: '12', load: '', load_unit: defaultUnit,
+  const blankEx = (count = 0): Ex => ({ uid: uid(), exercise_id: '', sets: '3', rep_low: '8', rep_high: '12', load: '', load_unit: defaultUnit,
     effort_kind: '', effort: '', rest: '', tempo: '', alt1: '', alt2: '', note: '',
-    unit: 'reps', per_side: false, mode: 'strength', rx: Array.from({ length: count }, () => ({ sets: '3', low: '8', high: '12', rest: '', effort: '' })) })
+    more: false, unit: 'reps', per_side: false, mode: 'strength', rx: Array.from({ length: count }, () => ({ sets: '3', low: '8', high: '12', rest: '', effort: '' })) })
   const fromInput = (e: EditorExercise): Ex => ({
     uid: uid(), exercise_id: e.exercise_id, sets: String(e.sets), rep_low: String(e.rep_low), rep_high: String(e.rep_high),
     load: e.start_kg === null ? '' : String(fromStoredKg(e.start_kg, e.load_unit)), load_unit: e.load_unit,
     effort_kind: e.effort_kind ?? '', effort: e.effort === null ? '' : String(Number(e.effort)), rest: e.rest_seconds === null ? '' : String(e.rest_seconds),
     tempo: e.tempo ?? '', alt1: e.alternatives[0] ?? '', alt2: e.alternatives[1] ?? '', note: e.note ?? '',
-    unit: e.unit ?? 'reps', per_side: !!e.per_side, mode: e.mode ?? 'strength',
+    more: !!(e.alternatives.length || e.note), unit: e.unit ?? 'reps', per_side: !!e.per_side, mode: e.mode ?? 'strength',
     rx: (e.rx ?? []).map((r) => ({ sets: String(r.sets), low: String(r.low), high: String(r.high), rest: r.rest === null ? '' : String(r.rest), effort: r.effort === null ? '' : String(Number(r.effort)) })),
   })
   const [name, setName] = useState(initial.name)
@@ -46,21 +47,17 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
   const [progression, setProgression] = useState(initial.plan?.progression ?? '')
   const [msg, setMsg] = useState<string | null>(null)
   const [pending, start] = useTransition()
+  // The exercise just added opens its picker straight away; ones left unchosen are marked when saving.
+  const [fresh, setFresh] = useState<number | null>(null)
+  const [unchosen, setUnchosen] = useState(false)
   const [folded, setFolded] = useState<Set<number>>(() => new Set())
   const fold = (u: number) => setFolded((f) => { const n = new Set(f); if (n.has(u)) n.delete(u); else n.add(u); return n })
 
   const setS = (i: number, f: (s: Sess) => Sess) => setSessions((all) => all.map((s, j) => (j === i ? f(s) : s)))
   const setE = (i: number, k: number, patch: Partial<Ex>) => setS(i, (s) => ({ ...s, exercises: s.exercises.map((e, j) => (j === k ? { ...e, ...patch } : e)) }))
   const byId = new Map(library.map((x) => [x.id, x]))
-  const exName = (id: string) => byId.get(id)?.name ?? 'exercise'
+  const exName = (id: string) => byId.get(id)?.name ?? 'not chosen yet'
   const usable = (current: string) => library.filter((x) => !x.archived_at || x.id === current)
-  // The exercise list grouped by muscle group, so a long library is quick to scan.
-  const grouped = (items: LibraryItem[]) => {
-    const g = new Map<string, LibraryItem[]>()
-    for (const x of items) { const k = cap(x.muscle_group || 'other'); if (!g.has(k)) g.set(k, []); g.get(k)!.push(x) }
-    return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-  }
-  const optLabel = (x: LibraryItem) => `${x.name}${x.archived_at ? ' (archived)' : ''}`
   const n = (v: string) => (v.trim() === '' ? NaN : Number(v))
   // Totals from the usual numbers: with a schedule, the ones used in most weeks.
   const stats = (s: Sess) => {
@@ -111,6 +108,14 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
 
   const save = (publish: boolean) => {
     setMsg(null)
+    for (const [i, s] of sessions.entries()) {
+      const k = s.exercises.findIndex((e) => !e.exercise_id)
+      if (k < 0) continue
+      setUnchosen(true)
+      setFolded((f) => new Set([...f].filter((u) => u !== s.uid)))
+      setTimeout(() => { const el = document.getElementById(`e-${i}-${k}`); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }) })
+      return setMsg(`Choose exercise ${k + 1} in ${s.name.trim() || `session ${i + 1}`}${s.exercises.length > 1 ? ', or remove it' : ''}.`)
+    }
     const num = (v: string) => (v.trim() === '' ? null : Number(v))
     const payload = sessions.map((s) => ({
       name: s.name, exercises: s.exercises.map((e) => {
@@ -260,12 +265,8 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
                 <div className="pgb-exhead">
                   <span className="pgb-exnum" aria-hidden="true">{k + 1}</span>
                   <div className="pgb-pick">
-                    <label htmlFor={`e-${i}-${k}`} className="sr">Exercise {k + 1}</label>
-                    <select id={`e-${i}-${k}`} value={e.exercise_id} onChange={(ev) => setE(i, k, { exercise_id: ev.target.value, alt1: e.alt1 === ev.target.value ? '' : e.alt1, alt2: e.alt2 === ev.target.value ? '' : e.alt2 })}>
-                      {grouped(usable(e.exercise_id)).map(([g, items]) => (
-                        <optgroup key={g} label={g}>{items.map((o) => <option key={o.id} value={o.id}>{optLabel(o)}</option>)}</optgroup>
-                      ))}
-                    </select>
+                    <ExercisePicker id={`e-${i}-${k}`} label={`Exercise ${k + 1}`} value={e.exercise_id} items={usable(e.exercise_id)} startOpen={fresh === e.uid} invalid={unchosen && !e.exercise_id} moreHref={`/coach/${ws}/exercises`}
+                      onChange={(v) => setE(i, k, { exercise_id: v, alt1: e.alt1 === v ? '' : e.alt1, alt2: e.alt2 === v ? '' : e.alt2 })} />
                     <span className="pgb-tags">
                       {x ? <span className={`mtag sm tn-${toneOf(x.muscle_group)}`}>{cap(x.muscle_group)}</span> : null}
                       {x?.animated ? <span className="pgb-anim">Animated demo</span> : null}
@@ -335,7 +336,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
                   <div className="f-tempo pgb-f rx-tempo"><label className="small" htmlFor={id('tempo')}>Tempo</label>
                     <input id={id('tempo')} value={e.tempo} maxLength={7} placeholder="e.g. 3-1-X-0" autoCapitalize="characters" onChange={(ev) => setE(i, k, { tempo: ev.target.value })} /></div>
                 </div>
-                <details className="rxmore pgb-more" open={!!(e.alt1 || e.alt2 || e.note) || undefined}>
+                <details className="rxmore pgb-more" open={e.more || undefined}>
                   <summary>
                     <span>Swaps, timing and note for the client</span>
                     {alts.map((a) => <span key={a} className="pgb-swap">{exName(a)}</span>)}
@@ -343,13 +344,9 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
                   </summary>
                   <div className="rxgrid two">
                     {(['alt1', 'alt2'] as const).map((f, m) => (
-                      <div key={f}><label className="small" htmlFor={id(f)}>Alternative {m + 1}</label>
-                        <select id={id(f)} value={e[f]} onChange={(ev) => setE(i, k, { [f]: ev.target.value })}>
-                          <option value="">None</option>
-                          {grouped(usable(e[f]).filter((o) => o.id !== e.exercise_id && o.id !== (f === 'alt1' ? e.alt2 : e.alt1))).map(([g, items]) => (
-                            <optgroup key={g} label={g}>{items.map((o) => <option key={o.id} value={o.id}>{optLabel(o)}</option>)}</optgroup>
-                          ))}
-                        </select></div>
+                      <div key={f}><span className="small pgb-altl" aria-hidden="true">Alternative {m + 1}</span>
+                        <ExercisePicker id={id(f)} label={`Alternative ${m + 1}`} value={e[f]} none="None" moreHref={`/coach/${ws}/exercises`}
+                          items={usable(e[f]).filter((o) => o.id !== e.exercise_id && o.id !== (f === 'alt1' ? e.alt2 : e.alt1))} onChange={(v) => setE(i, k, { [f]: v })} /></div>
                     ))}
                   </div>
                   <div className="rxgrid two">
@@ -367,7 +364,7 @@ export function Editor({ ws, initial, library, liveVersion, defaultUnit = 'kg' }
             )
           })}
           </ol>
-          {s.exercises.length < 12 && !closed ? <button type="button" className="pgb-add" onClick={() => setS(i, (y) => ({ ...y, exercises: [...y.exercises, blankEx(countOf(y))] }))}><span aria-hidden="true">+</span> Add exercise</button> : null}
+          {s.exercises.length < 12 && !closed ? <button type="button" className="pgb-add" onClick={() => { const add = blankEx(countOf(s)); setFresh(add.uid); setS(i, (y) => ({ ...y, exercises: [...y.exercises, add] })) }}><span aria-hidden="true">+</span> Add exercise</button> : null}
         </section>
         )
       })}

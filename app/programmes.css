@@ -262,3 +262,27 @@ html:has(.pgb-save) .totop { bottom: 96px; }
 .tw-now .rowlist li { padding-left: 0; padding-right: 0; }
 .tw-change { margin-top: 10px; font-size: 13.5px; }
 .tw-change > summary { cursor: pointer; color: var(--mut); }
+
+/* The exercise picker: a control showing the choice, opening a searchable list (dialog styles are the palette's). */
+.expick { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1 1 240px; width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 7px 12px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pgb-pick .expick { font-weight: 600; }
+.expick:hover { border-color: var(--mut); }
+.expick:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
+.expick > span { min-width: 0; overflow-wrap: anywhere; }
+.expick .icon { flex: none; color: var(--mut); }
+.expick.empty { color: var(--mut); }
+.expick[data-invalid] { border-color: var(--down); }
+dialog.expickdlg { height: min(560px, calc(100dvh - 96px)); }
+.expickdlg .palette { height: 100%; }
+.pgb .expickdlg .palin input, .pgb .expickdlg .palin input:focus { width: auto; min-height: 52px; margin: 0; padding: 0; border: 0; outline: none; box-shadow: none; background: none; font-weight: 400; }
+.expickdlg .pallist-in { list-style: none; margin: 0; padding: 0; }
+.expickdlg .palopt small { flex: none; }
+.expickdlg .palfoot { margin: 0; justify-content: space-between; }
+.expickdlg .palfoot a { color: var(--em); }
+@media (max-width: 767px) {
+  .expick { min-height: 44px; font-size: 16px; }
+  .pgb-pick .expick { flex-basis: 100%; }
+  dialog.expickdlg { margin-top: 12px; height: min(560px, calc(100dvh - 24px)); max-height: calc(100dvh - 24px); }
+  .expickdlg .palin input { font-size: 16px; }
+  .expickdlg .palopt { min-height: 44px; }
+}

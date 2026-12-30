@@ -1231,3 +1231,16 @@ select.ckdaysm { width: auto; min-width: 0; }
 .switchrow input[role=switch]:checked::after { background: var(--onem); transform: translateX(20px); }
 .switchrow input[role=switch]:focus-visible { outline: 2px solid var(--em-hi); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switchrow input[role=switch], .switchrow input[role=switch]::after { transition: none; } }
+
+/* A new coach's first jobs, on Today. */
+.getstarted ol { list-style: none; margin: 0; padding: 0; }
+.getstarted li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.getstarted li + li { border-top: 1px solid var(--div); }
+.getstarted li > div { flex: 1; min-width: 0; }
+.getstarted h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.getstarted p { margin: 2px 0 0; }
+.getstarted .done h3 { font-weight: 500; color: var(--mut); }
+.gs-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line2); border-radius: 50%; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.getstarted .done .gs-n { border-color: transparent; background: var(--sel); color: var(--em); }
+.getstarted .btn { flex: none; margin: 0; }
+@media (max-width: 480px) { .getstarted li { flex-wrap: wrap; } .getstarted .btn { width: 100%; } }
