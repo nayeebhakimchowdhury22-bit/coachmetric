@@ -36,13 +36,14 @@ export const loadMyClient = cache(async (ws: string) => {
     loadWorkspace(ws),
     supabase.rpc('my_memberships'),
     // The client can read only their own profile, so this is theirs.
-    supabase.from('client_profiles').select('id, display_name, archived_at, goal, checkin_day').eq('workspace_id', ws).maybeSingle(),
+    supabase.from('client_profiles').select('id, display_name, archived_at, goal, checkin_day, created_at').eq('workspace_id', ws).maybeSingle(),
   ])
   const me = (mine.data as { workspace_id: string; role: string }[] | null)?.find((m) => m.workspace_id === ws && m.role === 'client')
   if (!me) redirect('/home')
   const client = profile.data
   if (!client) redirect('/home')
-  return { ...ctx, client }
+  // The day they joined, in the business's time zone: nothing is asked for from before it.
+  return { ...ctx, client: { ...client, joined: localDate(new Date(client.created_at), ctx.workspace.time_zone) } }
 })
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)

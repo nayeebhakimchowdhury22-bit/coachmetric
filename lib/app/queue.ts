@@ -1,6 +1,6 @@
 // Check-in queue views (CM07). Pure functions over rows the page loads, so they are easy to test.
 import { addDays } from '../domain/dates.ts'
-import { DEFAULT_DAY, dueDate, openWeek } from './checkin-day.ts'
+import { DEFAULT_DAY, dueDate, joinedBy, openWeek } from './checkin-day.ts'
 
 export type QueueCheckin = {
   id: string; client_id: string; name: string; week_start: string; submitted_at: string
@@ -45,7 +45,7 @@ export function missingFor(today: string, clients: { id: string; name: string; d
       const day = c.day ?? DEFAULT_DAY, week = openWeek(today, day), key = `${c.id}|${week}`
       return { id: c.id, name: c.name, joined: c.joined ?? '', week, due: dueDate(week, day), key, skipPending: skip.get(key) === 'pending' }
     })
-    .filter((c) => c.due <= today && (c.joined <= addDays(c.week, 6) || c.skipPending) && !sent.has(c.key) && skip.get(c.key) !== 'approved')
+    .filter((c) => c.due <= today && (joinedBy(c.joined, c.week) || c.skipPending) && !sent.has(c.key) && skip.get(c.key) !== 'approved')
     .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))
 }
 

@@ -72,6 +72,15 @@ await r.getByRole('button', { name: 'Join' }).click()
 await r.waitForURL(`**/c/${ws}`)
 const robin = (await db.query("select id, checkin_day from public.client_profiles where display_name = 'Robin Example' and workspace_id = $1", [ws])).rows[0]
 ok('the joined client has Thursday', robin?.checkin_day === 4, JSON.stringify(robin))
+// Just joined: last week's check-in isn't asked for, on Today or on Check-in, or offered as a week to skip.
+const firstWeek = addDays(openWeek(today, 4), 7)
+await r.waitForLoadState('networkidle')
+ok('a new client is not asked for a check-in on Today', !(await r.getByText(/check-in is ready/).filter({ visible: true }).count()))
+await r.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
+ok('a new client sees when their first check-in is due', (await r.locator('.checkstate').innerText()).includes(`Your first check-in is due on ${long(dueDate(firstWeek, 4)).split(' ')[0]}`), await r.locator('.checkstate').innerText().catch(() => 'missing'))
+ok('a new client sees nothing overdue and no form', !(await r.getByText(/overdue/i).filter({ visible: true }).count()) && !(await r.getByRole('button', { name: /Start check-in|Send to my coach/ }).count()))
+ok('a new client can only skip weeks they are here for', !/last week/.test(await r.locator('main').textContent()))
+await clean(r, 'new client check-in'); await shot(r, '0-new-client')
 // With the coach for a while, so a check-in is expected this week.
 await db.query("update public.client_profiles set created_at = now() - interval '40 days' where id = $1", [robin.id])
 

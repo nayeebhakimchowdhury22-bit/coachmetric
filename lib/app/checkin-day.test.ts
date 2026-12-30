@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dueDate, openWeek, checkinState, dayName } from './checkin-day.ts'
+import { dueDate, joinedBy, openWeek, checkinState, dayName } from './checkin-day.ts'
 import { addDays } from '../domain/dates.ts'
 
 // The week of Monday 14 to Sunday 20 December 2026.
@@ -34,4 +34,11 @@ test('state: upcoming before the day, due from the day, then the next one once s
   assert.deepEqual(checkinState('2026-12-24', 4, '2026-11-01', (w) => w === W), { due: false, week: '2026-12-21', on: '2026-12-31' })
   assert.deepEqual(checkinState('2026-12-20', 7, '2026-11-01', none), { due: true, week: W, on: '2026-12-20' })
   assert.deepEqual(checkinState('2026-12-22', 1, '2026-12-16', none), { due: false, week: '2026-12-21', on: '2026-12-28' }) // joined mid-week
+})
+
+test('a client owes a check-in only for weeks they had joined by the end of', () => {
+  assert.equal(joinedBy('2026-12-30', '2026-12-21'), false) // joined on the Wednesday after: nothing overdue
+  assert.equal(joinedBy('2026-12-30', '2026-12-28'), true) // their first check-in covers the week they joined
+  assert.equal(joinedBy('2026-12-27', '2026-12-21'), true) // joined on its Sunday
+  assert.equal(joinedBy('2026-12-28', '2026-12-21'), false)
 })
