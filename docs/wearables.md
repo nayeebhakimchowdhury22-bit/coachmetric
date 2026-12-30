@@ -5,16 +5,15 @@ approval or the phone app. Synthetic data only until the founder approves otherw
 
 ## Status at a glance
 
+**In scope: WHOOP and Apple Health only** (Nayeeb, 30 Dec 2026). Oura, Garmin, Fitbit and Android Health Connect were
+dropped. The database keeps their reference rows so old data stays valid, but the app doesn't list, connect or show them.
+
 | Provider | How the client connects | Code | Tested against | Can real clients use it? |
 | --- | --- | --- | --- | --- |
 | WHOOP (API v2) | Sign in on the web (OAuth 2.0) | **Built end to end**: sign-in, token refresh, 30-day import, incremental sync, webhooks, corrections, deletions, revocation | A local stand-in that follows WHOOP's published API (`supabase/tests/e2e/stub-whoop.mjs`) | **Partly.** 20 Dec 2026: sign-in, token exchange, account link and the first import worked on staging with the founder's real WHOOP account and app. Still to confirm with live data: sleep, recovery and workout records (the test account had none in the last 30 days), token refresh after an hour, and a signed webhook from WHOOP. WHOOP's app approval is needed before inviting clients. |
-| Oura (API v2) | Sign in on the web (OAuth 2.0) | Adapter written (OAuth, daily activity, readiness, sleep, signature check), switched off in the app | Unit tests on sample payloads only | No. Needs an Oura developer app, then end-to-end testing. Shows "Coming soon". |
-| Garmin Connect (Health API) | Sign in on the web (OAuth 2.0 with PKCE) | Catalogue, consent and storage ready; no adapter yet | – | No. Garmin must approve the business (Connect Developer Program). Shows "Coming soon". |
-| Fitbit via the Google Health API | Sign in with Google (OAuth 2.0) | Catalogue, consent and storage ready; no adapter yet | – | No. The scopes are Google "restricted" scopes, so the app needs Google's verification and a security assessment. The old Fitbit Web API is not used. Shows "Coming soon". |
 | Apple Health (HealthKit) | CoachMetric iOS app | Server side ready: `POST /api/wearables/native/ingest` | Database tests | No. HealthKit is on-device only; needs the iOS app. Shows "Needs the CoachMetric phone app". |
-| Android Health Connect | CoachMetric Android app | Server side ready: same ingest endpoint | Database tests | No. Needs the Android app. Shows "Needs the CoachMetric phone app". |
 
-Nothing in the app pretends a connection worked. Providers without credentials say "Coming soon"; demo
+Nothing in the app pretends a connection worked. WHOOP without credentials says "Not switched on for this workspace yet"; demo
 connections are labelled "Demo" everywhere and cannot sync.
 
 ## Architecture
@@ -36,8 +35,8 @@ flowchart LR
   subgraph Supabase["Supabase Postgres (RLS)"]
     T[(wearable_connections\nwearable_credentials\nwearable_observations\nprefs, consents, runs,\nwebhook queue, errors,\nalert rules and states)]
   end
-  P[(Provider APIs\nWHOOP, Oura, ...)]
-  Phone[iOS / Android app\nHealthKit, Health Connect]
+  P[(Provider APIs\nWHOOP)]
+  Phone[iPhone app\nHealthKit]
 
   C -- start / choices / sync now --> A
   A -- authorise redirect --> P
@@ -90,23 +89,22 @@ flowchart LR
 ✓ = supplied through the provider's API (or the phone's health store) and supported here. Only these are ever
 shown for a provider.
 
-| Measurement | WHOOP | Oura | Garmin | Fitbit (Google) | Apple Health | Health Connect |
-| --- | --- | --- | --- | --- | --- | --- |
-| Steps | | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Active / total calories | total | ✓ | ✓ | total | ✓ | ✓ |
-| Walking distance, active minutes | | ✓ | ✓ | ✓ | distance | distance |
-| Recovery score (WHOOP's own) | ✓ | | | | | |
-| Readiness (Oura's own) | | ✓ | | | | |
-| HRV (RMSSD) | ✓ | ✓ | ✓ | ✓ | | ✓ |
-| HRV (SDNN) | | | | | ✓ | |
-| Resting heart rate | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Respiratory rate | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Sleep total and stages | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Sleep efficiency | ✓ | ✓ | | | | |
-| Workouts (duration, HR, energy) | ✓ | duration, energy | ✓ | ✓ | ✓ | ✓ |
-| Strain (WHOOP's own) | ✓ | | | | | |
-| Weight | ✓ | | ✓ | ✓ | ✓ | ✓ |
-| Body fat | | | ✓ | ✓ | ✓ | ✓ |
+| Measurement | WHOOP | Apple Health |
+| --- | --- | --- |
+| Steps | | ✓ |
+| Active / total calories | total | ✓ |
+| Walking distance, active minutes | | distance |
+| Recovery score (WHOOP's own) | ✓ | |
+| HRV (RMSSD) | ✓ | |
+| HRV (SDNN) | | ✓ |
+| Resting heart rate | ✓ | ✓ |
+| Respiratory rate | ✓ | ✓ |
+| Sleep total and stages | ✓ | ✓ |
+| Sleep efficiency | ✓ | |
+| Workouts (duration, HR, energy) | ✓ | ✓ |
+| Strain (WHOOP's own) | ✓ | |
+| Weight | ✓ | ✓ |
+| Body fat | | ✓ |
 
 The source of truth is `lib/wearables/catalogue.ts` (a unit test keeps it in step with the migration).
 No location, GPS routes or medical records are requested from any provider.
@@ -121,15 +119,9 @@ WEARABLE_TOKEN_KEY=            # 32 random bytes, base64: node -e "console.log(r
 CRON_SECRET=                   # already set for the email job; the wearable job uses the same token
 # Only while rotating the token key (old key, so existing tokens still open)
 WEARABLE_TOKEN_KEY_PREVIOUS=
-# One pair per provider, from its developer portal. A provider without a pair shows "Coming soon".
+# One pair per provider, from its developer portal. Without it the card says it is not switched on.
 WHOOP_CLIENT_ID=
 WHOOP_CLIENT_SECRET=           # also the WHOOP webhook signing secret
-OURA_CLIENT_ID=
-OURA_CLIENT_SECRET=
-GARMIN_CLIENT_ID=
-GARMIN_CLIENT_SECRET=
-GOOGLE_HEALTH_CLIENT_ID=
-GOOGLE_HEALTH_CLIENT_SECRET=
 # Never set outside local automated tests (refused unless APP_ENV=local and a loopback address)
 WEARABLE_PROVIDER_BASE=
 ```
@@ -143,10 +135,7 @@ Use the app's own address (`APP_ORIGIN`). The live address:
 | Provider | OAuth redirect (callback) URL | Webhook URL |
 | --- | --- | --- |
 | WHOOP | `https://www.coachmetric.app/api/wearables/whoop/callback` | `https://www.coachmetric.app/api/wearables/whoop/webhook` |
-| Oura | `https://www.coachmetric.app/api/wearables/oura/callback` | `https://www.coachmetric.app/api/wearables/oura/webhook` (not switched on yet) |
-| Garmin | `https://www.coachmetric.app/api/wearables/garmin/callback` | set in Garmin's portal once approved |
-| Google Health | `https://www.coachmetric.app/api/wearables/google_health/callback` | project-level subscriber, set once approved |
-| Apple Health, Health Connect | – (phone app posts to `/api/wearables/native/ingest`) | – |
+| Apple Health | – (phone app posts to `/api/wearables/native/ingest`) | – |
 
 The redirect URL must match exactly, including `https` and no
 trailing slash. Vercel Deployment Protection must leave the main address reachable (it does for staging today).
@@ -167,24 +156,10 @@ trailing slash. Vercel Deployment Protection must leave the main address reachab
 7. Test with your own WHOOP account (Connected devices → WHOOP → Sign in with WHOOP). Check WHOOP's current limits on
    members for apps that are not yet approved, and apply for approval before inviting clients.
 
-### Oura
-Create an application at cloud.ouraring.com (API Applications). Redirect URI as above. Scopes: `daily`,
-`heartrate`, `workout`, `session`, `personal`. Webhook subscriptions are created by API with the client id and
-secret and must be renewed before they expire. Tell me when the app exists; the adapter is ready to switch on
-after an end-to-end test.
 
-### Garmin Connect
-Apply to the Garmin Connect Developer Program (Health API) as a business. Approval is required; Garmin's tiers
-differ in history and pull access, and fees apply from April 2027 for some tiers. Once approved: OAuth 2.0
-with PKCE, push or ping/pull notifications, endpoint URLs above. Adapter to be built after approval.
 
-### Fitbit via the Google Health API
-Create a Google Cloud project, enable the Google Health API, configure the OAuth consent screen and request the
-read-only scopes for activity and fitness, health metrics and measurements, and sleep. These are restricted
-scopes: Google verification and an annual third-party security assessment are needed before real users. The
-Fitbit Web API is retired and is not used.
 
-## Native apps (Apple Health, Health Connect)
+## iPhone app (Apple Health)
 
 Recommendation: wrap the existing app with **Capacitor** (keeps this codebase; a native plugin reads the health
 store). React Native would mean rebuilding the screens.
@@ -192,9 +167,6 @@ store). React Native would mean rebuilding the screens.
 - iOS: HealthKit entitlement, `NSHealthShareUsageDescription` text, read-only types (steps, active energy,
   sleep analysis, heart rate variability SDNN, resting heart rate, workouts, body mass, body fat). App Store
   review requires a privacy policy and a clear reason. Background delivery via `HKObserverQuery`.
-- Android: Health Connect permissions declared in the manifest (read steps, sleep, heart rate variability,
-  resting heart rate, exercise, weight, body fat), a privacy-policy activity, and Google Play's health apps
-  declaration.
 - The app signs in like the web app and posts batches to `POST /api/wearables/native/ingest` with the user's
   session token. The database checks it is the client's own phone connection and applies the same import,
   range and dedupe rules.
@@ -202,15 +174,16 @@ store). React Native would mean rebuilding the screens.
 ## Demo data
 
 `supabase/demo/wearables-demo-seed.sql` (after `demo-seed.sql`) gives 24 demo clients 90 days of readings
-across all six providers: improving and declining recovery, gaps, overlapping devices, expired / reconnect /
+across WHOOP and Apple Health: improving and declining recovery, gaps, overlapping devices, expired / reconnect /
 failing / permission-removed / disconnected connections, several time zones, some days confirmed into the
 check-in and some kept as typed. Everything is `is_demo`, labelled "Demo" in the UI and skipped by sync.
-`wearables-demo-remove.sql` takes it out. Both refuse to touch real connections.
+`wearables-demo-remove.sql` takes it out.
+`wearables-demo-two-devices.sql` moves demo data loaded before 30 Dec 2026 onto the two devices in scope. Both refuse to touch real connections.
 
 ## Tests
 
 - `node --test lib/wearables/wearables.test.ts`: crypto (incl. the RFC 7636 PKCE vector), DST, catalogue vs
-  migration, WHOOP and Oura normalisation, webhook signatures, retries, source resolution, weekly figures,
+  migration, WHOOP normalisation, webhook signatures, retries, source resolution, weekly figures,
   alerts, token refresh.
 - `supabase/tests/wearables.test.mjs` (in `npm run db:test`): token isolation, job token, OAuth state once,
   idempotent import and corrections, unimported/out-of-range refusals, zero vs pending, coach sharing and
@@ -236,7 +209,6 @@ the suite after `reset.sh`.
 ## Outstanding
 
 - WHOOP developer app and one successful test with a real WHOOP account (founder).
-- Oura application; Garmin program approval; Google verification for the Health API (founder).
-- iOS and Android apps for Apple Health and Health Connect (separate project).
+- iPhone app for Apple Health (separate project).
 - Privacy notice update for wearable data (special category health data: explicit consent is the basis
   recorded here) and DPIA, then sign-off by the privacy specialist.

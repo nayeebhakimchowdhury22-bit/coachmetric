@@ -1,6 +1,6 @@
 // The contract every web-connected provider implements. Adding a provider means one new file that
 // fulfils this interface and one entry in the registry; the sync engine, storage, permissions and UI
-// stay as they are. Phone-only stores (Apple Health, Health Connect) send readings from the phone app
+// stay as they are. Phone-only stores (Apple Health) send readings from the phone app
 // instead and do not implement the OAuth half.
 import type { MetricKey, ProviderKey } from '../catalogue.ts'
 

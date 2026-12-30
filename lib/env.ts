@@ -43,12 +43,6 @@ const schema = z
     WEARABLE_TOKEN_KEY_PREVIOUS: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes, base64').optional(),
     WHOOP_CLIENT_ID: z.string().min(8).max(200).optional(),
     WHOOP_CLIENT_SECRET: z.string().min(8).max(400).optional(),
-    OURA_CLIENT_ID: z.string().min(8).max(200).optional(),
-    OURA_CLIENT_SECRET: z.string().min(8).max(400).optional(),
-    GARMIN_CLIENT_ID: z.string().min(8).max(200).optional(),
-    GARMIN_CLIENT_SECRET: z.string().min(8).max(400).optional(),
-    GOOGLE_HEALTH_CLIENT_ID: z.string().min(8).max(200).optional(),
-    GOOGLE_HEALTH_CLIENT_SECRET: z.string().min(8).max(400).optional(),
     // Automated tests only: a local stand-in for provider servers.
     WEARABLE_PROVIDER_BASE: z.url().optional(),
     // AI-assisted coaching (docs/ai-assist.md). Without a provider every feature still works from the

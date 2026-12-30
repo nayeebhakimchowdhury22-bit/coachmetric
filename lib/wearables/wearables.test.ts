@@ -4,9 +4,8 @@ import { readFileSync } from 'node:fs'
 import { createHmac } from 'node:crypto'
 import { keyring, open, seal, randomToken, pkceChallenge } from './crypto.ts'
 import { localDate, localMinutes, parseOffset, zoneOffset } from './time.ts'
-import { METRICS, PROVIDERS, whoopScopes } from './catalogue.ts'
+import { METRICS, PROVIDERS, isProvider, whoopScopes } from './catalogue.ts'
 import { sleepRows, recoveryRows, workoutRows, cycleRows, verifyWhoopSignature, whoop, type WhoopSleep, type WhoopRecovery, type WhoopWorkout } from './providers/whoop.ts'
-import { activityRows, ouraSleepRows, verifyOuraSignature } from './providers/oura.ts'
 import { availability, providerConfig } from './providers/index.ts'
 import { callJson } from './http.ts'
 import { ProviderError } from './providers/types.ts'
@@ -111,8 +110,6 @@ test('WHOOP webhooks: signature over timestamp and raw body, old timestamps refu
   assert.equal(verifyWhoopSignature({ secret: 'other', signature: sig, timestamp: ts, body, now }), false)
   assert.equal(verifyWhoopSignature({ secret: 'client-secret', signature: sig, timestamp: ts, body, now: now + 10 * 60_000 }), false, 'replayed later')
   assert.equal(verifyWhoopSignature({ secret: 'client-secret', signature: null, timestamp: ts, body, now }), false)
-  const o = createHmac('sha256', 's').update('123' + '{}').digest('hex').toUpperCase()
-  assert.equal(verifyOuraSignature({ secret: 's', signature: o, timestamp: '123', body: '{}' }), true)
 })
 
 test('only the scopes the chosen measurements need are requested', () => {
@@ -125,26 +122,18 @@ test('only the scopes the chosen measurements need are requested', () => {
   assert.equal(u.searchParams.get('scope'), 'offline read:sleep'); assert.equal(u.searchParams.get('state'), 'abcdefgh')
 })
 
-test('availability is honest: built and configured, not configured, coming soon, or needs the phone app', () => {
-  const env = { APP_ORIGIN: 'https://app.example', APP_ENV: 'staging', WEARABLE_TOKEN_KEY: KEY, WHOOP_CLIENT_ID: 'a', WHOOP_CLIENT_SECRET: 'b', OURA_CLIENT_ID: 'a', OURA_CLIENT_SECRET: 'b' }
+test('availability is honest: built and configured, not configured, or needs the phone app', () => {
+  const env = { APP_ORIGIN: 'https://app.example', APP_ENV: 'staging', WEARABLE_TOKEN_KEY: KEY, WHOOP_CLIENT_ID: 'a', WHOOP_CLIENT_SECRET: 'b' }
   assert.equal(availability('whoop', env), 'available')
   assert.equal(availability('whoop', { ...env, WHOOP_CLIENT_SECRET: undefined }), 'not_configured')
   assert.equal(availability('whoop', { ...env, WEARABLE_TOKEN_KEY: undefined }), 'not_configured')
-  assert.equal(availability('oura', env), 'coming_soon', 'written but not tested with a real account')
-  assert.equal(availability('garmin', env), 'coming_soon')
   assert.equal(availability('apple_health', env), 'native_app')
+  assert.deepEqual(PROVIDERS.map((p) => p.key), ['whoop', 'apple_health'], 'the two devices in scope')
+  for (const k of ['oura', 'garmin', 'google_health', 'health_connect']) assert.equal(isProvider(k), false, `${k} is out of scope`)
   assert.equal(providerConfig('whoop', { ...env, WEARABLE_PROVIDER_BASE: 'http://127.0.0.1:9' })!.base, undefined, 'stub base only locally')
   assert.equal(providerConfig('whoop', env)!.redirectUri, 'https://app.example/api/wearables/whoop/callback')
   const pasted = providerConfig('whoop', { ...env, WHOOP_CLIENT_ID: ' cid-from-portal\n', WHOOP_CLIENT_SECRET: '\tsecret ' })!
   assert.deepEqual([pasted.clientId, pasted.clientSecret], ['cid-from-portal', 'secret'], 'pasted whitespace is trimmed')
-})
-
-test('Oura daily activity and sleep map to the same standard readings', () => {
-  const a = activityRows({ id: 'a', day: '2026-12-10', timestamp: '2026-12-10T04:00:00+00:00', steps: 0, active_calories: 210, total_calories: 2300, high_activity_time: 600, medium_activity_time: 1200 }, 'UTC')
-  assert.deepEqual(a.map((x) => [x.metric, x.value]), [['steps', 0], ['active_energy', 210], ['total_energy', 2300], ['active_minutes', 30]])
-  const s = ouraSleepRows({ id: 's', day: '2026-12-11', type: 'long_sleep', bedtime_start: '2026-12-10T23:00:00+00:00', bedtime_end: '2026-12-11T07:00:00+00:00',
-    total_sleep_duration: 25200, efficiency: 88, average_hrv: 41, lowest_heart_rate: 52 }, 'UTC')
-  assert.deepEqual(s.map((x) => [x.metric, x.value]), [['sleep_total', 420], ['sleep_efficiency', 88], ['hrv_rmssd', 41], ['resting_hr', 52]])
 })
 
 test('provider calls retry 429 and 5xx with backoff, then map errors to safe codes', async () => {
@@ -165,35 +154,35 @@ const o = (client: string, date: string, metric: Obs['metric'], provider: Obs['p
 
 test('one value per day: priority and preference choose, steps are never added, missing is not zero', () => {
   const obs = [
-    o('c', '2026-12-01', 'steps', 'apple_health', 9000), o('c', '2026-12-01', 'steps', 'garmin', 8800),
+    o('c', '2026-12-01', 'steps', 'apple_health', 9000), o('c', '2026-12-01', 'steps', 'whoop', 8800),
     o('c', '2026-12-02', 'steps', 'apple_health', 0),
     o('c', '2026-12-01', 'sleep_total', 'whoop', 400), o('c', '2026-12-01', 'sleep_total', 'apple_health', 410),
     o('c', '2026-12-01', 'sleep_total', 'whoop', 30, { at: '2026-12-01T13:00:00Z' }), // a second, shorter session
   ]
   let r = resolve(obs)
   const day = (m: Obs['metric'], d: string) => r.get('c')!.get(m)!.get(d)
-  assert.deepEqual([day('steps', '2026-12-01')!.value, day('steps', '2026-12-01')!.provider], [8800, 'garmin'])
-  assert.deepEqual(day('steps', '2026-12-01')!.others, [{ provider: 'apple_health', value: 9000 }])
+  assert.deepEqual([day('steps', '2026-12-01')!.value, day('steps', '2026-12-01')!.provider], [9000, 'apple_health'])
+  assert.deepEqual(day('steps', '2026-12-01')!.others, [{ provider: 'whoop', value: 8800 }])
   assert.equal(day('steps', '2026-12-02')!.value, 0, 'a genuine zero')
   assert.equal(day('steps', '2026-12-03'), undefined, 'no reading is no value')
   assert.deepEqual([day('sleep_total', '2026-12-01')!.value, day('sleep_total', '2026-12-01')!.provider], [400, 'whoop'], 'the longest WHOOP sleep, WHOOP above Apple for sleep')
-  r = resolve(obs, new Map([['c', { steps: 'apple_health', sleep_total: 'apple_health' }]]))
-  assert.equal(day('steps', '2026-12-01')!.value, 9000)
+  r = resolve(obs, new Map([['c', { steps: 'whoop', sleep_total: 'apple_health' }]]))
+  assert.equal(day('steps', '2026-12-01')!.value, 8800)
   assert.equal(day('sleep_total', '2026-12-01')!.value, 410)
   // Manual entries fill only days with no device value.
   const steps = withManual(r, 'c', 'steps', new Map([['2026-12-01', 1], ['2026-12-05', 5000]]))
-  assert.equal(steps.get('2026-12-01')!.value, 9000); assert.deepEqual([steps.get('2026-12-05')!.value, steps.get('2026-12-05')!.provider], [5000, 'manual'])
+  assert.equal(steps.get('2026-12-01')!.value, 8800); assert.deepEqual([steps.get('2026-12-05')!.value, steps.get('2026-12-05')!.provider], [5000, 'manual'])
 })
 
 test('provider scores and HRV stay with a single provider for the whole series', () => {
   const obs = [
     ...['01', '02', '03'].map((d) => o('c', `2026-12-${d}`, 'hrv_rmssd', 'whoop', 60)),
-    ...['02', '03', '04'].map((d) => o('c', `2026-12-${d}`, 'hrv_rmssd', 'oura', 30)),
-    o('c', '2026-12-05', 'hrv_rmssd', 'oura', 31), o('c', '2026-12-06', 'recovery_score', 'whoop', null),
+    ...['02', '03', '04'].map((d) => o('c', `2026-12-${d}`, 'hrv_rmssd', 'apple_health', 30)),
+    o('c', '2026-12-05', 'hrv_rmssd', 'apple_health', 31), o('c', '2026-12-06', 'recovery_score', 'whoop', null),
   ]
   const r = resolve(obs)
   const h = r.get('c')!.get('hrv_rmssd')!
-  assert.deepEqual([...h.values()].map((d) => d.provider), ['oura', 'oura', 'oura', 'oura'], 'the provider with most days, never a mix')
+  assert.deepEqual([...h.values()].map((d) => d.provider), ['apple_health', 'apple_health', 'apple_health', 'apple_health'], 'the provider with most days, never a mix')
   assert.equal(h.get('2026-12-01'), undefined)
   assert.equal(r.get('c')!.get('recovery_score')!.get('2026-12-06')!.quality, 'unscored')
 })
@@ -202,7 +191,7 @@ test('weekly figures compare with the week before and flag incomplete data; the 
   const obs: Obs[] = []
   for (let i = 0; i < 14; i++) {
     const d = `2026-12-${String(i + 1).padStart(2, '0')}`
-    if (i !== 9 && i !== 10 && i !== 11) obs.push(o('c', d, 'steps', 'garmin', i < 7 ? 6000 : 9000))
+    if (i !== 9 && i !== 10 && i !== 11) obs.push(o('c', d, 'steps', 'apple_health', i < 7 ? 6000 : 9000))
     obs.push(o('c', d, 'sleep_total', 'whoop', i < 7 ? 420 : 390))
     obs.push(o('c', d, 'recovery_score', 'whoop', i < 7 ? 70 : 60))
   }
