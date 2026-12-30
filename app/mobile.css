@@ -9,9 +9,10 @@
 
   /* ---------- colour and type ---------- */
   .app.client {
-    --bg: light-dark(#f7f9f8, #0d1012); --card: light-dark(#ffffff, #191e21); --raise: light-dark(#eef2f0, #20262a); --elev: light-dark(#ffffff, #20262a);
+    --bg: light-dark(#f8f7f3, #0d1012); --card: light-dark(#ffffff, #191e21); --raise: light-dark(#efede6, #20262a); --elev: light-dark(#ffffff, #20262a);
     --ink: light-dark(#141a18, #f6f8f7); --ink2: light-dark(#46514d, #c9d0d3); --mut: light-dark(#56615d, #a5aeb3);
-    --line: light-dark(#dfe5e2, #2a3033); --line2: light-dark(#c3ccc8, #3c4448); --div: var(--line); --grid: var(--line); --axis: var(--line2);
+    --line: light-dark(#e3e0d7, #2a3033); --line2: light-dark(#cbc8bd, #3c4448);
+    --deep: light-dark(#161b1a, #1a2022); --div: var(--line); --grid: var(--line); --axis: var(--line2);
     --acc: var(--ph-acc, light-dark(#047857, #62e3b1)); --onacc: var(--ph-onacc, light-dark(#ffffff, #08291f)); --work: var(--ph-work, light-dark(#e6f3ee, #172824));
     --em: var(--acc) !important; --em-hi: var(--acc) !important; --em-ink: var(--acc) !important; --onem: var(--onacc) !important; --brand: var(--acc) !important; --up: var(--acc) !important;
     --btn: var(--acc) !important; --onbtn: var(--onacc) !important; --action: var(--acc) !important; --action-hi: var(--acc) !important; --s1: var(--acc) !important;
@@ -20,7 +21,14 @@
     --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --top: 0px; --tabs: calc(60px + env(safe-area-inset-bottom)); --side-pad: 18px;
     background: var(--bg); color: var(--ink); min-height: 100vh; min-height: 100dvh;
   }
-  body:has(.app.client) { background: light-dark(#f7f9f8, #0d1012); }
+  body:has(.app.client) { background: light-dark(#f8f7f3, #0d1012); }
+  /* The one dark surface, in both themes. It only ever carries the live thing: today's session, the set being logged
+     and the running rest. Everything inside reads its colours from here, with the coach's accent. */
+  .app.client :is(.tdeck, .deep) {
+    --ink: #f6f7f5; --ink2: #d3d9d6; --mut: #a9b2ae; --line: #2f3735; --line2: #4a5452; --raise: #232a28; --card: #232a28; --hover: rgb(255 255 255 / .06); --down: #f87171; --warn: #fbbf24;
+    --acc: var(--ph-deep, #34d399); --onacc: var(--ph-ondeep, #06251b); --em: var(--acc) !important; --btn: var(--acc) !important; --onbtn: var(--onacc) !important; --brand: var(--acc) !important;
+    background: var(--deep); color: var(--ink);
+  }
   html:has(.app.client) { scroll-padding: 16px 0 calc(76px + env(safe-area-inset-bottom)); }
   .app.client .content.content { padding: calc(12px + env(safe-area-inset-top)) var(--side-pad) calc(84px + env(safe-area-inset-bottom)); font-size: 16px; line-height: 22px; }
   .app.client h1 { font-size: 28px; line-height: 32px; letter-spacing: -.025em; font-weight: 700; }
@@ -82,17 +90,40 @@
   .dpmark i { position: absolute; left: 0; top: 4px; height: 4px; border-radius: 2px; background: var(--acc); }
 
   .app.client .hero { display: none; }
-  .wk { position: relative; overflow: hidden; margin: 0; padding: 16px; border-radius: 18px; background: var(--work); }
-  /* one fine linear texture, only here, kept clear of the words on small screens by fading out */
-  .wk::before { content: ''; position: absolute; top: 0; right: 0; width: 42%; height: calc(100% - 80px); opacity: .32; pointer-events: none;
-    background: repeating-linear-gradient(120deg, var(--acc) 0 1px, transparent 1px 8px); mask: linear-gradient(120deg, transparent 38%, #000 38.5%); -webkit-mask: linear-gradient(120deg, transparent 38%, #000 38.5%); }
-  .wk > * { position: relative; }
-  .app.client .wk .wk-e { margin: 0 0 6px; font-size: 13px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--acc); }
-  .app.client .content .wk .wk-t { margin: 0; font-size: 23px; line-height: 28px; letter-spacing: -.025em; overflow-wrap: anywhere; }
-  .app.client .wk .wk-m { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--ink2); font-variant-numeric: tabular-nums; }
-  .app.client .wk .wk-go { width: 100%; margin: 14px 0 0; min-height: 52px; font-size: 17px; }
-  .app.client .wk .wk-go.secondary { background: none; border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
-  .app.client .wk .wk-after { margin: 12px 0 0; font-size: 14px; line-height: 18px; color: var(--ink2); }
+  /* The top of Today runs edge to edge: the date, the week and today's session are one surface. */
+  .app.client .ctoday > .tdeck { display: grid; gap: 20px; margin: calc(-10px - env(safe-area-inset-top)) calc(var(--side-pad) * -1) 6px !important; padding: calc(10px + env(safe-area-inset-top)) var(--side-pad) 22px; }
+  .app.client .tdeck .hdate h1 { font-size: 20px; line-height: 26px; letter-spacing: -.015em; }
+  .app.client:has(.tdeck) .topbar .iconbtn { color: #f6f7f5; } .app.client:has(.tdeck) .topbar .avatar { background: #2b3331; color: #f6f7f5; }
+  .app.client .tdeck .hdate-t { gap: 0 8px; }
+
+  .wk { position: relative; margin: 0; }
+  .app.client .content .wk .wk-t { margin: 0; font-size: 32px; line-height: 36px; letter-spacing: -.03em; overflow-wrap: anywhere; }
+  .app.client .wk .wk-m { margin: 6px 0 0; font-size: 15px; line-height: 20px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .app.client .content .wk.empty { padding: 0; text-align: left; color: var(--ink); background: none; border: 0; } .app.client .content .wk.empty .wk-t { color: var(--ink); }
+  .wk .sline { margin-top: 18px; }
+  .app.client .wk .wk-line { display: flex; margin: 14px 0 0; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--ink); }
+  .app.client .wk .wk-go { width: 100%; margin: 18px 0 0; min-height: 54px; font-size: 17px; border-radius: 12px; }
+  .app.client .wk .wk-go.secondary { background: none; border-color: var(--line2); color: var(--ink); }
+  .app.client .wk .wk-after { margin: 12px 0 0; font-size: 14px; line-height: 18px; color: var(--mut); }
+  .wk-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-height: 44px; font-size: 16px; line-height: 22px; color: var(--ink2); text-decoration: none; } .wk-next strong { color: var(--ink); font-weight: 600; }
+  /* The same header inside a page (Train, Check-in) is a block, not the top of the screen. */
+  :is(.trainlead, .cklead) > .wk { padding: 18px 16px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .app.client .content :is(.trainlead, .cklead) > .wk .wk-t { font-size: 24px; line-height: 29px; }
+
+  /* One mark per set, grouped by exercise. Filled means logged. */
+  .sline { display: flex; gap: 8px; } .sline > span { display: flex; gap: 2px; flex: 1 1 0; min-width: 0; }
+  .sline i { flex: 1; height: 3px; min-width: 1px; border-radius: 1px; background: var(--line2); transition: background 180ms var(--ease); } .sline i.did { background: var(--acc); } .sline i.on { background: var(--ink); }
+
+  /* ---------- the coach's words ---------- */
+  .cnote { padding: 2px 0 6px; }
+  .app.client .content .cnote h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
+  .cnote-new { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--acc); } .cnote-new::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+  .cnote blockquote { margin: 8px 0 0; } .cnote blockquote a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; font-size: 19px; line-height: 27px; letter-spacing: -.012em; color: var(--ink2); text-decoration: none; overflow-wrap: anywhere; }
+  .cnote.new blockquote a { font-size: 22px; line-height: 30px; font-weight: 500; letter-spacing: -.018em; color: var(--ink); }
+  .app.client .cnote-m { margin: 8px 0 0; font-size: 14px; line-height: 19px; color: var(--mut); }
+  .cnote-go { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 16px; font-weight: 600; color: var(--acc); text-decoration: none; }
+  .app.client .ctoday:has(.cnote) > .cgrid { border-top: 1px solid var(--line); padding-top: 12px; }
+  .app.client .ctoday .tasklist:not(:has(> :not(.dk-only))) { display: none; }
 
   .app.client .cgrid { gap: 28px; }
   .app.client .dailycard { display: contents; }
@@ -122,7 +153,6 @@
   .app.client .taskrow { padding: 10px 0; min-height: 56px; grid-template-columns: 24px minmax(0, 1fr) 18px; gap: 14px; background: none; border-bottom: 1px solid var(--line); font-size: 16px; }
   .app.client .taskrow .taskicon { width: 24px; height: 24px; background: none; color: var(--mut); } .app.client .taskrow .taskicon .icon { width: 22px; height: 22px; }
   .app.client .taskrow .tasktext { font-size: 16px; line-height: 21px; } .app.client .taskrow .tasktext .muted { display: block; font-size: 14px; line-height: 18px; }
-  .planline { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 15px; line-height: 20px; color: var(--mut); text-decoration: none; }
 
   /* Sections on Today are lists under a heading, not boxes. */
   .app.client .ctoday .cside > .card { background: none; border: 0; border-radius: 0; padding: 0; }
@@ -173,7 +203,7 @@
   .dcal-d small { position: absolute; bottom: 1px; font-size: 10px; line-height: 11px; color: var(--mut); } .dcal-d.off { color: var(--mut); opacity: .55; }
   .dcal-d.today { box-shadow: inset 0 0 0 1.5px var(--line2); } .dcal-d[aria-current=date] { background: var(--acc); color: var(--onacc); box-shadow: none; } .dcal-d[aria-current=date] small { color: inherit; }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .csheet[open] { animation: none; } }
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .csheet[open], .aw-row.on, .aw-rest, .aw-row.did .aw-tick i { animation: none; } .aw-rest-l, .sline i { transition: none; } }
 
 /* ---------- Train ---------- */
 @media (max-width: 767px) {
@@ -200,8 +230,7 @@
   .aw-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; margin: 0 -10px 10px; }
   .app.client .aw-top h1 { margin: 0; text-align: center; font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 600; }
   .aw-x { all: unset; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); cursor: pointer; }
-  .aw-seg { display: flex; gap: 5px; } .aw-seg i { flex: 1; height: 4px; border-radius: 2px; background: var(--line2); } .aw-seg i.did { background: color-mix(in srgb, var(--acc) 45%, var(--line2)); } .aw-seg i.on { background: var(--acc); }
-  .aw-pos { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 6px; font-size: 14px; line-height: 18px; color: var(--mut); } .aw-n { color: var(--acc); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .aw-pos { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 6px; font-size: 14px; line-height: 18px; color: var(--mut); } .aw-n { color: var(--ink2); font-weight: 600; }
   .app.client .content .aw section > h2 { margin: 0; font-size: 28px; line-height: 32px; letter-spacing: -.03em; overflow-wrap: anywhere; }
   .app.client .aw .aw-rx { margin: 4px 0 0; font-size: 16px; line-height: 24px; color: var(--ink2); } .app.client .aw-meta { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--mut); }
   .aw-rir { all: unset; position: relative; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; } .aw-rir::after { content: ''; position: absolute; inset: -11px -8px; }
@@ -214,24 +243,67 @@
   .aw-panel { padding: 12px 0; border-bottom: 1px solid var(--line); } .aw-panel ul { margin: 6px 0; padding-left: 20px; font-size: 16px; line-height: 23px; color: var(--ink2); }
   .aw-link { all: unset; display: flex; align-items: center; min-height: 44px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--acc); cursor: pointer; } .aw-swap { margin: 8px 0; }
   .aw-warm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .aw-warm button { all: unset; display: grid; place-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line2); font-size: 15px; font-weight: 600; cursor: pointer; } .aw-warm [aria-pressed=true] { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
-  .app.client .aw-last { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--mut); }
-  .aw-grid { margin-top: 8px; }
-  .aw-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 48px; gap: 8px; align-items: center; padding: 4px 0; } .aw-grid.timed .aw-row { grid-template-columns: 34px minmax(0, 1fr) 48px; }
-  .aw-hd { font-size: 14px; line-height: 18px; font-weight: 600; color: var(--mut); text-align: center; }
-  .aw-s { display: grid; justify-items: center; font-size: 17px; font-weight: 600; color: var(--mut); } .aw-s small { font-size: 10px; line-height: 12px; font-weight: 500; white-space: nowrap; } .aw-row.on .aw-s { color: var(--acc); font-weight: 700; }
-  .app.client .aw-row input { min-height: 50px; padding: 0 4px; border: 1px solid transparent; border-radius: 10px; background: var(--card); text-align: center; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); box-shadow: none; -moz-appearance: textfield; appearance: textfield; }
+  .app.client .aw .aw-last { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; font-size: 14px; line-height: 20px; color: var(--mut); } button.aw-last { cursor: pointer; }
+  .aw-lastgo { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: var(--acc); }
+  .aw-row { display: grid; grid-template-columns: 26px 70px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; align-items: center; min-height: 48px; border-top: 1px solid var(--line); } .aw-grid.timed .aw-row { grid-template-columns: 26px 70px minmax(0, 1fr) 44px; }
+  .aw-hd { min-height: 26px; border-top: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--mut); text-align: center; } .aw-hd > :first-child { text-align: left; }
+  .aw-s { display: grid; font-size: 16px; font-weight: 600; color: var(--mut); } .aw-s small { font-size: 10px; line-height: 12px; font-weight: 500; white-space: nowrap; }
+  .aw-prev { font-size: 14px; color: var(--mut); text-align: center; white-space: nowrap; }
+  .app.client .aw-row input { min-height: 44px; padding: 0 2px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); box-shadow: none; -moz-appearance: textfield; appearance: textfield; }
   .aw-row input::-webkit-inner-spin-button, .aw-row input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } .app.client .aw-row input::placeholder { color: var(--mut); font-weight: 400; opacity: 1; }
-  .app.client .aw-row.on input { border-color: var(--line2); } .app.client .aw-row.did input { background: var(--work); color: var(--acc); } .app.client .aw-row input:focus { border-color: var(--acc); outline: 1px solid var(--acc); } .app.client .aw-row input[aria-invalid] { border-color: var(--down); }
-  .aw-tick { all: unset; display: grid; place-items: center; width: 48px; height: 48px; cursor: pointer; } .aw-tick i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--line2); color: transparent; box-sizing: border-box; } .aw-row.on .aw-tick i { border-color: var(--mut); } .aw-tick[aria-pressed=true] i { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
-  .app.client .aw-need { grid-column: 1 / -1; margin: 0 0 4px; font-size: 14px; color: var(--down); }
-  .aw-rest { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 6px 8px 6px 16px; border-radius: 16px; background: var(--work); font-size: 16px; font-weight: 600; } .aw-rest .icon, .aw-rest strong { color: var(--acc); } .aw-rest strong { flex: 1; text-align: center; font-size: 26px; line-height: 32px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; } .aw-rest button { all: unset; display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 0 6px; box-sizing: border-box; cursor: pointer; white-space: nowrap; }
-  .aw-next { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin-top: 14px; cursor: pointer; } .aw-next span { display: grid; } .aw-next small { font-size: 14px; line-height: 18px; color: var(--mut); } .aw-next strong { font-size: 17px; line-height: 23px; } .aw-next .icon { color: var(--mut); }
-  .aw-next.ready { padding: 8px 14px 8px 16px; border-radius: 12px; background: var(--acc); color: var(--onacc); } .aw-next.ready small, .aw-next.ready .icon { color: inherit; }
-  .app.client .aw-fin { width: 100%; min-height: 52px; margin: 16px 0 0; font-size: 17px; }
+  .app.client .aw-row:not(.on, .did) input { color: var(--ink2); font-weight: 500; }
+  .app.client .aw-row input:focus { border-color: var(--acc); outline: 1px solid var(--acc); background: var(--card); } .app.client .aw-row input[aria-invalid] { border-color: var(--down); }
+  .aw-tick { all: unset; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; } .aw-tick i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line2); color: transparent; box-sizing: border-box; transition: background 160ms, border-color 160ms; } .aw-tick[aria-pressed=true] i { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+  .aw-row.did .aw-tick i { animation: aw-in 180ms var(--ease); }
+
+  /* the set being done: the biggest numbers on the screen, and a press each way */
+  .aw-row.on { display: block; margin: 0 calc(var(--side-pad) * -1); padding: 10px var(--side-pad) 14px; background: var(--card); border-block: 1px solid var(--line); scroll-margin: 60px 0 calc(190px + env(safe-area-inset-bottom)); animation: aw-in 180ms var(--ease); } .aw-row.on + .aw-row { border-top: 0; }
+  @keyframes aw-in { from { opacity: .35; } }
+  .aw-cur { display: flex; align-items: center; gap: 8px; min-height: 44px; } .aw-cur strong { font-size: 17px; } .aw-cur small { font-size: 14px; color: var(--mut); }
+  .aw-use { all: unset; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-left: auto; font-size: 15px; color: var(--ink2); cursor: pointer; white-space: nowrap; } .aw-use b { font-weight: 600; color: var(--ink); } .aw-use i { font-style: normal; font-weight: 600; color: var(--acc); padding-left: 5px; }
+  .aw-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin-top: 4px; } .aw-grid.timed .aw-steps { max-width: 260px; }
+  .aw-step { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: stretch; border: 1px solid var(--line2); border-radius: 12px; }
+  .aw-step:focus-within { border-color: var(--acc); }
+  .aw-step button { all: unset; display: grid; place-items: center; min-height: 68px; color: var(--ink); cursor: pointer; } .aw-step button:active { background: var(--raise); } .aw-step button:first-child { border-radius: 11px 0 0 11px; } .aw-step button:last-child { border-radius: 0 11px 11px 0; }
+  .aw-step label { display: grid; align-content: center; margin: 0; text-align: center; } .aw-step label span { font-size: 13px; line-height: 16px; font-weight: 400; color: var(--mut); }
+  .app.client .aw-row.on .aw-step input { min-height: 44px; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.03em; padding: 0; } .app.client .aw-row.on .aw-step input::placeholder { font-size: 20px; letter-spacing: 0; }
+  .aw-row.on { container-type: inline-size; } .aw-step input { scroll-margin: 90px 0 calc(150px + env(safe-area-inset-bottom)); }
+  /* very narrow, or text zoomed up: one stepper per line, so no figure is cut off */
+  @container (max-width: 300px) { .aw-steps { grid-auto-flow: row; gap: 8px; } }
+  .app.client .aw-row.on .aw-step input:focus { border-color: transparent; outline: 0; background: none; }
+  .app.client .aw-need { grid-column: 1 / -1; margin: 6px 0 4px; font-size: 14px; color: var(--down); }
+
+  /* the dock: the next press is always under the thumb, and the rest clock runs above it */
+  .aw:has(.aw-dock) { padding-bottom: 150px; }
+  .app.client:has(.aw-dock) .nav, .app.client:has(.aw-dock) ~ .totop, .app.client:has(.aw-dock) .totop { display: none; }
+  .aw-dock { position: fixed; z-index: 24; inset: auto 0 var(--kb, 0px); display: grid; gap: 2px; padding: 12px var(--side-pad) calc(12px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
+  .aw-dock.kb { padding-block: 8px; border-radius: 0; }
+  .app.client .aw-dock .btn { width: 100%; min-height: 56px; margin: 0; font-size: 18px; } .app.client .aw-dock.kb .btn { min-height: 48px; }
+  .aw-rest { position: relative; display: flex; align-items: center; gap: 4px; min-height: 60px; padding-top: 4px; animation: aw-in 180ms var(--ease); }
+  .aw-rest-l { position: absolute; inset: 0 0 auto; height: 3px; border-radius: 1px; background: var(--acc); transform-origin: left; transition: scale 260ms linear; }
+  .aw-rest-t { flex: 1; display: flex; align-items: baseline; gap: 10px; font-size: 16px; color: var(--ink2); } .aw-rest strong { font-size: 36px; line-height: 44px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.035em; color: var(--ink); }
+  .aw-rest button { all: unset; box-sizing: border-box; display: grid; place-items: center; min-width: 60px; min-height: 48px; padding: 0 10px; font-size: 16px; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .aw-dock.kb .aw-rest { min-height: 48px; } .aw-dock.kb .aw-rest strong { font-size: 24px; line-height: 30px; }
+  .aw-next:not(.ready) { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; border-top: 1px solid var(--line); cursor: pointer; } .aw-next:not(.ready) span { display: grid; } .aw-next small { font-size: 14px; line-height: 18px; color: var(--mut); } .aw-next strong { font-size: 16px; line-height: 22px; font-weight: 600; } .aw-next:not(.ready) .icon { color: var(--mut); }
+  .aw-past { list-style: none; margin: 16px 0 0; padding: 0; } .aw-past li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 21px; } .aw-past li > :first-child { flex: none; color: var(--mut); } .aw-past li > :last-child { text-align: right; }
+
+  /* the demonstration has the screen to itself, whole, with the same rest clock under it */
+  .app.client .csheet.demo { inset: 0; height: 100dvh; max-height: none; border-radius: 0; background: var(--bg); } .csheet.demo .csheet-head { padding-top: calc(14px + env(safe-area-inset-top)); }
+  .csheet.demo .csheet-body { display: grid; grid-template-rows: minmax(0, 1fr); padding: 4px var(--side-pad) 10px; overflow: hidden; } .csheet.demo .csheet-foot { padding: 0; }
+  .demo-foot { display: grid; gap: 4px; padding: 12px var(--side-pad) calc(12px + env(safe-area-inset-bottom)); } .app.client .demo-foot .btn { min-height: 52px; background: none; border-color: var(--line2); color: var(--ink); }
+  .mp.mp-fit { max-width: none; height: 100%; margin: 0; gap: 8px; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; }
+  .mp-fit .mp-stage { width: auto; height: 100%; max-width: 100%; border-radius: 12px; } .mp-fit .mp-bar { justify-content: center; flex-wrap: nowrap; gap: 0; width: 100%; }
+  .app.client .csheet .mp-fit .mp-bar .btn { flex: 1 1 auto; min-height: 44px; padding: 0 4px; border-radius: 8px; margin: 0; border: 0; background: none; font-size: 14px; color: var(--ink2); white-space: nowrap; } .app.client .csheet .mp-fit .mp-bar .btn:first-child { color: var(--ink); min-width: 52px; font-weight: 700; } .app.client .csheet .mp-fit .mp-bar .btn.secondary[aria-pressed=true] { color: var(--acc); }
+  .app.client .mp-fit .mp-note { font-size: 13px; line-height: 17px; text-align: center; }
+  .csheet.demo .dvid { align-self: center; margin: 0; }
+
   .aw-ex { list-style: none; margin: 0 0 4px; padding: 0; } .aw-ex li { border-bottom: 1px solid var(--line); } .aw-ex button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; font-size: 16px; line-height: 21px; cursor: pointer; } .aw-ex-n { color: var(--mut); font-weight: 600; } .aw-ex-n .icon { color: var(--acc); display: block; } .aw-ex small { font-size: 14px; color: var(--mut); } .aw-ex [aria-current] { font-weight: 700; } .aw-ex [aria-current] .aw-ex-n { color: var(--acc); }
   .aw-again > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .app.client .aw-again .btn { padding: 0 8px; font-size: 15px; } .app.client .aw-again .bad { color: var(--down); }
   .app.client .csheet-msg:empty { display: none; } .app.client .aw-sum { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink2); } .aw-sum strong { color: var(--ink); }
-  .awdone { text-align: center; padding-top: 48px; } .awdone-i { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; background: var(--acc); color: var(--onacc); } .app.client .awdone .btn { width: 100%; margin-top: 10px; } .app.client .awdone .aw-meta { margin-bottom: 20px; }
+  .awdone { padding-top: 40px; } .app.client .awdone h1 { font-size: 32px; line-height: 36px; } .app.client .awdone .awdone-s { margin: 8px 0 20px; color: var(--ink2); }
+  .awdone-l { list-style: none; margin: 0; padding: 0; } .awdone-l li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); } .awdone-l li > span { display: grid; gap: 2px; } .awdone-l strong { font-size: 16px; line-height: 21px; font-weight: 600; } .awdone-l small { font-size: 14px; line-height: 19px; color: var(--mut); }
+  .awdone-l em { flex: none; display: inline-flex; align-items: center; gap: 3px; max-width: 42%; font-style: normal; font-size: 15px; font-weight: 600; text-align: right; color: var(--ink2); font-variant-numeric: tabular-nums; } .awdone-l em.up { color: var(--acc); }
+  .app.client .awdone .btn { width: 100%; margin-top: 10px; } .app.client .awdone .aw-meta { margin: 8px 0 14px; }
 }
 
 /* ---------- Check-in and Progress ---------- */
@@ -241,6 +313,8 @@
   .ckpage > div > * { margin: 0 !important; } .ckpage > div:first-child > .sectitle { display: none; }
   .ckpage > div:first-child > .skipcard { order: 1; } .ckpage > div:first-child > .tasklist { order: 2; } .ckpage:has(.skipcard) > div:first-child > .tasklist { margin-top: -21px !important; } .ckpage > div:last-child > .sectitle { order: 3; margin-top: 8px !important; } .ckpage > div:last-child > * { order: 4; }
   .ckpage > div:last-child > .wkfold { margin-top: -20px !important; }
+  .ckpage.reading > div:last-child > .wkfold.lead { order: 0; margin-top: 0 !important; border: 0; }
+  .app.client .wkfold.lead .fnote { font-size: 20px; line-height: 29px; letter-spacing: -.012em; } .app.client .wkfold.lead .fbody { font-size: 17px; line-height: 25px; } .app.client .wkfold.lead .wkfold-b strong { font-size: 20px; letter-spacing: -.015em; }
   .cklead:not(.open) > .cklead-in { display: none; } .app.client .cklead form.card { background: none; border: 0; padding: 0; margin: 0; border-radius: 0; } .app.client .cklead .ckdue { margin: 0 0 12px; }
   .app.client .checkstate { grid-template-columns: 28px minmax(0, 1fr); background: var(--work); border: 0; border-radius: 16px; } .app.client .checkstate .ci { width: 28px; height: 28px; background: none; color: var(--acc); }
   .app.client .checkstate p { color: var(--ink); }

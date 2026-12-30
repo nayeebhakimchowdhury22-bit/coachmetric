@@ -21,8 +21,14 @@ export const setRow = (p, n) => p.locator('.aw-row:not(.aw-hd)').nth(n - 1)
 export const logSet = async (p, n, { kg, reps }) => {
   if (kg !== undefined) await setRow(p, n).locator('input').first().fill(String(kg))
   await setRow(p, n).locator('input').last().fill(String(reps))
-  await setRow(p, n).locator('.aw-tick').click()
+  await tickSet(p, n)
 }
+// The set being done now is logged from the button at the foot of the screen; the others have their own tick.
+export const tickSet = async (p, n) => { const t = setRow(p, n).locator('.aw-tick'); if (await t.count()) await t.click(); else await p.locator('.aw-log').click() }
+// Below 1100px the reply opens from a button; does nothing when it is already on screen.
+export const openReply = async (p) => { const b = p.getByRole('button', { name: /^(Write|Continue) reply$/ }); await p.locator('form.composer').waitFor({ state: 'attached' }); if (await b.isVisible()) await b.click() }
+// Opens one optional part of the coach's reply (Saved replies, Weekly actions, Video message, Steps target).
+export const openPart = async (p, name) => { await openReply(p); const b = p.locator('.composer .extra h3 button', { hasText: name }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 export const finishWorkout = async (p) => {
   await p.locator('#aw-list').click()
   await p.locator('dialog[open]').getByRole('button', { name: 'Finish workout' }).click()

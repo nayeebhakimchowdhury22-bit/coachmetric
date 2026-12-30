@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
-import { finishWorkout, logRow, rowText, logSet, startCheckin } from './phone.mjs'
+import { finishWorkout, logRow, rowText, logSet, startCheckin, openPart, openReply } from './phone.mjs'
 import pg from 'pg'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
@@ -70,18 +70,19 @@ const c = await persona('coach'); let q = c.page
 await q.goto(B + '/home', { waitUntil: 'networkidle' }); await q.waitForURL(`**/coach/${ws}`)
 ok('coach review queue lists Avery', await q.getByText('Avery Example').first().isVisible())
 await shot(q, '04-coach-today')
-await q.getByRole('link', { name: 'Review', exact: true }).first().click()
+await q.getByRole('link', { name: /^Review / }).first().click()
 await q.waitForURL('**/review/**')
 await shot(q, '05-coach-review')
 const boxes = q.locator('form.composer .group input[type=checkbox]')
-await boxes.nth(0).check(); await boxes.nth(4).check()
-await q.locator('.actpick input[type=checkbox]').first().check()
+await openPart(q, 'Saved replies'); await boxes.nth(0).check(); await boxes.nth(4).check()
+await openPart(q, 'Weekly actions'); await q.locator('.actpick input[type=checkbox]').first().check()
 await q.getByText(/Draft saved at/).waitFor({ timeout: 8000 })
 ok('draft saves on its own', true)
 // Leave and come back: the draft is still there.
 await q.reload({ waitUntil: 'networkidle' })
 ok('draft resumes after leaving', (await q.locator('form.composer input[type=checkbox]:checked:not(.nextpick)').count()) === 3 && await q.getByText('Draft in progress').isVisible())
 await shot(q, '05b-coach-review-draft')
+await openReply(q)
 const sendBtn = q.getByRole('button', { name: 'Send to client' })
 await sendBtn.dblclick()
 await q.waitForURL(`**/coach/${ws}/checkins`)
@@ -114,7 +115,7 @@ ok('client list shows both clients', (await q.getByText('Avery Example').isVisib
 // ---- client logs a workout, offline first ----
 await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
 await shot(p, '08-client-train')
-await p.locator('.wk-go').click(); await p.locator('.aw-tick').first().waitFor()
+await p.locator('.wk-go').click(); await p.locator('.aw-row').first().waitFor()
 await logSet(p, 1, { reps: 8 })
 await a.ctx.setOffline(true)
 await finishWorkout(p)
@@ -123,7 +124,7 @@ await a.ctx.setOffline(false)
 await p.getByRole('button', { name: 'Save workout' }).click()
 await p.getByText('Workout saved').waitFor()
 await p.goto(`${B}/c/${ws}/train`, { waitUntil: 'networkidle' })
-await p.locator('.wk-go').click(); await p.locator('.aw-tick').first().waitFor()
+await p.locator('.wk-go').click(); await p.locator('.aw-row').first().waitFor()
 await logSet(p, 1, { reps: 8 }); await finishWorkout(p) // a deliberate second, new workout
 await p.getByText('Workout saved').waitFor()
 const n = (await db.query('select count(*)::int n, count(distinct client_request_id)::int r from public.workout_logs')).rows[0]

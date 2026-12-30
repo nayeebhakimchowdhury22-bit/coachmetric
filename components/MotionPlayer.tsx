@@ -7,7 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // state outside itself, so opening it mid-workout leaves the logger, its timer and its typed sets alone.
 type Msg = { type: 'ready' } | { type: 'error' } | { type: 'state'; playing: boolean; phase: number }
 
-export function MotionPlayer({ ws, asset, name, compact = false, autoStart = false }: { ws: string; asset: string; name: string; compact?: boolean; autoStart?: boolean }) {
+export function MotionPlayer({ ws, asset, name, compact = false, autoStart = false, stage = false }: { ws: string; asset: string; name: string; compact?: boolean; autoStart?: boolean
+  // In its own full-height sheet: the figure fills the space it has, whole, and the sheet's own button closes it.
+  stage?: boolean }) {
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
@@ -99,7 +101,7 @@ export function MotionPlayer({ ws, asset, name, compact = false, autoStart = fal
     )
   }
   return (
-    <div className={`mp${compact ? ' mp-compact' : ''}`} ref={box} role="group" aria-label={`${name} demonstration`}>
+    <div className={`mp${compact ? ' mp-compact' : ''}${stage ? ' mp-fit' : ''}`} ref={box} role="group" aria-label={`${name} demonstration`}>
       <div className="mp-stage">
         {broken ? (
           <p className="mp-broken" role="status">This demonstration can&apos;t be shown right now. Follow the written cues instead.</p>
@@ -112,12 +114,12 @@ export function MotionPlayer({ ws, asset, name, compact = false, autoStart = fal
         <button type="button" className="btn small" disabled={!ready || broken} aria-pressed={playing}
           onClick={() => { if (playing) send({ type: 'pause' }); else send({ type: 'play' }) }}>{playing ? 'Pause' : 'Play'}</button>
         <button type="button" className="btn secondary small" disabled={!ready || broken} aria-pressed={slow}
-          onClick={() => { const v = !slow; setSlow(v); send({ type: 'rate', value: v ? 0.5 : 1 }) }}>{slow ? 'Slow motion on' : 'Slow motion'}</button>
+          onClick={() => { const v = !slow; setSlow(v); send({ type: 'rate', value: v ? 0.5 : 1 }) }}>{stage ? 'Slow motion' : slow ? 'Slow motion on' : 'Slow motion'}</button>
         <button type="button" className="btn secondary small" disabled={!ready || broken} aria-pressed={loop}
-          onClick={() => { const v = !loop; setLoop(v); send({ type: 'loop', value: v }) }}>{loop ? 'Loop on' : 'Loop off'}</button>
+          onClick={() => { const v = !loop; setLoop(v); send({ type: 'loop', value: v }) }}>{stage ? 'Loop' : loop ? 'Loop on' : 'Loop off'}</button>
         <button type="button" className="btn secondary small" disabled={!ready || broken} onClick={() => { send({ type: 'seek', value: 0 }); if (playing) send({ type: 'play' }) }}>Restart</button>
         <button type="button" className="btn secondary small" disabled={broken} aria-pressed={full} onClick={toggleFull}>{full ? 'Exit full screen' : 'Full screen'}</button>
-        <button type="button" className="link small" onClick={close}>Close</button>
+        {stage ? null : <button type="button" className="link small" onClick={close}>Close</button>}
       </div>
       <p className="small muted mp-note">{slow ? 'Half speed. ' : ''}Illustration of the movement. Your coach&apos;s cues come first.</p>
     </div>

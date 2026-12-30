@@ -7,6 +7,7 @@ import { chromium } from 'playwright'
 import fs from 'node:fs'
 import pg from 'pg'
 import { seedRoster } from './seed-roster.mjs'
+import { openPart } from './phone.mjs'
 const { ws, cookies } = JSON.parse(fs.readFileSync('/tmp/e2e-sessions.json', 'utf8'))
 const db = new pg.Pool({ host: '/tmp/pg', port: 54329, user: 'postgres', database: 'cm_e2e' })
 const B = 'http://localhost:3000'
@@ -107,6 +108,7 @@ const wk = await n('select count(*) from public.workout_logs where client_id = $
 ok('day by day: workouts on the days they were logged', (await q.locator('.weekgrid .wkname').count()) === wk)
 
 const changed = q.locator('section', { has: q.getByRole('heading', { name: 'What changed' }) })
+await changed.locator('.alldiff > summary').click()
 const movedN = await q.locator('table.answers tr.moved').count()
 ok('answers that moved are marked in the table and listed first', movedN === (await changed.locator('.changelist').first().locator('li').count()) || (movedN === 0 && await changed.getByText('Every answer is the same as last week.').isVisible()))
 ok('unchanged answers are folded away', movedN === 0 || (await changed.locator('details.samelist').count()) === 1)
@@ -117,7 +119,8 @@ await q.screenshot({ path: `${shots}/67-review.png` })
 await q.screenshot({ path: `${shots}/68-review-full.png`, fullPage: true })
 
 // 4. Reply panel: filter, what the client will read, remove, save shortcut, buttons always in view.
-const filter = q.getByRole('searchbox', { name: 'Filter messages' })
+await openPart(q, 'Saved replies')
+const filter = q.getByRole('searchbox', { name: 'Search saved replies' })
 await filter.fill('sleep')
 const visible = await q.locator('form.composer .group label.check:visible').allInnerTexts()
 ok('filter narrows the messages', visible.length > 0 && visible.every((t) => /sleep/i.test(t)) && visible.length < (await q.locator('form.composer .group label.check').count()), visible.join(' | '))
@@ -127,7 +130,7 @@ await filter.fill('')
 const boxes = q.locator('form.composer .group input[type=checkbox]')
 const b2 = (await q.locator('form.composer .group label.check').nth(2).innerText()).trim(), b0 = (await q.locator('form.composer .group label.check').nth(0).innerText()).trim()
 await boxes.nth(2).check(); await boxes.nth(0).check()
-ok('the client’s view lists the messages in the order picked', JSON.stringify(await q.locator('.replyprev li span').allInnerTexts()) === JSON.stringify([b2, b0]))
+ok('the client’s view lists the messages in the order picked', JSON.stringify(await q.locator('.replyprev ol li > span').allInnerTexts()) === JSON.stringify([b2, b0]))
 await q.keyboard.press('Control+s')
 ok('Ctrl+S saves the draft straight away', await q.getByText(/Draft saved at/).waitFor({ timeout: 1200 }).then(() => true, () => false))
 const saved = await one('select template_ids from public.review_drafts where checkin_id = $1', [pick.id])
@@ -174,7 +177,17 @@ for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['tablet', { w
   ok(`${name}: no page scrolls sideways`, !bad.length, bad.join(', '))
   await go(p, `/review/${all[0]}`)
   if (name === 'phone') {
-    ok('phone: the reply comes after the week, reachable from the section links', await p.locator('.jumpnav a', { hasText: 'Your reply' }).isVisible())
+    // The reply is one button away wherever you are; it opens on its own and closing it returns to the same place.
+    const write = p.locator('.writebar .btn')
+    ok('phone: Write reply is in view from the top', await write.isVisible() && !(await p.locator('form.composer').isVisible()))
+    await p.evaluate(() => window.scrollTo(0, 900)); const at = await p.evaluate(() => window.scrollY)
+    await write.click()
+    ok('phone: it opens on the message, with the page behind out of reach', await p.evaluate(() => document.activeElement?.tagName === 'TEXTAREA' && document.querySelector('.reviewmain').inert && document.querySelector('.nav').closest('[inert]') !== null))
+    await p.locator('form.composer textarea').fill('Half a thought')
+    await p.keyboard.press('Escape')
+    ok('phone: closing goes back to the same place, focus on the button', (await p.evaluate(() => window.scrollY)) === at && await write.evaluate((e) => e === document.activeElement) && !(await p.evaluate(() => document.querySelector('.reviewmain').inert)))
+    ok('phone: the words are kept', (await write.innerText()).trim() === 'Continue reply' && (await p.locator('form.composer textarea').inputValue()) === 'Half a thought')
+    await p.getByText(/Draft saved at/).waitFor({ state: 'attached', timeout: 8000 })
     await p.screenshot({ path: `${shots}/69-review-phone.png`, fullPage: true })
   }
   await p.context().close()

@@ -64,3 +64,18 @@ popovers, drawers and dialogs.
   `dialog.dlg`; `.toast`; `.sk` skeletons; `EmptyState`.
 - Charts: `components/charts/Series.tsx`, `AdherenceChart`, `Sparkline` — lines, no area fills,
   `--s1` emerald for the focus series, `--s2` blue for comparison.
+
+## The connected journey (30 Dec 2026)
+The first pass of a stronger look, on coach Today, check-in review, client Today and the workout screen. The rest of
+the app still uses the sections above and picks up only the new sidebar and background.
+
+- **One dark surface.** `.tdeck` and `.deep` (deep charcoal, `--deep`) hold only what is live: today's session, and the
+  rest timer and log button during a workout. Everything else is warm off-white with hairlines.
+- **The line.** `components/charts/Trace.tsx` draws records as straight segments with one end dot, like the mark. A
+  missing day is a gap, never a zero. `SetLine` is one mark per set.
+- **Sidebar.** One neutral rail in both themes; the current page is a solid row with a short brand mark.
+- **Highlights.** `lib/app/highlights.ts` picks at most three changes for a check-in. "Improved" and "slipped" are used
+  only for built-in questions; daily averages need four entries in both weeks. `outcome.ts` compares a workout only
+  with the last time each exercise was logged.
+- **Reply.** The coach's own words come first; saved replies, weekly actions, video and steps are `Extra` rows. Below
+  1100px it opens full screen from "Write reply" and closing returns to the same place on the page.

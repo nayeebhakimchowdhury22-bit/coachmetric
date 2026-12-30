@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { brandStyle, brandTheme, businessIdentity, contrast, inkOn, MIN_TEXT, normHex, PHONE_SURFACES, phoneAccent, ratioText, SURFACES } from './brand.ts'
+import { brandStyle, brandTheme, businessIdentity, contrast, inkOn, MIN_TEXT, normHex, PHONE_SURFACES, DEEP, phoneAccent, ratioText, SURFACES } from './brand.ts'
 
 const reads = (c: string, mode: 'light' | 'dark') => Math.min(contrast(c, SURFACES[mode].bg), contrast(c, SURFACES[mode].card))
 
@@ -83,4 +83,12 @@ test('the phone accent follows the coach colour and reads on every phone surface
   const pink = phoneAccent('dark', '#ec4899').accent
   assert.ok(parseInt(pink.slice(1, 3), 16) > parseInt(pink.slice(3, 5), 16))
   assert.match(brandTheme('#ec4899').css['--ph-acc']!, /^light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)$/)
+})
+
+test('the accent on the deep charcoal surface reads for any coach colour', () => {
+  for (const c of ['#047857', '#1a3775', '#ec4899', '#facc15', '#111111', '#7c3aed']) {
+    const css = brandTheme(c).css
+    for (const d of DEEP) assert.ok(contrast(css['--ph-deep']!, d) >= MIN_TEXT, `${c} on ${d}`)
+    assert.ok(contrast(css['--ph-deep']!, css['--ph-ondeep']!) >= MIN_TEXT, `${c} button`)
+  }
 })

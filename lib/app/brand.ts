@@ -9,7 +9,7 @@ export const MIN_TEXT = 4.5
 
 // The app's own surfaces (globals.css --bg and --card) and ink colours, per theme.
 export const SURFACES = {
-  light: { bg: '#fafafa', card: '#ffffff' },
+  light: { bg: '#f8f7f4', card: '#ffffff' },
   dark: { bg: '#09090b', card: '#111113' },
 } as const
 const LIGHT_INK = '#ffffff'
@@ -103,9 +103,11 @@ function themeFor(mode: 'light' | 'dark', source: string): ThemeColours {
 // chosen day, the main action and completion marks. The accent is the coach's colour, moved only as far as it takes
 // to read on the page, on a card and on the workout surface, which is itself tinted with it.
 export const PHONE_SURFACES = {
-  light: { bg: '#f7f9f8', card: '#ffffff', tintBase: '#ffffff', tint: 0.09 },
+  light: { bg: '#f8f7f3', card: '#ffffff', tintBase: '#ffffff', tint: 0.09 },
   dark: { bg: '#0d1012', card: '#191e21', tintBase: '#14191b', tint: 0.12 },
 } as const
+// Today's session header, the set dock and the rest strip (app/mobile.css --deep), light and dark theme.
+export const DEEP = ['#161b1a', '#1a2022'] as const
 export type PhoneAccent = { accent: string; onAccent: string; workout: string }
 export function phoneAccent(mode: 'light' | 'dark', source: string): PhoneAccent {
   const s = PHONE_SURFACES[mode]
@@ -139,6 +141,9 @@ export function brandTheme(brand: string, darkAccent?: string | null): BrandThem
       '--heroink': hero,
       '--ph-acc': `light-dark(${pl.accent}, ${pd.accent})`,
       '--ph-onacc': `light-dark(${pl.onAccent}, ${pd.onAccent})`,
+      // On the deep charcoal surface (today's session, the rest dock) the dark-mode accent is used in both themes.
+      '--ph-deep': pd.accent,
+      '--ph-ondeep': pd.onAccent,
       '--ph-work': `light-dark(${pl.workout}, ${pd.workout})`,
     },
   }

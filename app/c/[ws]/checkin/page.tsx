@@ -19,8 +19,9 @@ export const dynamic = 'force-dynamic'
 
 const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export default async function ClientCheckin({ params }: { params: Promise<{ ws: string }> }) {
+export default async function ClientCheckin({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ reply?: string }> }) {
   const { ws } = await params
+  const { reply } = await searchParams
   const { supabase, today, client, workspace } = await loadMyClient(ws)
   const lastWeek = addDays(weekStart(today), -7)
   // The check-in open now: last week's, or this week's on a Sunday for clients whose check-in day is Sunday.
@@ -74,6 +75,8 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
 
   // The newest reply is open on a phone; older weeks are dated rows.
   const latest = history.data?.find((h) => (Array.isArray(h.checkin_reviews) ? h.checkin_reviews.length : h.checkin_reviews))?.id ?? history.data?.[0]?.id
+  // Opened from the coach's note on Today: that reply comes first on a phone, ahead of the next form.
+  const reading = !!reply && !!history.data?.some((h) => h.id === reply && (Array.isArray(h.checkin_reviews) ? h.checkin_reviews.length : h.checkin_reviews))
   const dayText = `Your check-in day is ${dayName(day)}. This one ${dueDate(open, day) < today ? 'was due on' : 'is due'} ${dueDate(open, day) === today ? 'today' : dueLabel(open)}.`
   const now = daily.strip[daily.strip.length - 1]!
   const state = (icon: Parameters<typeof Icon>[0]['name'], text: string) => (
@@ -82,7 +85,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   return (
     <>
       <PageHeader title="Check-in" sub="Log a little every day, and answer your coach's questions once a week." />
-      <div className="cols2 ckpage">
+      <div className={`cols2 ckpage${reading ? ' reading' : ''}`}>
       <div>
       {!client.archived_at && now.of ? (
         <div className="tasklist" style={{ marginBottom: 14 }}>
@@ -121,7 +124,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       {history.data?.map((h) => {
         const review = Array.isArray(h.checkin_reviews) ? h.checkin_reviews[0] : h.checkin_reviews
         return (
-          <WeekFold key={h.id} title={`Week of ${label(h.week_start)}`} status={review ? 'Feedback' : 'Waiting for coach'} startOpen={h.id === latest || (!!review && !review.acknowledged_at)}>
+          <WeekFold key={h.id} title={`Week of ${label(h.week_start)}`} status={review ? 'Feedback' : 'Waiting for coach'} lead={reading && h.id === reply} startOpen={reading ? h.id === reply : h.id === latest || (!!review && !review.acknowledged_at)}>
             <div className="spread dk-only">
               <strong>Week of {label(h.week_start)}</strong>
               {review ? <span className="sbadge reviewed">Feedback</span> : <span className="sbadge pending">Waiting for coach</span>}
