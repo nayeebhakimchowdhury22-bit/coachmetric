@@ -18,6 +18,10 @@ export function openWeek(today: string, day: number): string {
   return day === 7 && addDays(monday, 6) === today ? monday : addDays(monday, -7)
 }
 
+// A client owes a check-in for a week only if they had joined by the Sunday that ends it. Same rule as the reminder
+// emails, the coach's "Not in yet" list and the calendar.
+export const joinedBy = (joined: string, week: string) => joined <= addDays(week, 6)
+
 // Where a client's check-in stands today. `settled` says whether a week was sent or agreed as a skip.
 // Before the check-in day comes round, the open check-in is still upcoming, not due.
 export function checkinState(today: string, day: number, joined: string, settled: (week: string) => boolean): { due: boolean; week: string; on: string } {

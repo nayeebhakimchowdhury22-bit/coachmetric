@@ -55,7 +55,8 @@ await f.nth(6).locator('.scalerow label').nth(2).click()
 await d.getByRole('button', { name: 'Send my answers' }).click(); await d.waitForURL('**?intake=done')
 ok('intake completed', (await db.query("select count(*)::int n from public.intake_submissions s join public.client_profiles c on c.id = s.client_id where c.display_name = 'Dana Example'")).rows[0].n === 1)
 
-// 4. Weekly check-in.
+// 4. Weekly check-in. Dana joined in an earlier week, so last week's is open (someone who joined today owes nothing yet).
+await db.query("update public.client_profiles set created_at = now() - interval '10 days' where display_name = 'Dana Example'")
 await d.goto(`${B}/c/${ws}/checkin`, { waitUntil: 'networkidle' })
 await startCheckin(d)
 const cf = d.locator('form', { has: d.getByRole('button', { name: 'Send to my coach' }) }).locator('fieldset')

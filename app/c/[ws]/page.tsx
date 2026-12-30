@@ -5,7 +5,7 @@ import { TIERS, ruleText } from '@/lib/app/habits'
 import Link from 'next/link'
 import { loadMyClient, isoDate } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
-import { dayName as weekdayName, dueDate, openWeek } from '@/lib/app/checkin-day'
+import { dayName as weekdayName, dueDate, joinedBy, openWeek } from '@/lib/app/checkin-day'
 import { MetricDay } from './MetricDay'
 import { loadDailyCheckin } from '@/lib/app/daily-checkin'
 import { DayPicker } from '@/components/client/DayPicker'
@@ -80,6 +80,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     .find((p) => p.s && p.s.id !== doneToday?.id) ?? null
   const next = plannedToday?.s ?? nextSession(planSessions, last && last.version_id === plan.data?.version_id ? last.session_id : null)
   const archived = !!client.archived_at
+  const checkinOpen = !lastCheckin.data && joinedBy(client.joined, ckWeek)
   const days7 = new Set((recent.data ?? []).map((r) => r.local_date)).size
   const first = client.display_name.split(/\s+/)[0]
   const isToday = date === today
@@ -97,7 +98,7 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
     : unread.data?.length ? (hasVideo
       ? { kind: 'feedback', eyebrow: 'From your coach', title: 'Your coach sent you a video', sub: 'A video reply to your check-in, with what to focus on next.', href: `/c/${ws}/checkin`, cta: 'Watch video', icon: 'video' }
       : { kind: 'feedback', eyebrow: 'From your coach', title: 'Your feedback is ready', sub: 'Your coach replied to your check-in.', href: `/c/${ws}/checkin`, cta: 'Read feedback', icon: 'mail' })
-    : !lastCheckin.data ? { kind: 'checkin', eyebrow: 'Weekly check-in', title: 'Your weekly check-in is ready', sub: `${ckDue === today ? 'Due today' : ckDue > today ? `Due on ${weekdayName(ckDay)}` : `Was due on ${weekdayName(ckDay)}`}. It takes about a minute.`, href: `/c/${ws}/checkin`, cta: 'Complete check-in', icon: 'clipboard' }
+    : checkinOpen ? { kind: 'checkin', eyebrow: 'Weekly check-in', title: 'Your weekly check-in is ready', sub: `${ckDue === today ? 'Due today' : ckDue > today ? `Due on ${weekdayName(ckDay)}` : `Was due on ${weekdayName(ckDay)}`}. It takes about a minute.`, href: `/c/${ws}/checkin`, cta: 'Complete check-in', icon: 'clipboard' }
     : doneToday ? { kind: 'done', eyebrow: 'Done today', title: doneToday.name, sub: next ? `Next up: ${next.name}.` : 'Nice work.', href: `/c/${ws}/train`, cta: 'See your workout', icon: 'checkCircle' }
     : usesCalendar && !plannedToday ? { kind: 'rest', eyebrow: 'Rest day', title: 'Nothing planned today', sub: laterThisWeek && laterName ? `Next: ${laterName} on ${new Date(laterThisWeek.local_date! + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}.` : 'Recover well. Your next session will show here.', href: null, cta: null, icon: 'moon' }
     : next ? { kind: 'next', eyebrow: 'Next session', title: next.name, sub: `${exCount(next)} exercises. Open it when you're ready.`, href: `/c/${ws}/train?session=${next.id}`, cta: 'Start workout', icon: 'dumbbell' }
@@ -217,13 +218,13 @@ export default async function ClientToday({ params, searchParams }: { params: Pr
 
         </div>
         <div className="cside">
-          {(!intake.data && !archived) || unread.data?.length || newMsgs || (forms.length && !archived) || (!lastCheckin.data && !archived) ? (
+          {(!intake.data && !archived) || unread.data?.length || newMsgs || (forms.length && !archived) || (checkinOpen && !archived) ? (
             <div className="tasklist" aria-label="To do">
               {!intake.data && !archived ? <TaskRow href={`/c/${ws}/intake`} icon="edit" className="intakecta" title="Tell your coach about you." sub="A few quick starting questions, about two minutes." /> : null}
               {!archived ? forms.map((f) => <TaskRow key={f.id} href={`/c/${ws}/forms/${f.id}`} icon="clipboard" tone="em" title={`${f.questionnaires?.name ?? 'Form'}.`} sub="Your coach sent you this form to fill in." />) : null}
               {newMsgs ? <TaskRow href={`/c/${ws}/messages`} icon="message" tone="em" title={newMsgs === 1 ? 'New message from your coach.' : `${newMsgs} new messages from your coach.`} sub="Tap to read." /> : null}
               {unread.data?.length ? <TaskRow className={hero.kind === 'feedback' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon={hasVideo ? 'video' : 'mail'} tone="em" title={hasVideo ? 'Your coach sent you a video.' : 'Your coach sent feedback.'} sub={hasVideo ? 'Tap to watch it.' : 'Tap to read it.'} /> : null}
-              {!lastCheckin.data && !archived ? <TaskRow className={hero.kind === 'checkin' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon="clipboard" title={hero.kind === 'checkin' ? 'Your weekly check-in is ready.' : "Last week's check-in is ready."} sub={hero.kind === 'checkin' ? `${ckDue === today ? 'Due today.' : ckDue > today ? `Due on ${weekdayName(ckDay)}.` : `Was due on ${weekdayName(ckDay)}.`}` : 'It takes about a minute.'} /> : null}
+              {checkinOpen && !archived ? <TaskRow className={hero.kind === 'checkin' ? 'ph-only' : undefined} href={`/c/${ws}/checkin`} icon="clipboard" title={hero.kind === 'checkin' ? 'Your weekly check-in is ready.' : "Last week's check-in is ready."} sub={hero.kind === 'checkin' ? `${ckDue === today ? 'Due today.' : ckDue > today ? `Due on ${weekdayName(ckDay)}.` : `Was due on ${weekdayName(ckDay)}.`}` : 'It takes about a minute.'} /> : null}
             </div>
           ) : null}
 

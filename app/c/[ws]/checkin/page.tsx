@@ -1,6 +1,6 @@
 import { loadMyClient } from '@/lib/app/context'
 import { addDays, weekStart } from '@/lib/domain/dates'
-import { dayName, dueDate, openWeek } from '@/lib/app/checkin-day'
+import { dayName, dueDate, joinedBy, openWeek } from '@/lib/app/checkin-day'
 import { acknowledgeFeedback } from '@/app/actions/client'
 import { CheckinForm } from './CheckinForm'
 import { SkipForm } from './SkipForm'
@@ -62,8 +62,10 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
   const sentFor = (w: string) => !!history.data?.some((h) => h.week_start === w)
   const submitted = sentFor(open)
   const skippedOpen = skips.data?.some((x) => x.week_start === open && x.status === 'approved')
+  // Someone who has just joined owes nothing for the weeks before: their first check-in covers the week they joined.
+  const isNew = !joinedBy(client.joined, open)
   const skipWeeks = [
-    ...(!sentFor(lastWeek) ? [{ value: lastWeek, label: `Week of ${label(lastWeek)} (last week)` }] : []),
+    ...(!sentFor(lastWeek) && joinedBy(client.joined, lastWeek) ? [{ value: lastWeek, label: `Week of ${label(lastWeek)} (last week)` }] : []),
     ...(!sentFor(thisWeek) ? [{ value: thisWeek, label: `Week of ${label(thisWeek)} (this week)` }] : []),
   ]
 
@@ -93,6 +95,7 @@ export default async function ClientCheckin({ params }: { params: Promise<{ ws: 
       {client.archived_at ? <p className="card notice">Check-ins are paused for your account.</p>
         : submitted ? state('checkCircle', `Your check-in for the week of ${label(open)} is done. The next one is due on ${dueLabel(addDays(open, 7))}.`)
         : skippedOpen ? state('calendar', `Your coach agreed you can skip the week of ${label(open)}. The next check-in is due on ${dueLabel(addDays(open, 7))}.`)
+        : isNew ? state('calendar', `Your check-in day is ${dayName(day)}. Your first check-in is due on ${dueLabel(addDays(open, 7))}, for the week of ${label(addDays(open, 7))}.`)
         : <CheckinLead title={`Week of ${label(open)}`} late={dueDate(open, day) < today} due={dayText}>
             <p className="small muted ckdue dk-only">{dayText}</p>
             <CheckinForm ws={ws} week={open} weekLabel={label(open)} questions={form} />
