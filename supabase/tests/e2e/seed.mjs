@@ -32,6 +32,8 @@ for (const [k, name] of [['avery', 'Avery Example'], ['blake', 'Blake Example']]
 }
 // They joined last week (on its Sunday), so last week's check-in is open to them. Joining today would ask for nothing yet.
 await q(`update public.client_profiles set created_at = (app.local_today($1) - extract(isodow from app.local_today($1))::int + time '12:00') at time zone 'Europe/London' where workspace_id = $1`, [ws])
+// Both joined before messages were on from the start, so their conversations begin switched off.
+await q('delete from public.message_threads where workspace_id = $1', [ws])
 // Some history for Avery: steps on a few days of the last two weeks (invented values).
 const avery = (await q("select id from public.client_profiles where display_name = 'Avery Example'")).rows[0].id
 for (const [off, v] of [[-9, 6200], [-8, 0], [-6, 9100], [-3, 7400], [-2, 8800]])

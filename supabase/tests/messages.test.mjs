@@ -36,6 +36,8 @@ before(async () => {
   for (const w of [WS, WX]) await su("insert into public.workspace_subscriptions (workspace_id, plan, status) values ($1, 'professional', 'trialing')", [w])
   M.coach = await member(WS, U.coach, 'owner'); await member(WX, U.other, 'owner')
   await client('c1', 'Ada Chat', WS); await client('c2', 'Bo Chat', WS); await client('x1', 'Cy Elsewhere', WX)
+  // As for clients who joined before messages were on from the start.
+  await su('delete from public.message_threads where workspace_id in ($1, $2)', [WS, WX])
 })
 after(() => pool.end())
 
@@ -111,4 +113,13 @@ test('the data download includes messages; erasure removes them', async () => {
   assert.ok('progress_photos' in e)
   await su("select app.erase_client($1, 'owner_erasure')", [C.c1])
   assert.equal((await su('select count(*)::int n from public.messages where client_id = $1', [C.c1])).rows[0].n, 0)
+})
+
+test('messages are on for a client who joins now, and stay as they were for everyone else', async () => {
+  const before = (await su('select client_id, enabled from public.message_threads where workspace_id = $1 order by client_id', [WS])).rows
+  await client('c9', 'New Chat', WS)
+  assert.ok(await send(U.c9, 'Hello, just joined'))
+  assert.deepEqual((await su('select client_id, enabled from public.message_threads where workspace_id = $1 and client_id <> $2 order by client_id', [WS, C.c9])).rows, before)
+  assert.equal(await onoff(U.coach, [C.c9], false), 1)
+  await assert.rejects(send(U.c9, 'Still there?'), /messaging_off/)
 })

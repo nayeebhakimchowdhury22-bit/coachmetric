@@ -35,7 +35,7 @@ export function MessagingBulk({ ws, activeIds, off }: { ws: string; activeIds: s
   const onCount = activeIds.length - off.length
   return (
     <div className="msgbulk">
-      <p className="small muted" style={{ margin: 0 }}>Messages are on for <strong>{onCount}</strong> of {activeIds.length} active {activeIds.length === 1 ? 'client' : 'clients'}. Each client can only write to you once you turn it on for them.</p>
+      <p className="small muted" style={{ margin: 0 }}>Messages are on for <strong>{onCount}</strong> of {activeIds.length} active {activeIds.length === 1 ? 'client' : 'clients'}. New clients can message you as soon as they join. You can turn messages off for anyone, here or on their profile.</p>
       {off.length ? (
         <form className="msgstart" onSubmit={(e) => { e.preventDefault(); if (pick) run([pick], true, `/coach/${ws}/messages/${pick}`) }}>
           <label htmlFor="cm-start" className="sr">Client</label>

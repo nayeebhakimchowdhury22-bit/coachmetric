@@ -7,7 +7,7 @@ import { Conversation } from '@/components/messages/Conversation'
 
 export const dynamic = 'force-dynamic'
 
-// The client's conversation with their coach (CM16). Off until the coach turns it on for this client.
+// The client's conversation with their coach (CM16). On from joining unless the coach has switched it off.
 export default async function ClientMessages({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params
   const { supabase, workspace, client } = await loadMyClient(ws)

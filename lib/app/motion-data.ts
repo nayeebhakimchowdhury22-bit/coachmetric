@@ -27,7 +27,7 @@ export async function requireMotionAdmin() {
   return supabase
 }
 
-type LibRow = { id: string; name: string; muscle_group: string; archived_at: string | null; workspace_id: string | null; catalogue_id: string | null; equipment_detail: string | null; animated?: boolean }
+type LibRow = { id: string; name: string; muscle_group: string; archived_at: string | null; workspace_id: string | null; catalogue_id: string | null; equipment_detail: string | null; aliases: string[] | null; animated?: boolean }
 
 // The exercises offered in the programme editor. The 1,500-movement catalogue is browsed on the Exercises page;
 // the editor offers the original built-ins, the workspace's own exercises, every catalogue movement with an approved
@@ -35,7 +35,7 @@ type LibRow = { id: string; name: string; muscle_group: string; archived_at: str
 // programme still shows its exercises). Exercises with an animation are marked. A catalogue name
 // that repeats another exercise's name carries its equipment, so the two can be told apart.
 export async function programmeLibrary(supabase: Client, ws: string): Promise<LibRow[]> {
-  const cols = 'id, name, muscle_group, archived_at, workspace_id, catalogue_id, equipment_detail'
+  const cols = 'id, name, muscle_group, archived_at, workspace_id, catalogue_id, equipment_detail, aliases'
   const [base, favs, used, motion] = await Promise.all([
     paged<LibRow>((a, b) => supabase.from('exercises').select(cols).is('catalogue_id', null).order('name').order('id').range(a, b)),
     paged<{ exercise_id: string }>((a, b) => supabase.from('exercise_favourites').select('exercise_id').order('exercise_id').range(a, b)),

@@ -8,7 +8,7 @@ import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
-// CM16. Conversations with clients. Nothing is on until the coach turns it on, per client or for everyone.
+// CM16. Conversations with clients. On for clients as they join; the coach can switch it off, per client or for everyone.
 export default async function CoachMessages({ params, searchParams }: { params: Promise<{ ws: string }>; searchParams: Promise<{ view?: string }> }) {
   const { ws } = await params
   const { view } = await searchParams
