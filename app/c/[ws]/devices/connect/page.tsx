@@ -48,7 +48,7 @@ export default async function Connect({ params, searchParams }: { params: Promis
           return (
             <Link key={x.key} className="wizopt" href={`${base}?provider=${x.key}&step=2`} aria-disabled={av !== 'available' ? 'true' : undefined} tabIndex={av !== 'available' ? -1 : undefined}>
               <ProviderMark provider={x.key} />
-              <span className="grow"><strong>{x.label}</strong><br /><span className="small muted">{av === 'available' ? x.device : av === 'native_app' ? 'Needs the CoachMetric phone app' : 'Coming soon'}</span></span>
+              <span className="grow"><strong>{x.label}</strong><br /><span className="small muted">{av === 'available' ? x.device : av === 'native_app' ? 'Needs the CoachMetric iPhone app' : 'Not switched on yet'}</span></span>
               <Icon name="chevron" size={18} />
             </Link>
           )

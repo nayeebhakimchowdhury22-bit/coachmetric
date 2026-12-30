@@ -4,7 +4,7 @@ import { env } from '@/lib/env'
 
 export const dynamic = 'force-dynamic'
 
-// Apple Health and Health Connect readings, sent by the CoachMetric phone app signed in as the client
+// Apple Health readings, sent by the CoachMetric iPhone app signed in as the client
 // (their own Supabase access token as a bearer token). The database checks the person, the connection,
 // what they chose to import, and every value's range; this route only checks the shape and size.
 const row = z.object({

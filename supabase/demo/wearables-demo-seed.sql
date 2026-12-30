@@ -4,8 +4,7 @@
 -- tokens are stored, and the sync job skips demo connections.
 --
 -- * Needs demo-seed.sql first: it uses the active demo clients (demo.client.NN@example.com), at least 20.
--- * 90 days per client, ending yesterday, across WHOOP, Oura, Garmin, Fitbit (Google Health), Apple Health
---   and Health Connect. Mixed activity levels; recovery improving for some and declining for others; gaps and
+-- * 90 days per client, ending yesterday, across WHOOP and Apple Health. Mixed activity levels; recovery improving for some and declining for others; gaps and
 --   missing days; two clients with two devices that overlap (the app picks one source per day, never adds);
 --   an expired connection, one needing reconnection, one failing to sync, one with a permission removed and
 --   one disconnected (history kept); several time zones; some days confirmed into the check-in from a
@@ -39,39 +38,35 @@ declare
   notice text := 'wear-2026-12';
   caps jsonb := '{
     "whoop": ["recovery_score","hrv_rmssd","resting_hr","sleep_total","sleep_efficiency","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration","workout_avg_hr","workout_energy","day_strain","total_energy"],
-    "oura": ["steps","active_energy","readiness_score","hrv_rmssd","resting_hr","sleep_total","sleep_efficiency","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration"],
-    "garmin": ["steps","active_energy","hrv_rmssd","resting_hr","sleep_total","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration","workout_avg_hr","weight"],
-    "google_health": ["steps","total_energy","hrv_rmssd","resting_hr","sleep_total","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration","weight"],
-    "apple_health": ["steps","active_energy","hrv_sdnn","resting_hr","sleep_total","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration","weight"],
-    "health_connect": ["steps","active_energy","hrv_rmssd","resting_hr","sleep_total","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration","weight"]}';
-  devname jsonb := '{"whoop":"WHOOP 5.0","oura":"Oura Ring 4","garmin":"Garmin Forerunner 265","google_health":"Pixel Watch 3","apple_health":"Apple Watch Series 10","health_connect":"Samsung Galaxy Watch7"}';
+    "apple_health": ["steps","active_energy","hrv_sdnn","resting_hr","sleep_total","sleep_rem","sleep_deep","sleep_light","sleep_awake","workout_duration","weight"]}';
+  devname jsonb := '{"whoop":"WHOOP 5.0","apple_health":"Apple Watch Series 10"}';
   -- One plan per client, in roster order: devices, connection state of the first device, time zone,
   -- recovery trend (-1 declining, 0 steady, 1 improving), activity level (steps base), sharing.
   plan jsonb := '[
     {"p":["whoop"],"tz":"Europe/London","tr":1,"steps":0,"share":"all"},
-    {"p":["garmin"],"tz":"Europe/London","tr":-1,"steps":11500,"share":"all"},
-    {"p":["oura"],"tz":"Europe/Dublin","tr":0,"steps":8200,"share":"all"},
-    {"p":["apple_health","garmin"],"tz":"Europe/London","tr":1,"steps":9600,"share":"all"},
-    {"p":["google_health"],"tz":"Europe/London","tr":-1,"steps":5200,"share":"all"},
+    {"p":["apple_health"],"tz":"Europe/London","tr":-1,"steps":11500,"share":"all"},
+    {"p":["whoop"],"tz":"Europe/Dublin","tr":0,"steps":8200,"share":"all"},
+    {"p":["apple_health","whoop"],"tz":"Europe/London","tr":1,"steps":9600,"share":"all"},
+    {"p":["apple_health"],"tz":"Europe/London","tr":-1,"steps":5200,"share":"all"},
     {"p":["whoop"],"st":"expired","tz":"Europe/London","tr":0,"steps":0,"share":"all"},
-    {"p":["health_connect"],"tz":"Asia/Dubai","tr":0,"steps":7400,"share":"all"},
-    {"p":["oura"],"tz":"America/New_York","tr":-1,"steps":6100,"share":"all"},
-    {"p":["garmin"],"tz":"Europe/London","tr":1,"steps":13200,"share":"none"},
+    {"p":["apple_health"],"tz":"Asia/Dubai","tr":0,"steps":7400,"share":"all"},
+    {"p":["whoop"],"tz":"America/New_York","tr":-1,"steps":6100,"share":"all"},
+    {"p":["apple_health"],"tz":"Europe/London","tr":1,"steps":13200,"share":"none"},
     {"p":["whoop","apple_health"],"tz":"Europe/London","tr":-1,"steps":10400,"share":"all"},
     {"p":["apple_health"],"tz":"Europe/Madrid","tr":0,"steps":4300,"share":"all"},
-    {"p":["google_health"],"st":"reconnect_required","tz":"Europe/London","tr":0,"steps":6800,"share":"all"},
+    {"p":["apple_health"],"st":"reconnect_required","tz":"Europe/London","tr":0,"steps":6800,"share":"all"},
     {"p":["whoop"],"tz":"Australia/Sydney","tr":1,"steps":0,"share":"all"},
-    {"p":["oura"],"tz":"Europe/London","tr":0,"steps":9100,"share":"all"},
-    {"p":["garmin"],"tz":"Europe/London","tr":0,"steps":7800,"share":"steps_sleep"},
+    {"p":["whoop"],"tz":"Europe/London","tr":0,"steps":9100,"share":"all"},
+    {"p":["apple_health"],"tz":"Europe/London","tr":0,"steps":7800,"share":"steps_sleep"},
     {"p":["apple_health"],"tz":"Europe/London","tr":-1,"steps":3600,"share":"all"},
-    {"p":["health_connect"],"tz":"Europe/London","tr":1,"steps":12100,"share":"all"},
+    {"p":["apple_health"],"tz":"Europe/London","tr":1,"steps":12100,"share":"all"},
     {"p":["whoop"],"st":"sync_failed","tz":"Europe/London","tr":-1,"steps":0,"share":"all"},
-    {"p":["google_health"],"tz":"America/Chicago","tr":1,"steps":8900,"share":"all"},
-    {"p":["oura"],"tz":"Europe/London","tr":0,"steps":6600,"share":"all"},
-    {"p":["garmin"],"st":"disconnected","tz":"Europe/London","tr":0,"steps":9800,"share":"all"},
+    {"p":["apple_health"],"tz":"America/Chicago","tr":1,"steps":8900,"share":"all"},
+    {"p":["whoop"],"tz":"Europe/London","tr":0,"steps":6600,"share":"all"},
+    {"p":["apple_health"],"st":"disconnected","tz":"Europe/London","tr":0,"steps":9800,"share":"all"},
     {"p":["apple_health"],"tz":"Europe/Berlin","tr":1,"steps":7100,"share":"all"},
     {"p":["whoop"],"st":"permission_required","tz":"Europe/London","tr":0,"steps":0,"share":"all"},
-    {"p":["garmin"],"tz":"Europe/London","tr":-1,"steps":10200,"share":"all"}]';
+    {"p":["apple_health"],"tz":"Europe/London","tr":-1,"steps":10200,"share":"all"}]';
   ids uuid[]; cid uuid; pl jsonb; prov text; tz text; st text; conn uuid; conns uuid[]; tr int; sbase numeric;
   i int; j int; k int; n int; d date; today date; first_day date; last_day date; t float; miss float; gap_from date; gap_to date;
   slp numeric; rec numeric; hrv numeric; rhr numeric; steps numeric; w0 numeric; wv numeric; wtr numeric; wo numeric;
@@ -113,7 +108,7 @@ begin
     ms := array(select distinct x from unnest(ms) x);
     shares := case pl ->> 'share' when 'all' then ms when 'none' then '{}'::text[] else array(select x from unnest(ms) x where x in ('steps', 'sleep_total')) end;
     insert into public.wearable_metric_prefs (workspace_id, client_id, metric_key, import_on, share_on, preferred_provider, updated_at)
-      select ws, cid, x, true, x = any(shares), case when i = 4 and x = 'steps' then 'garmin' else null end, now() - interval '90 days'
+      select ws, cid, x, true, x = any(shares), case when i = 4 and x = 'sleep_total' then 'apple_health' else null end, now() - interval '90 days'
         from unnest(ms) x
       on conflict (client_id, metric_key) do nothing;
 

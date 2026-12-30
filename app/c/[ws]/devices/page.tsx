@@ -35,8 +35,7 @@ export default async function Devices({ params }: { params: Promise<{ ws: string
           const needsReconnect = c && ['expired', 'reconnect_required', 'permission_required'].includes(c.status)
           const stateBadge = st ? <span className={`sbadge ${st.tone}`}>{st.label}</span>
             : av === 'available' ? <span className="sbadge reviewed" style={{ opacity: .8 }}>Available</span>
-            : av === 'native_app' ? <span className="sbadge draft">Phone app required</span>
-            : <span className="sbadge draft">Coming soon</span>
+            : <span className="sbadge draft">{av === 'native_app' ? 'iPhone app required' : 'Not switched on'}</span>
           return (
             <article key={p.key} className={`devcard card${!c && av !== 'available' ? ' off' : ''}`} style={{ ['--pc' as string]: p.colour }} aria-labelledby={`dev-${p.key}`}>
               <div className="devtop">
